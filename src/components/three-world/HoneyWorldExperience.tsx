@@ -22,7 +22,7 @@ const PRODUCTS_DATABASE: { [id in 'p1' | 'p2' | 'p3' | 'p4']: ProductInfo } = {
     id: 'p1',
     name: 'Pure Raw Honey',
     subtitle: 'Direct From Our Bee Boxes',
-    sizes: { '500g': 449, '1kg': 849 },
+    sizes: { '250g': 250, '500g': 399, '1kg': 749 },
     badgeText: 'Organic Harvest',
     rating: '4.9',
     reviewsCount: 342,
@@ -38,7 +38,7 @@ const PRODUCTS_DATABASE: { [id in 'p1' | 'p2' | 'p3' | 'p4']: ProductInfo } = {
     id: 'p2',
     name: 'Dry Fruits Raw Honey',
     subtitle: 'Nutrient-Rich Infusion',
-    sizes: { '500g': 549, '1kg': 999 },
+    sizes: { '250g': 399, '500g': 599, '1kg': 999 },
     badgeText: 'Nutrient Infused',
     rating: '4.9',
     reviewsCount: 198,
@@ -54,7 +54,7 @@ const PRODUCTS_DATABASE: { [id in 'p1' | 'p2' | 'p3' | 'p4']: ProductInfo } = {
     id: 'p3',
     name: 'Bee-Crafted Honey Comb Jar',
     subtitle: 'Living Comb Built Directly Inside Glass',
-    sizes: { '500g': 799 },
+    sizes: { '500g': 599 },
     badgeText: 'Artisanal Natural Comb',
     rating: '5.0',
     reviewsCount: 86,
@@ -70,7 +70,7 @@ const PRODUCTS_DATABASE: { [id in 'p1' | 'p2' | 'p3' | 'p4']: ProductInfo } = {
     id: 'p4',
     name: 'Honey Cake (Raw Comb)',
     subtitle: 'Fresh Virgin Honeycomb Block',
-    sizes: { '500g': 699 },
+    sizes: { '500g': 899 },
     badgeText: 'Virgin Comb Cake',
     rating: '4.9',
     reviewsCount: 112,
@@ -126,16 +126,18 @@ export default function HoneyWorldExperience() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Listen to external triggers to enter 3D world (e.g., from classic website buttons)
-  useEffect(() => {
-    const handleTrigger = () => {
-      enter3DWorld();
-    };
-    window.addEventListener('enter-3d-world', handleTrigger);
-    return () => window.removeEventListener('enter-3d-world', handleTrigger);
+  const returnToClassicWebsite = useCallback(() => {
+    if (engineRef.current) {
+      engineRef.current.dispose();
+      engineRef.current = null;
+    }
+    setIsActive(false);
+    setSelectedProduct(null);
+    setActivePrompt(null);
+    setEngineMode('interactive');
   }, []);
 
-  const enter3DWorld = () => {
+  const enter3DWorld = useCallback(() => {
     setIsActive(true);
     setIsLoading(true);
     setLoadingProgress(25);
@@ -153,18 +155,35 @@ export default function HoneyWorldExperience() {
       clearTimeout(timer2);
       clearTimeout(timer3);
     };
-  };
-
-  const returnToClassicWebsite = useCallback(() => {
-    if (engineRef.current) {
-      engineRef.current.dispose();
-      engineRef.current = null;
-    }
-    setIsActive(false);
-    setSelectedProduct(null);
-    setActivePrompt(null);
-    setEngineMode('interactive');
   }, []);
+
+  // Listen to external triggers to enter 3D world (e.g., from classic website buttons)
+  useEffect(() => {
+    const handleTrigger = () => {
+      enter3DWorld();
+    };
+    const handleReturn = () => {
+      returnToClassicWebsite();
+    };
+    const handleInspect = (e: any) => {
+      const pid = e.detail?.productId;
+      if (pid && PRODUCTS_DATABASE[pid as 'p1' | 'p2' | 'p3' | 'p4']) {
+        const product = PRODUCTS_DATABASE[pid as 'p1' | 'p2' | 'p3' | 'p4'];
+        setSelectedProduct(product);
+        setSelectedSize(Object.keys(product.sizes)[0]);
+        setProductQty(1);
+      }
+    };
+
+    window.addEventListener('enter-3d-world', handleTrigger);
+    window.addEventListener('return-to-classic', handleReturn);
+    window.addEventListener('inspect-3d-product', handleInspect);
+    return () => {
+      window.removeEventListener('enter-3d-world', handleTrigger);
+      window.removeEventListener('return-to-classic', handleReturn);
+      window.removeEventListener('inspect-3d-product', handleInspect);
+    };
+  }, [enter3DWorld, returnToClassicWebsite]);
 
   // Initialize ThreeEngine when active & canvas is available
   useEffect(() => {
@@ -342,7 +361,7 @@ export default function HoneyWorldExperience() {
   return (
     <div className="fixed inset-0 z-[9999] w-screen h-screen bg-black overflow-hidden select-none font-sans">
       {/* 3D WebGL Canvas */}
-      <canvas ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      <canvas id="threeWorldCanvas" ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
 
       {/* Loading Overlay */}
       {isLoading && (
@@ -412,6 +431,7 @@ export default function HoneyWorldExperience() {
         {/* Return to Classic Website Button */}
         <div className="pointer-events-auto flex items-center gap-2">
           <button
+            id="returnToClassicBtn"
             onClick={returnToClassicWebsite}
             className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 px-4 py-2 rounded-2xl font-bold text-xs md:text-sm shadow-xl transition-all border border-amber-300"
           >

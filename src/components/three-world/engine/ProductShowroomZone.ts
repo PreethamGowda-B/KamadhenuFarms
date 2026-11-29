@@ -107,7 +107,7 @@ export class ProductShowroomZone {
       {
         id: 'p1',
         title: 'Pure Raw Honey',
-        price: 'From ₹449',
+        price: 'From ₹250',
         angle: Math.PI * 0.75,
         dist: 3.5,
         builder: () => this.buildP1Model(goldMat)
@@ -115,7 +115,7 @@ export class ProductShowroomZone {
       {
         id: 'p2',
         title: 'Dry Fruits Honey',
-        price: 'From ₹549',
+        price: 'From ₹399',
         angle: Math.PI * 0.55,
         dist: 3.4,
         builder: () => this.buildP2Model(goldMat)
@@ -123,7 +123,7 @@ export class ProductShowroomZone {
       {
         id: 'p3',
         title: 'Bee-Crafted Honey Comb Jar',
-        price: 'From ₹799',
+        price: 'From ₹599',
         angle: Math.PI * 0.45,
         dist: 3.4,
         builder: () => this.buildP3Model(goldMat)
@@ -131,7 +131,7 @@ export class ProductShowroomZone {
       {
         id: 'p4',
         title: 'Honey Cake (Raw Comb)',
-        price: 'From ₹699',
+        price: 'From ₹899',
         angle: Math.PI * 0.25,
         dist: 3.5,
         builder: () => this.buildP4Model(woodTexture)

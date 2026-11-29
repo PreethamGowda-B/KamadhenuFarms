@@ -770,6 +770,7 @@ function initKamadhenuApp() {
 
   const saveCart = () => {
     cart = sanitizeCart(cart);
+    window.cart = cart;
     localStorage.setItem('kamadhenu_cart', JSON.stringify(cart));
     updateBadges();
     renderCart();
@@ -1340,6 +1341,9 @@ function initKamadhenuApp() {
   }
 
   // Expose globally for inline buttons and mobile handlers
+  window.productDatabase = productDatabase;
+  window.cart = cart;
+  window.getCart = () => cart;
   window.addItemToCart = addItemToCart;
   window.openCart = openCart;
   window.closeCart = closeCart;
