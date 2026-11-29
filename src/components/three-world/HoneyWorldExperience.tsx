@@ -112,14 +112,19 @@ export default function HoneyWorldExperience() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ThreeEngine | null>(null);
+  const joystickBaseRef = useRef<HTMLDivElement>(null);
   const joystickTouchId = useRef<number | null>(null);
   const joystickStartPos = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [joystickOffset, setJoystickOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Detect Mobile device
+  // Detect Mobile / Touch device
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth <= 768 || 'ontouchstart' in window);
+      setIsMobile(
+        window.innerWidth <= 1024 ||
+        'ontouchstart' in window ||
+        Boolean(navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+      );
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
@@ -258,43 +263,63 @@ export default function HoneyWorldExperience() {
     engineRef.current.sound.setMuted(muted);
   };
 
-  // Mobile Virtual Joystick Touch Handlers
-  const handleJoystickTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    const touch = e.touches[0];
-    joystickTouchId.current = touch.identifier;
-    joystickStartPos.current = { x: touch.clientX, y: touch.clientY };
-  };
+  // Mobile Virtual Joystick Handlers (Pointer & Touch with PointerCapture)
+  const updateJoystickPosition = (clientX: number, clientY: number) => {
+    if (!joystickBaseRef.current) return;
+    const rect = joystickBaseRef.current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
 
-  const handleJoystickTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    for (let i = 0; i < e.touches.length; i++) {
-      const touch = e.touches[i];
-      if (touch.identifier === joystickTouchId.current) {
-        const dx = touch.clientX - joystickStartPos.current.x;
-        const dy = touch.clientY - joystickStartPos.current.y;
-        const maxDist = 45;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        const clampedDist = Math.min(dist, maxDist);
-        const angle = Math.atan2(dy, dx);
+    const dx = clientX - centerX;
+    const dy = clientY - centerY;
+    const maxRadius = rect.width * 0.38; // ~48px
+    const dist = Math.hypot(dx, dy);
+    const clampedDist = Math.min(dist, maxRadius);
+    const angle = Math.atan2(dy, dx);
 
-        const clampedX = Math.cos(angle) * clampedDist;
-        const clampedY = Math.sin(angle) * clampedDist;
-        setJoystickOffset({ x: clampedX, y: clampedY });
+    const clampedX = Math.cos(angle) * clampedDist;
+    const clampedY = Math.sin(angle) * clampedDist;
+    setJoystickOffset({ x: clampedX, y: clampedY });
 
-        if (engineRef.current) {
-          const normX = clampedX / maxDist;
-          const normY = clampedY / maxDist;
-          engineRef.current.character.setMovementVector(normX, -normY, dist > maxDist * 0.85);
-        }
-        break;
-      }
+    if (engineRef.current) {
+      const normX = clampedX / maxRadius;
+      const normY = -clampedY / maxRadius; // Upward drag on screen is positive forward
+      const isSprinting = clampedDist >= maxRadius * 0.88;
+      engineRef.current.character.setMovementVector(normX, normY, isSprinting);
     }
   };
 
-  const handleJoystickTouchEnd = () => {
-    joystickTouchId.current = null;
-    setJoystickOffset({ x: 0, y: 0 });
-    if (engineRef.current) {
-      engineRef.current.character.setMovementVector(0, 0, false);
+  const handleJoystickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignored if capture unsupported
+    }
+    joystickTouchId.current = e.pointerId;
+    updateJoystickPosition(e.clientX, e.clientY);
+  };
+
+  const handleJoystickPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joystickTouchId.current === e.pointerId) {
+      e.stopPropagation();
+      updateJoystickPosition(e.clientX, e.clientY);
+    }
+  };
+
+  const handleJoystickPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joystickTouchId.current === e.pointerId) {
+      e.stopPropagation();
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignored
+      }
+      joystickTouchId.current = null;
+      setJoystickOffset({ x: 0, y: 0 });
+      if (engineRef.current) {
+        engineRef.current.character.setMovementVector(0, 0, false);
+      }
     }
   };
 
@@ -363,7 +388,13 @@ export default function HoneyWorldExperience() {
   return (
     <div className="fixed inset-0 z-[9999] w-screen h-screen bg-black overflow-hidden select-none font-sans">
       {/* 3D WebGL Canvas */}
-      <canvas id="threeWorldCanvas" ref={canvasRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
+      <canvas
+        id="threeWorldCanvas"
+        ref={canvasRef}
+        tabIndex={0}
+        onClick={(e) => (e.target as HTMLElement)?.focus?.()}
+        className="w-full h-full block cursor-grab active:cursor-grabbing outline-none"
+      />
 
       {/* Loading Overlay */}
       {isLoading && (
@@ -556,17 +587,29 @@ export default function HoneyWorldExperience() {
         <>
           {/* Virtual Joystick Touch Base */}
           <div
-            className="absolute bottom-8 left-8 w-28 h-28 rounded-full bg-stone-900/60 backdrop-blur-md border border-amber-500/30 flex items-center justify-center touch-none z-20 pointer-events-auto"
-            onTouchStart={handleJoystickTouchStart}
-            onTouchMove={handleJoystickTouchMove}
-            onTouchEnd={handleJoystickTouchEnd}
+            ref={joystickBaseRef}
+            className="absolute bottom-8 left-8 w-32 h-32 rounded-full bg-stone-900/75 backdrop-blur-md border-2 border-amber-500/40 flex items-center justify-center touch-none select-none z-30 pointer-events-auto shadow-2xl"
+            onPointerDown={handleJoystickPointerDown}
+            onPointerMove={handleJoystickPointerMove}
+            onPointerUp={handleJoystickPointerUp}
+            onPointerCancel={handleJoystickPointerUp}
           >
+            {/* Directional Accent Markings */}
+            <div className="absolute top-1.5 text-[9px] font-bold text-amber-500/60 pointer-events-none">▲</div>
+            <div className="absolute bottom-1.5 text-[9px] font-bold text-amber-500/60 pointer-events-none">▼</div>
+            <div className="absolute left-2 text-[9px] font-bold text-amber-500/60 pointer-events-none">◀</div>
+            <div className="absolute right-2 text-[9px] font-bold text-amber-500/60 pointer-events-none">▶</div>
+            <div className="w-14 h-14 rounded-full border border-amber-500/20 pointer-events-none"></div>
+
+            {/* Draggable Knob Handle */}
             <div
-              className="w-12 h-12 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 border border-white/60 shadow-lg transform transition-transform ease-out"
+              className="absolute w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 border-2 border-white/80 shadow-2xl flex items-center justify-center pointer-events-none transform transition-transform ease-out"
               style={{
                 transform: `translate(${joystickOffset.x}px, ${joystickOffset.y}px)`
               }}
-            ></div>
+            >
+              <div className="w-5 h-5 rounded-full bg-amber-800/40 border border-white/40"></div>
+            </div>
           </div>
 
           {/* Quick Action Button for Mobile */}

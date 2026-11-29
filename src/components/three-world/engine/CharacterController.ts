@@ -12,8 +12,8 @@ export class CharacterController {
   public camera: THREE.PerspectiveCamera;
   public sounds: SoundEffects;
 
-  // Position and velocity
-  public position = new THREE.Vector3(0, 0, 14); // Start near entrance
+  // Position and velocity (spawn near farm entrance along cobblestone path)
+  public position = new THREE.Vector3(0, 0, -6);
   public velocity = new THREE.Vector3();
   public rotationY = 0;
   public isFirstPerson = false;
@@ -256,80 +256,80 @@ export class CharacterController {
     this.setupKeyboardListeners();
   }
 
+  // Bound event listeners for clean disposal
+  private onKeyDownBound?: (e: KeyboardEvent) => void;
+  private onKeyUpBound?: (e: KeyboardEvent) => void;
+  private onMouseDownBound?: (e: MouseEvent) => void;
+  private onMouseMoveBound?: (e: MouseEvent) => void;
+  private onMouseUpBound?: (e: MouseEvent) => void;
+  private onTouchStartBound?: (e: TouchEvent) => void;
+  private onTouchMoveBound?: (e: TouchEvent) => void;
+  private onTouchEndBound?: (e: TouchEvent) => void;
+
   private setupKeyboardListeners(): void {
     if (typeof window === 'undefined') return;
 
-    window.addEventListener('keydown', (e) => {
-      switch (e.code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          this.keys.forward = true;
-          break;
-        case 'KeyS':
-        case 'ArrowDown':
-          this.keys.backward = true;
-          break;
-        case 'KeyA':
-        case 'ArrowLeft':
-          this.keys.left = true;
-          break;
-        case 'KeyD':
-        case 'ArrowRight':
-          this.keys.right = true;
-          break;
-        case 'ShiftLeft':
-        case 'ShiftRight':
-          this.keys.run = true;
-          break;
-        case 'KeyV':
-          this.toggleCameraMode();
-          break;
-      }
-    });
+    this.onKeyDownBound = (e: KeyboardEvent) => {
+      // Ignore keystrokes inside text inputs or textareas
+      const targetTag = (e.target as HTMLElement)?.tagName;
+      if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
 
-    window.addEventListener('keyup', (e) => {
-      switch (e.code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          this.keys.forward = false;
-          break;
-        case 'KeyS':
-        case 'ArrowDown':
-          this.keys.backward = false;
-          break;
-        case 'KeyA':
-        case 'ArrowLeft':
-          this.keys.left = false;
-          break;
-        case 'KeyD':
-        case 'ArrowRight':
-          this.keys.right = false;
-          break;
-        case 'ShiftLeft':
-        case 'ShiftRight':
-          this.keys.run = false;
-          break;
-      }
-    });
+      const code = e.code;
+      const key = e.key?.toLowerCase();
 
-    // Mouse Drag for Camera Orbit
+      if (code === 'KeyW' || code === 'ArrowUp' || key === 'w' || key === 'arrowup') {
+        this.keys.forward = true;
+      } else if (code === 'KeyS' || code === 'ArrowDown' || key === 's' || key === 'arrowdown') {
+        this.keys.backward = true;
+      } else if (code === 'KeyA' || code === 'ArrowLeft' || key === 'a' || key === 'arrowleft') {
+        this.keys.left = true;
+      } else if (code === 'KeyD' || code === 'ArrowRight' || key === 'd' || key === 'arrowright') {
+        this.keys.right = true;
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight' || key === 'shift') {
+        this.keys.run = true;
+      } else if (code === 'KeyV' || key === 'v') {
+        this.toggleCameraMode();
+      }
+    };
+
+    this.onKeyUpBound = (e: KeyboardEvent) => {
+      const code = e.code;
+      const key = e.key?.toLowerCase();
+
+      if (code === 'KeyW' || code === 'ArrowUp' || key === 'w' || key === 'arrowup') {
+        this.keys.forward = false;
+      } else if (code === 'KeyS' || code === 'ArrowDown' || key === 's' || key === 'arrowdown') {
+        this.keys.backward = false;
+      } else if (code === 'KeyA' || code === 'ArrowLeft' || key === 'a' || key === 'arrowleft') {
+        this.keys.left = false;
+      } else if (code === 'KeyD' || code === 'ArrowRight' || key === 'd' || key === 'arrowright') {
+        this.keys.right = false;
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight' || key === 'shift') {
+        this.keys.run = false;
+      }
+    };
+
+    window.addEventListener('keydown', this.onKeyDownBound);
+    window.addEventListener('keyup', this.onKeyUpBound);
+
+    // Desktop Mouse Drag for Camera Orbit
     let isMouseDown = false;
     let prevMouseX = 0;
     let prevMouseY = 0;
 
-    window.addEventListener('mousedown', (e) => {
+    this.onMouseDownBound = (e: MouseEvent) => {
       if ((e.target as HTMLElement).tagName === 'CANVAS') {
         isMouseDown = true;
         prevMouseX = e.clientX;
         prevMouseY = e.clientY;
       }
-    });
+    };
 
-    window.addEventListener('mouseup', () => {
+    this.onMouseUpBound = () => {
       isMouseDown = false;
-    });
+    };
 
-    window.addEventListener('mousemove', (e) => {
+    this.onMouseMoveBound = (e: MouseEvent) => {
       if (isMouseDown) {
         const dx = e.clientX - prevMouseX;
         const dy = e.clientY - prevMouseY;
@@ -337,7 +337,68 @@ export class CharacterController {
         prevMouseY = e.clientY;
         this.onRotateCamera(dx, dy);
       }
-    });
+    };
+
+    window.addEventListener('mousedown', this.onMouseDownBound);
+    window.addEventListener('mouseup', this.onMouseUpBound);
+    window.addEventListener('mousemove', this.onMouseMoveBound);
+
+    // Mobile Touch Drag for Camera Orbit (Right side of screen, excluding bottom-left joystick)
+    let lookTouchId: number | null = null;
+    let prevTouchX = 0;
+    let prevTouchY = 0;
+
+    this.onTouchStartBound = (e: TouchEvent) => {
+      if ((e.target as HTMLElement).tagName === 'CANVAS') {
+        for (let i = 0; i < e.touches.length; i++) {
+          const t = e.touches[i];
+          // Bottom-left region reserved for mobile joystick
+          const isJoystickRegion = t.clientX < window.innerWidth * 0.42 && t.clientY > window.innerHeight * 0.55;
+          if (!isJoystickRegion && lookTouchId === null) {
+            lookTouchId = t.identifier;
+            prevTouchX = t.clientX;
+            prevTouchY = t.clientY;
+            break;
+          }
+        }
+      }
+    };
+
+    this.onTouchMoveBound = (e: TouchEvent) => {
+      if (lookTouchId !== null) {
+        for (let i = 0; i < e.touches.length; i++) {
+          const t = e.touches[i];
+          if (t.identifier === lookTouchId) {
+            const dx = t.clientX - prevTouchX;
+            const dy = t.clientY - prevTouchY;
+            prevTouchX = t.clientX;
+            prevTouchY = t.clientY;
+            this.onRotateCamera(dx, dy);
+            break;
+          }
+        }
+      }
+    };
+
+    this.onTouchEndBound = (e: TouchEvent) => {
+      if (lookTouchId !== null) {
+        let active = false;
+        for (let i = 0; i < e.touches.length; i++) {
+          if (e.touches[i].identifier === lookTouchId) {
+            active = true;
+            break;
+          }
+        }
+        if (!active) {
+          lookTouchId = null;
+        }
+      }
+    };
+
+    window.addEventListener('touchstart', this.onTouchStartBound, { passive: true });
+    window.addEventListener('touchmove', this.onTouchMoveBound, { passive: true });
+    window.addEventListener('touchend', this.onTouchEndBound, { passive: true });
+    window.addEventListener('touchcancel', this.onTouchEndBound, { passive: true });
   }
 
   public toggleCameraMode(): boolean {
@@ -363,7 +424,7 @@ export class CharacterController {
 
   public update(delta: number): void {
     const isRunning = this.keys.run;
-    const speed = isRunning ? 7.2 : 3.8;
+    const baseSpeed = isRunning ? 7.2 : 3.8;
 
     // Direction calculation based on camera orientation
     let moveForward = 0;
@@ -374,8 +435,11 @@ export class CharacterController {
     if (this.keys.left) moveStrafe -= 1;
     if (this.keys.right) moveStrafe += 1;
 
+    const hasKeyboardInput = moveForward !== 0 || moveStrafe !== 0;
+
     // Mobile Virtual Joystick input
-    if (this.joystickVector.lengthSq() > 0.01) {
+    const joystickLen = this.joystickVector.length();
+    if (joystickLen > 0.05) {
       moveStrafe += this.joystickVector.x;
       moveForward += this.joystickVector.y;
     }
@@ -387,12 +451,18 @@ export class CharacterController {
       const normForward = moveForward / inputLen;
       const normStrafe = moveStrafe / inputLen;
 
+      // Analog speed modulation for smooth joystick control
+      let effectiveSpeed = baseSpeed;
+      if (!hasKeyboardInput && joystickLen > 0.05) {
+        effectiveSpeed = baseSpeed * Math.min(1.0, Math.max(0.35, joystickLen));
+      }
+
       // Camera forward & right vectors
       const sinYaw = Math.sin(this.cameraYaw);
       const cosYaw = Math.cos(this.cameraYaw);
 
-      const targetVx = (normStrafe * cosYaw + normForward * sinYaw) * speed;
-      const targetVz = (-normStrafe * sinYaw + normForward * cosYaw) * speed;
+      const targetVx = (normStrafe * cosYaw + normForward * sinYaw) * effectiveSpeed;
+      const targetVz = (-normStrafe * sinYaw + normForward * cosYaw) * effectiveSpeed;
 
       this.velocity.x += (targetVx - this.velocity.x) * Math.min(1, delta * 12);
       this.velocity.z += (targetVz - this.velocity.z) * Math.min(1, delta * 12);
@@ -409,26 +479,56 @@ export class CharacterController {
     } else {
       this.velocity.x *= Math.max(0, 1 - delta * 12);
       this.velocity.z *= Math.max(0, 1 - delta * 12);
+      if (Math.abs(this.velocity.x) < 0.01) this.velocity.x = 0;
+      if (Math.abs(this.velocity.z) < 0.01) this.velocity.z = 0;
     }
 
-    // World AABB Collision Handling
-    const nextPos = this.position.clone().addScaledVector(this.velocity, delta);
+    // Axis-independent collision detection and sliding response
     const charRadius = 0.35;
 
+    // 1. Move along X axis independently
+    const nextPosX = this.position.x + this.velocity.x * delta;
+    let collidedX = false;
     for (const c of this.colliders) {
       if (
-        nextPos.x + charRadius > c.min.x &&
-        nextPos.x - charRadius < c.max.x &&
-        nextPos.z + charRadius > c.min.z &&
-        nextPos.z - charRadius < c.max.z
+        nextPosX + charRadius > c.min.x &&
+        nextPosX - charRadius < c.max.x &&
+        this.position.z + charRadius > c.min.z &&
+        this.position.z - charRadius < c.max.z
       ) {
-        // Simple slide response
-        nextPos.copy(this.position);
+        collidedX = true;
+        this.velocity.x = 0;
         break;
       }
     }
+    if (!collidedX) {
+      this.position.x = nextPosX;
+    }
 
-    this.position.copy(nextPos);
+    // 2. Move along Z axis independently
+    const nextPosZ = this.position.z + this.velocity.z * delta;
+    let collidedZ = false;
+    for (const c of this.colliders) {
+      if (
+        this.position.x + charRadius > c.min.x &&
+        this.position.x - charRadius < c.max.x &&
+        nextPosZ + charRadius > c.min.z &&
+        nextPosZ - charRadius < c.max.z
+      ) {
+        collidedZ = true;
+        this.velocity.z = 0;
+        break;
+      }
+    }
+    if (!collidedZ) {
+      this.position.z = nextPosZ;
+    }
+
+    // World Boundary Limits (keep character within farm grounds)
+    this.position.x = Math.max(-36, Math.min(36, this.position.x));
+    this.position.z = Math.max(-25, Math.min(34, this.position.z));
+    this.position.y = 0; // Solid ground
+
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.rotationY;
 
@@ -487,6 +587,20 @@ export class CharacterController {
   }
 
   public dispose(): void {
+    if (typeof window !== 'undefined') {
+      if (this.onKeyDownBound) window.removeEventListener('keydown', this.onKeyDownBound);
+      if (this.onKeyUpBound) window.removeEventListener('keyup', this.onKeyUpBound);
+      if (this.onMouseDownBound) window.removeEventListener('mousedown', this.onMouseDownBound);
+      if (this.onMouseMoveBound) window.removeEventListener('mousemove', this.onMouseMoveBound);
+      if (this.onMouseUpBound) window.removeEventListener('mouseup', this.onMouseUpBound);
+      if (this.onTouchStartBound) window.removeEventListener('touchstart', this.onTouchStartBound);
+      if (this.onTouchMoveBound) window.removeEventListener('touchmove', this.onTouchMoveBound);
+      if (this.onTouchEndBound) {
+        window.removeEventListener('touchend', this.onTouchEndBound);
+        window.removeEventListener('touchcancel', this.onTouchEndBound);
+      }
+    }
+
     // Clean up meshes and geometries
     this.mesh.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {

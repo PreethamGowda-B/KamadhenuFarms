@@ -235,11 +235,30 @@ export class ProductShowroomZone {
       });
     });
 
-    // Showroom pavilion collider
-    this.colliders.push({
-      min: new THREE.Vector3(-8.5, 0, 15.5),
-      max: new THREE.Vector3(8.5, 4.5, 32.5)
+    // 1. Colliders for the 4 luxury product pedestals inside showroom
+    productsInfo.forEach((item) => {
+      const px = Math.cos(item.angle) * item.dist;
+      const pz = 24 + Math.sin(item.angle) * item.dist;
+      this.colliders.push({
+        min: new THREE.Vector3(px - 0.75, 0, pz - 0.75),
+        max: new THREE.Vector3(px + 0.75, 1.6, pz + 0.75)
+      });
     });
+
+    // 2. Colliders for the 8 perimeter columns (leaving front entry at z ~ 16.2 open)
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI * 2) / 8;
+      const cx = Math.cos(angle) * 7.8;
+      const cz = 24 + Math.sin(angle) * 7.8;
+
+      // Keep front entrance opening clear for walking in (front is near cz = 16.2, cx = 0)
+      if (Math.abs(cx) < 2.5 && cz < 18.5) continue;
+
+      this.colliders.push({
+        min: new THREE.Vector3(cx - 0.45, 0, cz - 0.45),
+        max: new THREE.Vector3(cx + 0.45, 4.5, cz + 0.45)
+      });
+    }
   }
 
   // Model 1: Pure Raw Honey Hexagonal Glass Jar
