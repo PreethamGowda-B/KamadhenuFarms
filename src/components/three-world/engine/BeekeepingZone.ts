@@ -28,9 +28,9 @@ export class BeekeepingZone {
 
     // Realistic PBR Wood plank textures for apiary hives and stands
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/diffuse.jpg',
-      '/textures/brown_planks_08/normal.jpg',
-      '/textures/brown_planks_08/arm.jpg',
+      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
       2,
       2
     );
@@ -303,28 +303,45 @@ export class BeekeepingZone {
     });
 
     // 6. Anatomically Detailed Indian Honey Bee (Apis cerana) Swarm
-    // Compound segmented insect body (Dark Thorax & Amber-Striped Abdomen)
-    const beeBodyGeo = new THREE.CapsuleGeometry(0.042, 0.11, 8, 8);
+    // Realistic segmented abdomen: tapered ellipsoid with amber-black stripes via vertex colours
+    // Body: short rounded capsule oriented nose-first (Z-axis) – replaces plain orange capsule
+    const beeBodyGeo = new THREE.CapsuleGeometry(0.022, 0.065, 6, 10);
     beeBodyGeo.rotateZ(Math.PI / 2);
 
+    // Build alternating amber / near-black stripe vertex colours on abdomen
+    const beePositionAttr = beeBodyGeo.attributes.position as THREE.BufferAttribute;
+    const beeColors = new Float32Array(beePositionAttr.count * 3);
+    for (let vi = 0; vi < beePositionAttr.count; vi++) {
+      const y = beePositionAttr.getY(vi);
+      // Stripe frequency: 4 alternating bands along body length
+      const stripe = Math.sin(y * 55.0) > 0;
+      const r = stripe ? 0.85 : 0.08;
+      const g = stripe ? 0.47 : 0.06;
+      const b = stripe ? 0.03 : 0.04;
+      beeColors[vi * 3] = r;
+      beeColors[vi * 3 + 1] = g;
+      beeColors[vi * 3 + 2] = b;
+    }
+    beeBodyGeo.setAttribute('color', new THREE.BufferAttribute(beeColors, 3));
+
     const beeBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706, // Indian honey bee amber abdomen
-      roughness: 0.35,
-      metalness: 0.15
+      vertexColors: true,
+      roughness: 0.42,
+      metalness: 0.08
     });
 
     this.beeInstancedMesh = new THREE.InstancedMesh(beeBodyGeo, beeBodyMat, this.beeCount);
     this.beeInstancedMesh.castShadow = true;
 
-    // Translucent shimmering venated wings (Physical glass-like transmission)
-    const wingGeo = new THREE.PlaneGeometry(0.12, 0.05);
+    // Realistic translucent wing pair – narrow elongated plane, slightly bluish-clear
+    const wingGeo = new THREE.PlaneGeometry(0.09, 0.04);
     const wingMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf8fafc,
-      transmission: 0.90,
-      roughness: 0.15,
-      ior: 1.48,
+      color: 0xe8f4ff,
+      transmission: 0.92,
+      roughness: 0.08,
+      ior: 1.46,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.75,
       side: THREE.DoubleSide
     });
     this.beeWingInstancedMesh = new THREE.InstancedMesh(wingGeo, wingMat, this.beeCount);

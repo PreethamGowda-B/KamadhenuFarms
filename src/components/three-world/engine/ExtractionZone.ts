@@ -22,9 +22,9 @@ export class ExtractionZone {
     this.group.position.set(16, 0, 0);
 
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/diffuse.jpg',
-      '/textures/brown_planks_08/normal.jpg',
-      '/textures/brown_planks_08/arm.jpg',
+      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
       2,
       2
     );

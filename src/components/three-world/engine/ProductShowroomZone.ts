@@ -27,9 +27,9 @@ export class ProductShowroomZone {
 
   private buildPavilionAndShowroom(interaction: InteractionSystem, sound: SoundEffects) {
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/diffuse.jpg',
-      '/textures/brown_planks_08/normal.jpg',
-      '/textures/brown_planks_08/arm.jpg',
+      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
       2,
       2
     );
@@ -47,17 +47,17 @@ export class ProductShowroomZone {
     platform.receiveShadow = true;
     this.group.add(platform);
 
-    // Honeycomb patterned gold mosaic central inlay
-    const inlayGeo = new THREE.CylinderGeometry(5.4, 5.4, 0.47, 6);
+    // Honeycomb patterned gold mosaic central inlay – small decorative accent only
+    const inlayGeo = new THREE.CylinderGeometry(2.2, 2.2, 0.01, 6);
     const inlayMat = new THREE.MeshStandardMaterial({
       map: honeycombTexture,
-      roughness: 0.35,
-      metalness: 0.22,
+      roughness: 0.42,
+      metalness: 0.28,
       emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.18
+      emissiveIntensity: 0.12
     });
     const inlay = new THREE.Mesh(inlayGeo, inlayMat);
-    inlay.position.y = 0.235;
+    inlay.position.y = 0.456;
     this.group.add(inlay);
 
     // 2. Eight Fluted Golden Columns with Carved Capitals
@@ -205,12 +205,12 @@ export class ProductShowroomZone {
       const px = Math.cos(item.angle) * item.dist;
       const pz = Math.sin(item.angle) * item.dist;
 
-      // Pedestal Base (Dark Oiled Teak with Polished Brass Plinth)
+      // Pedestal Base (Warm Honey-Gold Teak with Polished Brass Plinth)
       const pedGeo = new THREE.CylinderGeometry(0.60, 0.72, 1.15, 24);
       const pedMat = new THREE.MeshStandardMaterial({
-        color: 0x1f1915,
-        roughness: 0.38,
-        metalness: 0.18
+        color: 0x8b6914,  // Warm golden teak – clearly visible
+        roughness: 0.65,
+        metalness: 0.0
       });
       const pedestal = new THREE.Mesh(pedGeo, pedMat);
       pedestal.position.set(px, 0.8, pz);

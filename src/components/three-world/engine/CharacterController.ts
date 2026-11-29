@@ -274,23 +274,18 @@ export class CharacterController {
         model.scale.set(0.95, 0.95, 0.95);
         model.position.set(0, 0, 0);
 
-        // Apply authentic white protective cotton suit material to skinned mesh
-        const suitMat = new THREE.MeshStandardMaterial({
-          color: 0xf8fafc,
-          roughness: 0.82,
-          metalness: 0.04
-        });
-
+        // Preserve the model's own embedded materials – do NOT overwrite them.
+        // Only enable shadows on every skinned mesh.
         model.traverse((child) => {
           if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
             const skinned = child as THREE.SkinnedMesh;
             skinned.castShadow = true;
             skinned.receiveShadow = true;
-            skinned.material = suitMat;
+            // Materials are intentionally left as-is from the GLB.
           }
         });
 
-        // Add beekeeper hat and veil gear
+        // Overlay beekeeper hat, crown and veil on top of whatever the GLB looks like
         const hatGroup = new THREE.Group();
         const hatMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
         const brimGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 24);
@@ -305,10 +300,10 @@ export class CharacterController {
 
         const veilGeo = new THREE.CylinderGeometry(0.32, 0.35, 0.45, 16, 1, true);
         const veilMat = new THREE.MeshStandardMaterial({
-          color: 0xe2e8f0,
+          color: 0x1e293b,
           roughness: 0.5,
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.55,
           side: THREE.DoubleSide
         });
         const veil = new THREE.Mesh(veilGeo, veilMat);
@@ -320,7 +315,7 @@ export class CharacterController {
         this.riggedModel = model;
         this.mesh.add(model);
 
-        // Hide procedural fallback geometry now that rigged skeletal model is ready
+        // Hide procedural fallback geometry — rigged model is now active
         this.pelvis.visible = false;
 
         // Skeletal animation mixer
@@ -332,7 +327,10 @@ export class CharacterController {
       },
       undefined,
       (err) => {
-        console.warn('Falling back to anatomical beekeeper avatar:', err);
+        // GLB failed to load — procedural beekeeper is already built and visible.
+        console.warn('Beekeeper GLB unavailable, using procedural beekeeper avatar:', err);
+        // Ensure procedural character remains visible
+        this.pelvis.visible = true;
       }
     );
   }
