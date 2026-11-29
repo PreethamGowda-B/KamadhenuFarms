@@ -21,213 +21,248 @@ export class ExtractionZone {
     this.group.position.set(16, 0, 0);
 
     const steelTex = TextureGenerator.createStainlessSteelTexture();
+    const oakTex = TextureGenerator.createWoodTexture('oak');
+    const honeycombTex = TextureGenerator.createHoneycombTexture();
+
     const steelMat = new THREE.MeshStandardMaterial({
       map: steelTex,
-      metalness: 0.88,
-      roughness: 0.22,
+      metalness: 0.92,
+      roughness: 0.18,
+      color: 0xf1f5f9
     });
-    const woodTex = TextureGenerator.createWoodTexture('oak');
-    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.7 });
+    const woodMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.75, color: 0x78350f });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.88, roughness: 0.25 });
+    const combMat = new THREE.MeshStandardMaterial({
+      map: honeycombTex,
+      roughness: 0.35,
+      metalness: 0.15,
+      emissive: new THREE.Color(0xd97706),
+      emissiveIntensity: 0.2
+    });
 
-    // 1. Honey Extraction Pavilion / Honey House
-    // Wooden Floor Deck
-    const deckGeo = new THREE.BoxGeometry(11, 0.35, 10);
-    const deck = new THREE.Mesh(deckGeo, woodMat);
+    // 1. Honey House / Extraction Pavilion Structure
+    // Polished Granite & Stone Deck Floor
+    const deckGeo = new THREE.BoxGeometry(11.5, 0.35, 10.5);
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.55 });
+    const deck = new THREE.Mesh(deckGeo, deckMat);
     deck.position.set(0, 0.175, 0);
     deck.receiveShadow = true;
     this.group.add(deck);
 
-    // 4 Corner Timber Pillars
-    const postMat = new THREE.MeshStandardMaterial({ color: '#4a2f18', roughness: 0.8 });
-    const postGeo = new THREE.BoxGeometry(0.45, 3.8, 0.45);
+    // 4 Corner Timber Pillars (Carved Teakwood)
+    const postMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.8 });
+    const postGeo = new THREE.BoxGeometry(0.48, 4.0, 0.48);
     [
-      [-5, -4.5],
-      [5, -4.5],
-      [-5, 4.5],
-      [5, 4.5],
+      [-5.2, -4.8],
+      [5.2, -4.8],
+      [-5.2, 4.8],
+      [5.2, 4.8]
     ].forEach(([px, pz]) => {
       const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(px, 1.9, pz);
+      post.position.set(px, 2.0, pz);
       post.castShadow = true;
       this.group.add(post);
     });
 
-    // Clay Tile Gable Roof
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#9c4124', roughness: 0.7 });
+    // Terracotta Clay Tiled Roof
     const roofGeo = new THREE.ConeGeometry(8.2, 2.2, 4);
-    roofGeo.rotateY(Math.PI / 4);
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(0, 4.8, 0);
+    const tileMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.85 });
+    const roof = new THREE.Mesh(roofGeo, tileMat);
+    roof.position.set(0, 5.0, 0);
+    roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     this.group.add(roof);
 
-    // Building Wall Colliders (back and sides)
-    this.colliders.push({
-      min: new THREE.Vector3(16 - 5.5, 0, -5),
-      max: new THREE.Vector3(16 + 5.5, 4, -4.2),
-    });
-    this.colliders.push({
-      min: new THREE.Vector3(16 - 5.5, 0, -5),
-      max: new THREE.Vector3(16 - 4.8, 4, 5),
-    });
+    // Signboard: "KAMADHENU CENTRIFUGAL COLD EXTRACTION HOUSE"
+    const signGeo = new THREE.BoxGeometry(5.2, 0.8, 0.1);
+    const signTex = TextureGenerator.createProductLabelTexture('COLD HONEY EXTRACTION', 'Radial Centrifuge • Unheated');
+    const sign = new THREE.Mesh(signGeo, new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 }));
+    sign.position.set(0, 3.8, 4.8);
+    this.group.add(sign);
 
-    // 2. Stainless Steel Radial Honey Extractor Drum
-    const drumGeo = new THREE.CylinderGeometry(1.05, 1.05, 1.5, 24, 1, true);
+    // 2. High-Precision Stainless Steel Radial Centrifugal Extractor
+    const extractorGroup = new THREE.Group();
+    extractorGroup.position.set(0, 0.35, 0);
+
+    // Stainless steel 304 cylindrical drum
+    const drumGeo = new THREE.CylinderGeometry(1.05, 1.05, 1.45, 32, 1, true);
     const drum = new THREE.Mesh(drumGeo, steelMat);
-    drum.position.set(0, 1.45, 0);
+    drum.position.y = 1.35;
     drum.castShadow = true;
-    this.group.add(drum);
+    extractorGroup.add(drum);
 
-    // Extractor 3 Tripod Legs
-    const legGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.2, 8);
+    // Conical base drain
+    const coneBottomGeo = new THREE.ConeGeometry(1.05, 0.35, 32);
+    const coneBottom = new THREE.Mesh(coneBottomGeo, steelMat);
+    coneBottom.position.y = 0.62;
+    coneBottom.rotation.x = Math.PI;
+    extractorGroup.add(coneBottom);
+
+    // Reinforcement top rim
+    const rimGeo = new THREE.TorusGeometry(1.06, 0.04, 12, 32);
+    const rim = new THREE.Mesh(rimGeo, steelMat);
+    rim.position.y = 2.08;
+    rim.rotation.x = Math.PI / 2;
+    extractorGroup.add(rim);
+
+    // Clear Acrylic Split View Hatch Lids
+    const acrylicMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transmission: 0.94,
+      roughness: 0.08,
+      ior: 1.49,
+      transparent: true
+    });
+    const lidGeo = new THREE.CylinderGeometry(1.04, 1.04, 0.03, 32);
+    const acrylicLid = new THREE.Mesh(lidGeo, acrylicMat);
+    acrylicLid.position.y = 2.08;
+    extractorGroup.add(acrylicLid);
+
+    // Heavy-duty tripod tubular legs
     for (let i = 0; i < 3; i++) {
       const angle = (i * Math.PI * 2) / 3;
+      const legGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.1, 12);
       const leg = new THREE.Mesh(legGeo, steelMat);
-      leg.position.set(Math.cos(angle) * 0.95, 0.6, Math.sin(angle) * 0.95);
-      leg.rotation.z = Math.cos(angle) * 0.15;
-      leg.rotation.x = Math.sin(angle) * 0.15;
+      leg.position.set(Math.cos(angle) * 0.92, 0.55, Math.sin(angle) * 0.92);
+      leg.rotation.z = Math.cos(angle) * 0.18;
+      leg.rotation.x = Math.sin(angle) * 0.18;
       leg.castShadow = true;
-      this.group.add(leg);
+      extractorGroup.add(leg);
     }
 
-    // Drum Bottom Cone
-    const bottomConeGeo = new THREE.ConeGeometry(1.05, 0.45, 24);
-    bottomConeGeo.rotateX(Math.PI);
-    const bottomCone = new THREE.Mesh(bottomConeGeo, steelMat);
-    bottomCone.position.set(0, 0.68, 0);
-    this.group.add(bottomCone);
+    // Cast-iron bevel gear crank housing on top
+    const gearBoxGeo = new THREE.BoxGeometry(0.32, 0.22, 0.24);
+    const gearBox = new THREE.Mesh(gearBoxGeo, brassMat);
+    gearBox.position.set(0, 2.22, 0);
+    extractorGroup.add(gearBox);
 
-    // Clear Acrylic Inspection Top Lid
-    const acrylicMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff',
-      transmission: 0.88,
-      opacity: 1,
-      transparent: true,
-      roughness: 0.1,
-      ior: 1.49,
-      thickness: 0.1,
-    });
-    const acrylicLid = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.04, 24), acrylicMat);
-    acrylicLid.position.set(0, 2.22, 0);
-    this.group.add(acrylicLid);
+    // Manual Crank Handle
+    this.crankHandle = new THREE.Group();
+    this.crankHandle.position.set(0.18, 2.22, 0);
 
-    // 3. Internal Spinning Frame Basket
+    const crankArmGeo = new THREE.BoxGeometry(0.04, 0.32, 0.04);
+    const crankArm = new THREE.Mesh(crankArmGeo, brassMat);
+    crankArm.position.y = 0.16;
+    this.crankHandle.add(crankArm);
+
+    const crankGripGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8);
+    const crankGrip = new THREE.Mesh(crankGripGeo, woodMat);
+    crankGrip.position.set(0, 0.32, 0.08);
+    crankGrip.rotation.x = Math.PI / 2;
+    this.crankHandle.add(crankGrip);
+
+    extractorGroup.add(this.crankHandle);
+
+    // Internal Rotating 4-Frame Stainless Basket with Honeycomb Frames
     this.extractorBasket = new THREE.Group();
-    this.extractorBasket.position.set(0, 1.45, 0);
+    this.extractorBasket.position.set(0, 1.35, 0);
 
-    const combTex = TextureGenerator.createHoneycombTexture();
-    const combMat = new THREE.MeshStandardMaterial({ map: combTex, roughness: 0.3 });
+    const centralShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 12), steelMat);
+    this.extractorBasket.add(centralShaft);
 
-    // 4 honey frames mounted in the radial basket
     for (let f = 0; f < 4; f++) {
       const fAngle = (f * Math.PI) / 2;
-      const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.08), combMat);
-      frameMesh.position.set(Math.cos(fAngle) * 0.55, 0, Math.sin(fAngle) * 0.55);
-      frameMesh.rotation.y = fAngle + Math.PI / 2;
-      this.extractorBasket.add(frameMesh);
+      const frameHolder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.06), combMat);
+      frameHolder.position.set(Math.cos(fAngle) * 0.65, 0, Math.sin(fAngle) * 0.65);
+      frameHolder.rotation.y = -fAngle;
+      this.extractorBasket.add(frameHolder);
     }
-    this.group.add(this.extractorBasket);
+    extractorGroup.add(this.extractorBasket);
 
-    // 4. Hand Crank & Gear Housing on Top
-    const gearBoxMat = new THREE.MeshStandardMaterial({ color: '#27272a', metalness: 0.6 });
-    const gearBox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.25), gearBoxMat);
-    gearBox.position.set(0, 2.36, 0);
-    this.group.add(gearBox);
+    // Sanitary Honey Gate Valve with Brass Wingnut
+    const valveGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.24, 12);
+    valveGeo.rotateZ(Math.PI / 2);
+    const valve = new THREE.Mesh(valveGeo, brassMat);
+    valve.position.set(0, 0.52, 1.08);
+    extractorGroup.add(valve);
 
-    this.crankHandle = new THREE.Group();
-    this.crankHandle.position.set(0, 2.45, 0);
-    const crankArm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 8), steelMat);
-    crankArm.rotateZ(Math.PI / 2);
-    crankArm.position.set(0.22, 0, 0);
-    const crankKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 8), woodMat);
-    crankKnob.position.set(0.44, 0.08, 0);
-    this.crankHandle.add(crankArm);
-    this.crankHandle.add(crankKnob);
-    this.group.add(this.crankHandle);
-
-    // 5. Honey Gate Valve & Golden Honey Stream
-    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), steelMat);
-    valve.rotateX(Math.PI / 2);
-    valve.position.set(0, 0.6, 1.15);
-    this.group.add(valve);
-
-    const honeyMat = new THREE.MeshPhysicalMaterial({
-      color: '#f59e0b',
-      emissive: '#78350f',
-      roughness: 0.15,
-      transmission: 0.6,
+    // Flowing Golden Raw Honey Stream
+    const streamGeo = new THREE.CylinderGeometry(0.025, 0.02, 0.38, 8);
+    const honeyLiquidMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.1,
+      metalness: 0.15,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
+      emissive: new THREE.Color(0xd97706),
+      emissiveIntensity: 0.25
     });
-    this.honeyStream = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 8), honeyMat);
-    this.honeyStream.position.set(0, 0.38, 1.25);
+    this.honeyStream = new THREE.Mesh(streamGeo, honeyLiquidMat);
+    this.honeyStream.position.set(0, 0.32, 1.18);
     this.honeyStream.visible = false;
-    this.group.add(this.honeyStream);
+    extractorGroup.add(this.honeyStream);
 
-    // Collection Bucket with fine mesh strainer on top
-    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.52, 16), steelMat);
-    bucket.position.set(0, 0.44, 1.25);
+    // Stainless Steel Honey Receiving Bucket with Strainer
+    const bucketGeo = new THREE.CylinderGeometry(0.38, 0.32, 0.42, 20);
+    const bucket = new THREE.Mesh(bucketGeo, steelMat);
+    bucket.position.set(0, 0.21, 1.18);
     bucket.castShadow = true;
-    this.group.add(bucket);
+    extractorGroup.add(bucket);
 
-    // Uncapping Table with warm wooden uncapping tray
-    const uncapTable = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.85, 1.2), woodMat);
-    uncapTable.position.set(-3.2, 0.6, 0);
-    uncapTable.castShadow = true;
-    this.group.add(uncapTable);
+    this.group.add(extractorGroup);
 
-    const uncapTray = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 0.9), steelMat);
-    uncapTray.position.set(-3.2, 1.1, 0);
-    this.group.add(uncapTray);
+    // 3. Uncapping Table with Heated Knife & Honey Comb Frames
+    const tableGeo = new THREE.BoxGeometry(3.6, 0.85, 1.4);
+    const table = new THREE.Mesh(tableGeo, woodMat);
+    table.position.set(3.4, 0.775, 0);
+    table.castShadow = true;
+    this.group.add(table);
 
-    // Colliders for the extractor and tables
-    this.colliders.push({
-      min: new THREE.Vector3(16 - 1.4, 0, -1.4),
-      max: new THREE.Vector3(16 + 1.4, 3, 1.8),
-    });
-    this.colliders.push({
-      min: new THREE.Vector3(16 - 4.6, 0, -0.8),
-      max: new THREE.Vector3(16 - 1.8, 2, 0.8),
-    });
+    const uncappingTank = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 1.1), steelMat);
+    uncappingTank.position.set(3.4, 1.35, 0);
+    this.group.add(uncappingTank);
 
-    // Register Extractor for interaction
+    // Register Extractor Interaction
     interaction.register({
-      id: 'honey_extractor_machine',
-      name: 'Centrifugal Honey Extractor',
-      actionPrompt: 'Press [E] to Spin Extractor (Spin Frames & Extract Honey)',
-      mesh: drum,
-      position: new THREE.Vector3(16, 1.5, 0),
-      radius: 2.2,
+      id: 'centrifugal-extractor-spin',
+      name: 'Honey Extractor',
+      actionPrompt: 'Press [E] to Crank Centrifugal Honey Extractor',
+      mesh: gearBox,
+      position: new THREE.Vector3(16, 2.5, 0),
+      radius: 3.5,
       type: 'extractor',
-      onInteract: () => {
-        this.triggerSpin();
-      },
+      onInteract: () => this.spinExtractor()
+    });
+
+    // Colliders
+    this.colliders.push({
+      min: new THREE.Vector3(14.2, 0, -1.8),
+      max: new THREE.Vector3(17.8, 3.2, 1.8)
+    });
+    this.colliders.push({
+      min: new THREE.Vector3(17.8, 0, -1.2),
+      max: new THREE.Vector3(21.2, 2.2, 1.2)
     });
   }
 
-  public triggerSpin(): void {
+  private spinExtractor(): void {
+    if (this.isSpinning) return;
     this.isSpinning = true;
     this.spinSpeed = 16.0;
-    this.honeyStream.visible = true;
+
     this.sounds.playExtractorSpin();
-    setTimeout(() => {
-      this.sounds.playHoneyPour();
-    }, 400);
+    this.sounds.playHoneyPour();
+
+    if (this.honeyStream) this.honeyStream.visible = true;
+
+    const decay = () => {
+      this.spinSpeed *= 0.965;
+      if (this.spinSpeed > 0.05) {
+        requestAnimationFrame(decay);
+      } else {
+        this.isSpinning = false;
+        this.spinSpeed = 0;
+        if (this.honeyStream) this.honeyStream.visible = false;
+        this.sounds.playInteractChime('open');
+      }
+    };
+    decay();
   }
 
   public update(delta: number): void {
-    if (this.isSpinning) {
+    if (this.isSpinning || this.spinSpeed > 0.01) {
       this.extractorBasket.rotation.y += this.spinSpeed * delta;
-      this.crankHandle.rotation.y += this.spinSpeed * 1.5 * delta;
-
-      // Gradually slow down
-      this.spinSpeed = Math.max(0, this.spinSpeed - delta * 4.5);
-      if (this.spinSpeed <= 0.1) {
-        this.isSpinning = false;
-        setTimeout(() => {
-          this.honeyStream.visible = false;
-        }, 1200);
-      }
+      this.crankHandle.rotation.x += this.spinSpeed * 1.5 * delta;
     }
   }
 
@@ -238,7 +273,7 @@ export class ExtractionZone {
         mesh.geometry.dispose();
         if (Array.isArray(mesh.material)) {
           mesh.material.forEach((m) => m.dispose());
-        } else {
+        } else if (mesh.material) {
           mesh.material.dispose();
         }
       }

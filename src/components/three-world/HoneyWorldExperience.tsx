@@ -214,6 +214,7 @@ export default function HoneyWorldExperience() {
       });
 
       engineRef.current = engine;
+      (window as any).__threeEngine = engine;
       engine.setQuality(quality);
     } catch (err) {
       console.error('Failed to initialize 3D Honey World Engine:', err);
@@ -222,6 +223,7 @@ export default function HoneyWorldExperience() {
     }
 
     return () => {
+      (window as any).__threeEngine = null;
       if (engineRef.current) {
         engineRef.current.dispose();
         engineRef.current = null;

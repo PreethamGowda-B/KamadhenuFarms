@@ -7,6 +7,7 @@ export interface CinematicChapter {
   narration: string;
   tRange: [number, number]; // 0 to 1 normalized range along spline
   targetPos: THREE.Vector3;
+  targetFov?: number;
 }
 
 export class CinematicDirector {
@@ -20,6 +21,8 @@ export class CinematicDirector {
   private onChapterChange: (chapter: CinematicChapter, progress: number) => void;
   private onComplete: () => void;
 
+  private defaultFov: number = 60;
+
   public chapters: CinematicChapter[] = [
     {
       id: 'entrance',
@@ -28,7 +31,8 @@ export class CinematicDirector {
       narration:
         'Welcome to Kamadhenu Honey Farms. Since 2016, we harvest 100% pure, unheated, unprocessed raw honey directly from pesticide-free apiaries.',
       tRange: [0.0, 0.22],
-      targetPos: new THREE.Vector3(0, 1.5, 5)
+      targetPos: new THREE.Vector3(0, 1.5, 5),
+      targetFov: 62
     },
     {
       id: 'apiary',
@@ -37,7 +41,8 @@ export class CinematicDirector {
       narration:
         'Our native Apis cerana and mellifera colonies thrive among flowering acacia and wildflowers, yielding nutrient-rich nectar packed with natural pollen.',
       tRange: [0.22, 0.45],
-      targetPos: new THREE.Vector3(-24, 1.4, -6)
+      targetPos: new THREE.Vector3(-24, 1.4, -6),
+      targetFov: 52
     },
     {
       id: 'extraction',
@@ -46,7 +51,8 @@ export class CinematicDirector {
       narration:
         'Frames are uncapped by hand and spun in high-precision radial extractors without any heat, protecting delicate invertase enzymes and bio-actives.',
       tRange: [0.45, 0.68],
-      targetPos: new THREE.Vector3(12, 1.6, -10)
+      targetPos: new THREE.Vector3(12, 1.6, -10),
+      targetFov: 50
     },
     {
       id: 'packaging',
@@ -55,7 +61,8 @@ export class CinematicDirector {
       narration:
         'Honey passes through dual micro-mesh strainers and settles naturally before being bottled into sterilised glass jars at origin.',
       tRange: [0.68, 0.86],
-      targetPos: new THREE.Vector3(30, 1.4, -8)
+      targetPos: new THREE.Vector3(30, 1.4, -8),
+      targetFov: 48
     },
     {
       id: 'showroom',
@@ -64,7 +71,8 @@ export class CinematicDirector {
       narration:
         'Explore our harvest: Pure Raw Honey, Crunchy Dry Fruits Honey, and living Bee-Crafted Combs. Pick up any jar to add directly to your order!',
       tRange: [0.86, 1.0],
-      targetPos: new THREE.Vector3(0, 1.8, 24)
+      targetPos: new THREE.Vector3(0, 1.8, 24),
+      targetFov: 44
     }
   ];
 
@@ -118,6 +126,7 @@ export class CinematicDirector {
   }
 
   public start() {
+    this.defaultFov = this.camera.fov;
     this.isPlaying = true;
     this.progress = 0;
     this.currentChapterIndex = 0;
@@ -141,6 +150,8 @@ export class CinematicDirector {
   public stop() {
     this.isPlaying = false;
     this.progress = 0;
+    this.camera.fov = this.defaultFov;
+    this.camera.updateProjectionMatrix();
   }
 
   public jumpToChapter(index: number) {
@@ -173,6 +184,8 @@ export class CinematicDirector {
       this.progress = 1.0;
       this.isPlaying = false;
       this.updateCamera();
+      this.camera.fov = this.defaultFov;
+      this.camera.updateProjectionMatrix();
       this.onComplete();
       return;
     }
@@ -196,6 +209,14 @@ export class CinematicDirector {
 
     this.camera.position.copy(camPos);
     this.camera.lookAt(lookAtPos);
+
+    // Smooth FOV interpolation based on active chapter
+    const currentChapter = this.chapters[this.currentChapterIndex];
+    const targetFov = currentChapter?.targetFov ?? this.defaultFov;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 0.05);
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private notifyChapter() {

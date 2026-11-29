@@ -139,15 +139,55 @@ async function runQASuite() {
       const cinematicScreenshot = path.join(SCREENSHOTS_DIR, '04_cinematic_tour_active.png');
       await page.screenshot({ path: cinematicScreenshot });
       results.screenshots.push({ name: '04_cinematic_tour_active.png', path: cinematicScreenshot });
-      console.log('✓ Cinematic Tour started with live subtitles');
+      console.log('✓ Cinematic Tour started with live subtitles (Entrance)');
 
-      // Click "Next Stop" to advance
-      const nextBtn = await page.$('button[title="Next Stop"]');
-      if (nextBtn) {
-        await nextBtn.click();
-        await sleep(1000);
-        console.log('✓ Advanced to next tour chapter');
-      }
+      // Tour Chapter 1: Apiary
+      await page.evaluate(() => {
+        if (window.__threeEngine?.cinematic) {
+          window.__threeEngine.cinematic.jumpToChapter(1);
+        }
+      });
+      await sleep(1200);
+      const apiaryScreenshot = path.join(SCREENSHOTS_DIR, '04b_tour_apiary_bees.png');
+      await page.screenshot({ path: apiaryScreenshot });
+      results.screenshots.push({ name: '04b_tour_apiary_bees.png', path: apiaryScreenshot });
+      console.log('✓ Tour Chapter 1: Apiary & Apis Cerana Bees captured');
+
+      // Tour Chapter 2: Extraction Room
+      await page.evaluate(() => {
+        if (window.__threeEngine?.cinematic) {
+          window.__threeEngine.cinematic.jumpToChapter(2);
+        }
+      });
+      await sleep(1200);
+      const extractScreenshot = path.join(SCREENSHOTS_DIR, '04c_tour_extraction_room.png');
+      await page.screenshot({ path: extractScreenshot });
+      results.screenshots.push({ name: '04c_tour_extraction_room.png', path: extractScreenshot });
+      console.log('✓ Tour Chapter 2: Centrifugal Extraction Room captured');
+
+      // Tour Chapter 3: Packaging Line
+      await page.evaluate(() => {
+        if (window.__threeEngine?.cinematic) {
+          window.__threeEngine.cinematic.jumpToChapter(3);
+        }
+      });
+      await sleep(1200);
+      const packScreenshot = path.join(SCREENSHOTS_DIR, '04d_tour_packaging_line.png');
+      await page.screenshot({ path: packScreenshot });
+      results.screenshots.push({ name: '04d_tour_packaging_line.png', path: packScreenshot });
+      console.log('✓ Tour Chapter 3: Bottling Line & Clarifier Tank captured');
+
+      // Tour Chapter 4: Showroom Pavilion
+      await page.evaluate(() => {
+        if (window.__threeEngine?.cinematic) {
+          window.__threeEngine.cinematic.jumpToChapter(4);
+        }
+      });
+      await sleep(1200);
+      const showScreenshot = path.join(SCREENSHOTS_DIR, '04e_tour_showroom_pavilion.png');
+      await page.screenshot({ path: showScreenshot });
+      results.screenshots.push({ name: '04e_tour_showroom_pavilion.png', path: showScreenshot });
+      console.log('✓ Tour Chapter 4: Showroom Pavilion captured');
 
       // Exit tour
       const exitTourBtn = await page.$('button ::-p-text(Exit Tour)');

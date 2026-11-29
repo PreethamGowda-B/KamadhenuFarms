@@ -16,191 +16,185 @@ export class PackagingZone {
     this.group = new THREE.Group();
     this.sound = sound;
 
-    // Position packaging zone next to extraction room
     this.group.position.set(30, 0, -8);
 
     this.buildPackagingFacility(interaction);
   }
 
   private buildPackagingFacility(interaction: InteractionSystem) {
-    const woodTexture = TextureGenerator.createWoodTexture('oak');
+    const oakTexture = TextureGenerator.createWoodTexture('oak');
+    const pineTexture = TextureGenerator.createWoodTexture('pine');
     const steelTexture = TextureGenerator.createStainlessSteelTexture();
 
-    // 1. Concrete / Teak Floor Platform
-    const floorGeo = new THREE.BoxGeometry(10, 0.3, 8);
+    const steelMat = new THREE.MeshStandardMaterial({
+      map: steelTexture,
+      metalness: 0.92,
+      roughness: 0.18,
+      color: 0xf1f5f9
+    });
+    const woodMat = new THREE.MeshStandardMaterial({
+      roughness: 0.72,
+      metalness: 0.05,
+      map: oakTexture,
+      color: 0x8d7355
+    });
+
+    // 1. Hygienic Raised Platform
+    const floorGeo = new THREE.BoxGeometry(11, 0.35, 9);
     const floorMat = new THREE.MeshStandardMaterial({
-      roughness: 0.7,
+      roughness: 0.6,
       metalness: 0.1,
-      color: '#8d7355',
-      map: woodTexture
+      color: 0x94a3b8
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.position.set(0, 0.15, 0);
+    floor.position.set(0, 0.175, 0);
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    // 2. Open timber shade roof & corner posts
-    const postGeo = new THREE.BoxGeometry(0.3, 3.2, 0.3);
-    const postMat = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.8 });
-    const postPositions = [
-      [-4.6, 1.6, -3.6],
-      [4.6, 1.6, -3.6],
-      [-4.6, 1.6, 3.6],
-      [4.6, 1.6, 3.6]
-    ];
-    postPositions.forEach(([x, y, z]) => {
+    // 2. Open Timber Shade Pavilion with Terracotta Tiled Roof
+    const postGeo = new THREE.BoxGeometry(0.35, 3.6, 0.35);
+    const postMat = new THREE.MeshStandardMaterial({ map: oakTexture, roughness: 0.8 });
+    [
+      [-5.0, 1.8, -4.0],
+      [5.0, 1.8, -4.0],
+      [-5.0, 1.8, 4.0],
+      [5.0, 1.8, 4.0]
+    ].forEach(([x, y, z]) => {
       const post = new THREE.Mesh(postGeo, postMat);
       post.position.set(x, y, z);
       post.castShadow = true;
       this.group.add(post);
     });
 
-    const roofGeo = new THREE.ConeGeometry(7, 1.8, 4);
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#4a2e18', roughness: 0.9 });
+    const roofGeo = new THREE.ConeGeometry(7.8, 2.0, 4);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.85 });
     const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.set(0, 4.0, 0);
+    roof.position.set(0, 4.4, 0);
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     this.group.add(roof);
 
-    // 3. Settling & Gravity Clarifier Tank (Stainless steel 304 food-grade)
+    // 3. Gravity Clarifier Settling Tank (Sanitary Stainless Steel 304)
     const tankGroup = new THREE.Group();
-    tankGroup.position.set(-2.5, 0, -1.5);
+    tankGroup.position.set(-2.8, 0, -1.8);
 
-    const tankBaseGeo = new THREE.CylinderGeometry(0.8, 0.8, 1.8, 24);
-    const tankMat = new THREE.MeshStandardMaterial({
-      map: steelTexture,
-      metalness: 0.85,
-      roughness: 0.25,
-      color: '#e0e6ed'
-    });
-    const tankMesh = new THREE.Mesh(tankBaseGeo, tankMat);
-    tankMesh.position.y = 1.4;
+    const tankBaseGeo = new THREE.CylinderGeometry(0.9, 0.9, 2.0, 28);
+    const tankMesh = new THREE.Mesh(tankBaseGeo, steelMat);
+    tankMesh.position.y = 1.6;
     tankMesh.castShadow = true;
     tankGroup.add(tankMesh);
 
-    // Conical bottom
-    const coneBottomGeo = new THREE.ConeGeometry(0.8, 0.5, 24);
-    const coneBottom = new THREE.Mesh(coneBottomGeo, tankMat);
-    coneBottom.position.y = 0.25;
+    // Conical bottom funnel
+    const coneBottomGeo = new THREE.ConeGeometry(0.9, 0.6, 28);
+    const coneBottom = new THREE.Mesh(coneBottomGeo, steelMat);
+    coneBottom.position.y = 0.3;
     coneBottom.rotation.x = Math.PI;
     coneBottom.castShadow = true;
     tankGroup.add(coneBottom);
 
-    // Tripod legs
+    // Tripod Tubular Support Legs with Leveling Feet
     for (let i = 0; i < 3; i++) {
       const angle = (i * Math.PI * 2) / 3;
-      const legGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.8, 8);
-      const leg = new THREE.Mesh(legGeo, tankMat);
-      leg.position.set(Math.cos(angle) * 0.65, 0.4, Math.sin(angle) * 0.65);
+      const legGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.9, 12);
+      const leg = new THREE.Mesh(legGeo, steelMat);
+      leg.position.set(Math.cos(angle) * 0.72, 0.45, Math.sin(angle) * 0.72);
       leg.rotation.z = Math.cos(angle) * 0.15;
       leg.rotation.x = Math.sin(angle) * 0.15;
       tankGroup.add(leg);
     }
 
-    // Double Mesh Filter Basket on top
-    const filterRimGeo = new THREE.TorusGeometry(0.82, 0.04, 8, 24);
-    const filterRimMesh = new THREE.Mesh(filterRimGeo, tankMat);
+    // Top Sanitary Filter Clamp Rim
+    const filterRimGeo = new THREE.TorusGeometry(0.92, 0.04, 12, 28);
+    const filterRimMesh = new THREE.Mesh(filterRimGeo, steelMat);
     filterRimMesh.rotation.x = Math.PI / 2;
-    filterRimMesh.position.y = 2.3;
+    filterRimMesh.position.y = 2.6;
     tankGroup.add(filterRimMesh);
 
-    // Stainless steel lid with handle
-    const tankLidGeo = new THREE.CylinderGeometry(0.83, 0.83, 0.08, 24);
-    const tankLid = new THREE.Mesh(tankLidGeo, tankMat);
-    tankLid.position.y = 2.35;
+    // Stainless Tank Lid
+    const tankLidGeo = new THREE.CylinderGeometry(0.93, 0.93, 0.08, 28);
+    const tankLid = new THREE.Mesh(tankLidGeo, steelMat);
+    tankLid.position.y = 2.66;
     tankGroup.add(tankLid);
-
-    const lidHandleGeo = new THREE.TorusGeometry(0.12, 0.025, 8, 16);
-    const lidHandle = new THREE.Mesh(lidHandleGeo, tankMat);
-    lidHandle.position.set(0, 2.45, 0);
-    lidHandle.rotation.x = Math.PI / 2;
-    tankGroup.add(lidHandle);
 
     this.group.add(tankGroup);
 
-    // 4. Packaging Table & Conveyor Track
-    const tableGeo = new THREE.BoxGeometry(4.5, 0.85, 1.2);
-    const tableMat = new THREE.MeshStandardMaterial({
-      color: '#d4a373',
-      roughness: 0.6,
-      metalness: 0.1,
-      map: woodTexture
-    });
-    const table = new THREE.Mesh(tableGeo, tableMat);
-    table.position.set(1.0, 0.425, 0);
+    // 4. Stainless Roller Conveyor Table
+    const tableGeo = new THREE.BoxGeometry(5.2, 0.85, 1.4);
+    const table = new THREE.Mesh(tableGeo, woodMat);
+    table.position.set(1.2, 0.425, 0);
     table.castShadow = true;
     table.receiveShadow = true;
     this.group.add(table);
 
-    // Table legs
-    const tLegGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.85, 8);
-    const tLegMat = new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.5 });
-    [[-1.0, 0], [3.0, 0], [-1.0, -0.4], [3.0, -0.4]].forEach(([x, z]) => {
-      const tLeg = new THREE.Mesh(tLegGeo, tLegMat);
-      tLeg.position.set(x, 0.425, z);
-      this.group.add(tLeg);
+    // Conveyor steel guide rails
+    [-0.55, 0.55].forEach((rz) => {
+      const railGeo = new THREE.CylinderGeometry(0.02, 0.02, 5.0, 12);
+      railGeo.rotateZ(Math.PI / 2);
+      const rail = new THREE.Mesh(railGeo, steelMat);
+      rail.position.set(1.2, 0.95, rz);
+      this.group.add(rail);
     });
 
-    // Stainless filling nozzle over table
-    const nozzlePipeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.6, 12);
-    const nozzlePipe = new THREE.Mesh(nozzlePipeGeo, tankMat);
-    nozzlePipe.position.set(-0.2, 1.35, 0);
+    // Stainless Dispensing Pipe and Sanitary Filling Nozzle
+    const nozzlePipeGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.7, 12);
+    const nozzlePipe = new THREE.Mesh(nozzlePipeGeo, steelMat);
+    nozzlePipe.position.set(-0.2, 1.42, 0);
     this.group.add(nozzlePipe);
 
-    // Flowing honey stream
-    const streamGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.22, 8);
+    const nozzleTipGeo = new THREE.ConeGeometry(0.065, 0.14, 16);
+    const nozzleTip = new THREE.Mesh(nozzleTipGeo, steelMat);
+    nozzleTip.position.set(-0.2, 1.05, 0);
+    nozzleTip.rotation.x = Math.PI;
+    this.group.add(nozzleTip);
+
+    // Liquid Raw Honey Flow Stream
+    const streamGeo = new THREE.CylinderGeometry(0.022, 0.016, 0.24, 8);
     const honeyLiquidMat = new THREE.MeshStandardMaterial({
-      color: '#f59e0b',
+      color: 0xf59e0b,
       roughness: 0.1,
       metalness: 0.2,
       transparent: true,
       opacity: 0.88,
-      emissive: new THREE.Color('#d97706'),
-      emissiveIntensity: 0.2
+      emissive: new THREE.Color(0xd97706),
+      emissiveIntensity: 0.25
     });
     this.honeyStreamMesh = new THREE.Mesh(streamGeo, honeyLiquidMat);
-    this.honeyStreamMesh.position.set(-0.2, 0.94, 0);
+    this.honeyStreamMesh.position.set(-0.2, 0.92, 0);
     this.honeyStreamMesh.visible = false;
     this.group.add(this.honeyStreamMesh);
 
-    // 5. Line of Glass Honey Jars with Golden Caps
+    // 5. Line of Glass Jars with Honeycomb Embossed Caps
     const jarGlassMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff',
-      transmission: 0.88,
-      opacity: 1,
-      transparent: true,
-      roughness: 0.1,
-      ior: 1.5,
-      thickness: 0.08
+      color: 0xffffff,
+      transmission: 0.94,
+      roughness: 0.06,
+      ior: 1.52,
+      transparent: true
     });
     const capMat = new THREE.MeshStandardMaterial({
-      color: '#d4af37',
-      metalness: 0.9,
-      roughness: 0.3
+      color: 0xd4af37,
+      metalness: 0.92,
+      roughness: 0.25
     });
     const labelTex = TextureGenerator.createProductLabelTexture('Pure Raw Honey', 'Pure & Natural');
-    const labelMat = new THREE.MeshStandardMaterial({
-      map: labelTex,
-      roughness: 0.5
-    });
+    const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.45 });
 
     for (let i = 0; i < 5; i++) {
       const jarGroup = new THREE.Group();
-      const xOffset = -0.2 + i * 0.45;
+      const xOffset = -0.2 + i * 0.52;
       jarGroup.position.set(xOffset, 0.85, 0);
 
-      // Glass body
-      const jarGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.22, 16);
+      // Glass Body
+      const jarGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.26, 18);
       const jarMesh = new THREE.Mesh(jarGeo, jarGlassMat);
-      jarMesh.position.y = 0.11;
+      jarMesh.position.y = 0.13;
       jarMesh.castShadow = true;
       jarGroup.add(jarMesh);
 
-      // Liquid honey inside
-      const honeyInsideGeo = new THREE.CylinderGeometry(0.09, 0.09, i === 0 ? 0.08 : 0.18, 16);
+      // Liquid Honey Content inside jar
+      const honeyInsideGeo = new THREE.CylinderGeometry(0.11, 0.11, i === 0 ? 0.08 : 0.22, 18);
       const honeyMesh = new THREE.Mesh(honeyInsideGeo, honeyLiquidMat);
-      honeyMesh.position.y = i === 0 ? 0.05 : 0.10;
+      honeyMesh.position.y = i === 0 ? 0.05 : 0.12;
       jarGroup.add(honeyMesh);
 
       if (i === 0) {
@@ -208,31 +202,30 @@ export class PackagingZone {
       }
 
       // Golden Cap
-      const capGeo = new THREE.CylinderGeometry(0.105, 0.105, 0.04, 16);
+      const capGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.045, 18);
       const capMesh = new THREE.Mesh(capGeo, capMat);
-      capMesh.position.y = 0.23;
+      capMesh.position.y = 0.27;
       jarGroup.add(capMesh);
 
       // Label band
       if (i > 0) {
-        const labelGeo = new THREE.CylinderGeometry(0.101, 0.101, 0.10, 16, 1, true);
+        const labelGeo = new THREE.CylinderGeometry(0.121, 0.121, 0.14, 18, 1, true);
         const labelMesh = new THREE.Mesh(labelGeo, labelMat);
-        labelMesh.position.y = 0.11;
+        labelMesh.position.y = 0.13;
         jarGroup.add(labelMesh);
       }
 
       this.group.add(jarGroup);
     }
 
-    // 6. Dispensing Lever / Valve Handle
-    const leverBaseGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-    const leverBase = new THREE.Mesh(leverBaseGeo, tankMat);
-    leverBase.position.set(-0.2, 1.45, 0.12);
+    // 6. Dispensing Lever Valve Handle
+    const leverBase = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), steelMat);
+    leverBase.position.set(-0.2, 1.48, 0.14);
     this.group.add(leverBase);
 
-    const leverHandleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.2, 8);
-    const leverHandle = new THREE.Mesh(leverHandleGeo, new THREE.MeshStandardMaterial({ color: '#d9534f' }));
-    leverHandle.position.set(-0.2, 1.55, 0.18);
+    const leverHandleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.24, 8);
+    const leverHandle = new THREE.Mesh(leverHandleGeo, new THREE.MeshStandardMaterial({ color: 0xd9534f }));
+    leverHandle.position.set(-0.2, 1.60, 0.22);
     leverHandle.rotation.x = Math.PI / 4;
     this.group.add(leverHandle);
 
@@ -242,35 +235,35 @@ export class PackagingZone {
       name: 'Bottling Dispenser Valve',
       actionPrompt: 'Press [E] to Fill Glass Jar with Pure Honey',
       mesh: leverBase,
-      position: new THREE.Vector3(29.8, 1.45, -7.88),
+      position: new THREE.Vector3(29.8, 1.48, -7.86),
       radius: 3.5,
       type: 'valve',
       onInteract: () => this.triggerHoneyFill(leverHandle)
     });
 
-    // 7. Stacks of Wooden Honey Crates
-    const crateGeo = new THREE.BoxGeometry(0.9, 0.5, 0.6);
+    // 7. Stacks of Wooden & Cardboard Honey Crates
+    const crateGeo = new THREE.BoxGeometry(1.1, 0.6, 0.75);
     const crateMat = new THREE.MeshStandardMaterial({
-      map: woodTexture,
+      map: pineTexture,
       roughness: 0.85,
-      color: '#aa8855'
+      color: 0xaa8855
     });
 
     const crate1 = new THREE.Mesh(crateGeo, crateMat);
-    crate1.position.set(2.4, 0.25, -2.0);
+    crate1.position.set(2.8, 0.3, -2.4);
     crate1.castShadow = true;
     this.group.add(crate1);
 
     const crate2 = new THREE.Mesh(crateGeo, crateMat);
-    crate2.position.set(2.4, 0.75, -2.0);
-    crate2.rotation.y = 0.08;
+    crate2.position.set(2.8, 0.9, -2.4);
+    crate2.rotation.y = 0.06;
     crate2.castShadow = true;
     this.group.add(crate2);
 
     // Add Colliders
     this.colliders.push({
-      min: new THREE.Vector3(27.5, 0, -9.5),
-      max: new THREE.Vector3(33.0, 3.0, -6.5)
+      min: new THREE.Vector3(27.0, 0, -9.8),
+      max: new THREE.Vector3(33.5, 3.2, -6.2)
     });
   }
 
@@ -299,7 +292,19 @@ export class PackagingZone {
     }, 50);
   }
 
-  public update(delta: number) {
-    // Idle packaging animations
+  public update(delta: number) {}
+
+  public dispose(): void {
+    this.group.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else if (mesh.material) {
+          mesh.material.dispose();
+        }
+      }
+    });
   }
 }

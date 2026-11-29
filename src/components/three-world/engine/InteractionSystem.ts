@@ -8,7 +8,7 @@ export interface InteractableObject {
   mesh: THREE.Object3D;
   position: THREE.Vector3;
   radius: number;
-  type: 'inspect' | 'pickup' | 'openable' | 'extractor' | 'valve' | 'product';
+  type: 'inspect' | 'pickup' | 'openable' | 'extractor' | 'valve' | 'product' | 'action';
   productId?: 'p1' | 'p2' | 'p3' | 'p4';
   isOpen?: boolean;
   isHeld?: boolean;

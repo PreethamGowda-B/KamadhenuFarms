@@ -10,7 +10,8 @@ export class BeekeepingZone {
 
   // Animated elements
   private beeInstancedMesh: THREE.InstancedMesh;
-  private beeCount = 130;
+  private beeWingInstancedMesh: THREE.InstancedMesh;
+  private beeCount = 180;
   private beePositions: THREE.Vector3[] = [];
   private beeVelocities: THREE.Vector3[] = [];
   private hiveLids: THREE.Group[] = [];
@@ -24,23 +25,38 @@ export class BeekeepingZone {
     this.sounds = sounds;
     this.group.position.set(-16, 0, 0);
 
-    const woodTex = TextureGenerator.createWoodTexture('pine');
-    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.7 });
+    const pineTex = TextureGenerator.createWoodTexture('pine');
+    const oakTex = TextureGenerator.createWoodTexture('oak');
+    const metalTex = TextureGenerator.createStainlessSteelTexture();
     const honeyCombTex = TextureGenerator.createHoneycombTexture();
-    const combMat = new THREE.MeshStandardMaterial({ map: honeyCombTex, roughness: 0.4 });
 
-    // Stand bench for hives
-    const standMat = new THREE.MeshStandardMaterial({ color: '#543d2b', roughness: 0.8 });
-    const benchGeo = new THREE.BoxGeometry(10, 0.45, 1.4);
+    const hiveWoodMat = new THREE.MeshStandardMaterial({ map: pineTex, roughness: 0.72, metalness: 0.05 });
+    const metalRoofMat = new THREE.MeshStandardMaterial({
+      map: metalTex,
+      metalness: 0.85,
+      roughness: 0.28,
+      color: 0xcbd5e1
+    });
+    const combMat = new THREE.MeshStandardMaterial({
+      map: honeyCombTex,
+      roughness: 0.35,
+      metalness: 0.15,
+      emissive: new THREE.Color(0xd97706),
+      emissiveIntensity: 0.15
+    });
+
+    // 1. Heavy Timber Hive Stand Bench
+    const standMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.85, color: 0x543d2b });
+    const benchGeo = new THREE.BoxGeometry(11.5, 0.45, 1.6);
     const bench = new THREE.Mesh(benchGeo, standMat);
     bench.position.set(0, 0.35, 0);
     bench.castShadow = true;
     bench.receiveShadow = true;
     this.group.add(bench);
 
-    // Bench legs
-    const legGeo = new THREE.BoxGeometry(0.3, 0.7, 1.2);
-    [-4.5, 0, 4.5].forEach((lx) => {
+    // Bench legs with ground cross-bracing
+    [-5.0, -1.8, 1.8, 5.0].forEach((lx) => {
+      const legGeo = new THREE.BoxGeometry(0.35, 0.7, 1.4);
       const leg = new THREE.Mesh(legGeo, standMat);
       leg.position.set(lx, -0.15, 0);
       leg.castShadow = true;
@@ -48,202 +64,257 @@ export class BeekeepingZone {
     });
 
     this.colliders.push({
-      min: new THREE.Vector3(-22, 0, -1.2),
-      max: new THREE.Vector3(-10, 2.5, 1.2),
+      min: new THREE.Vector3(-22.5, 0, -1.4),
+      max: new THREE.Vector3(-9.5, 2.8, 1.4)
     });
 
-    // 4 Traditional Langstroth Beehives
-    const hiveXs = [-3.6, -1.2, 1.2, 3.6];
-    hiveXs.forEach((hx, idx) => {
+    // 2. Four Authentic Langstroth Modular Beehives
+    const hiveXPositions = [-4.0, -1.3, 1.3, 4.0];
+
+    hiveXPositions.forEach((hx, idx) => {
       const hiveGroup = new THREE.Group();
       hiveGroup.position.set(hx, 0.58, 0);
 
-      // Brood Chamber Box (lower box)
-      const broodGeo = new THREE.BoxGeometry(1.3, 0.75, 1.1);
-      const broodBox = new THREE.Mesh(broodGeo, woodMat);
-      broodBox.position.y = 0.375;
+      // A. Reversible Bottom Board & Angled Flight Landing Porch
+      const bottomBoardGeo = new THREE.BoxGeometry(1.6, 0.12, 1.8);
+      const bottomBoard = new THREE.Mesh(bottomBoardGeo, hiveWoodMat);
+      bottomBoard.position.set(0, 0.06, 0.1);
+      bottomBoard.castShadow = true;
+      hiveGroup.add(bottomBoard);
+
+      // Wooden entrance reducer cleat (limits wasp intrusions)
+      const reducerGeo = new THREE.BoxGeometry(1.4, 0.06, 0.06);
+      const reducer = new THREE.Mesh(reducerGeo, standMat);
+      reducer.position.set(0, 0.14, 0.82);
+      hiveGroup.add(reducer);
+
+      // B. Deep Brood Chamber (Lower box with routed hand grip grooves)
+      const broodGeo = new THREE.BoxGeometry(1.5, 0.72, 1.5);
+      const broodBox = new THREE.Mesh(broodGeo, hiveWoodMat);
+      broodBox.position.set(0, 0.48, 0);
       broodBox.castShadow = true;
       hiveGroup.add(broodBox);
 
-      // Honey Super Box (upper box)
-      const superGeo = new THREE.BoxGeometry(1.3, 0.65, 1.1);
-      const superBox = new THREE.Mesh(superGeo, woodMat);
-      superBox.position.y = 1.075;
+      // Routed hand-grip recesses
+      [-0.76, 0.76].forEach((gx) => {
+        const gripGeo = new THREE.BoxGeometry(0.04, 0.12, 0.45);
+        const grip = new THREE.Mesh(gripGeo, standMat);
+        grip.position.set(gx, 0.52, 0);
+        hiveGroup.add(grip);
+      });
+
+      // C. Queen Excluder Layer Divider
+      const excluderGeo = new THREE.BoxGeometry(1.52, 0.03, 1.52);
+      const excluder = new THREE.Mesh(excluderGeo, metalRoofMat);
+      excluder.position.set(0, 0.855, 0);
+      hiveGroup.add(excluder);
+
+      // D. Shallow Honey Super Box (Upper harvest chamber)
+      const superGeo = new THREE.BoxGeometry(1.5, 0.55, 1.5);
+      const superBox = new THREE.Mesh(superGeo, hiveWoodMat);
+      superBox.position.set(0, 1.145, 0);
       superBox.castShadow = true;
       hiveGroup.add(superBox);
 
-      // Removable Telescoping Lid
-      const lidGroup = new THREE.Group();
-      lidGroup.position.set(0, 1.4, 0);
+      // E. Internal Honeycomb Super Frames (10 wooden frames with hexagonal wax foundation)
+      const framesGroup = new THREE.Group();
+      framesGroup.position.set(0, 1.145, 0);
 
-      const lidGeo = new THREE.BoxGeometry(1.38, 0.16, 1.18);
-      const metalRoofGeo = new THREE.BoxGeometry(1.4, 0.04, 1.2);
-      const metalRoofMat = new THREE.MeshStandardMaterial({
-        color: '#b0b5ba',
-        metalness: 0.6,
-        roughness: 0.35,
-      });
+      for (let f = -4; f <= 4; f++) {
+        const frameTopGeo = new THREE.BoxGeometry(1.42, 0.04, 0.08);
+        const frameTop = new THREE.Mesh(frameTopGeo, standMat);
+        frameTop.position.set(0, 0.25, f * 0.14);
+        framesGroup.add(frameTop);
 
-      const lidWood = new THREE.Mesh(lidGeo, woodMat);
-      const lidRoof = new THREE.Mesh(metalRoofGeo, metalRoofMat);
-      lidRoof.position.y = 0.1;
-      lidGroup.add(lidWood);
-      lidGroup.add(lidRoof);
-      lidGroup.castShadow = true;
+        // Honeycomb sheet inside frame
+        const combSheetGeo = new THREE.BoxGeometry(1.36, 0.42, 0.04);
+        const combSheet = new THREE.Mesh(combSheetGeo, combMat);
+        combSheet.position.set(0, 0.03, f * 0.14);
+        framesGroup.add(combSheet);
+      }
+      hiveGroup.add(framesGroup);
 
-      hiveGroup.add(lidGroup);
-      this.hiveLids.push(lidGroup);
+      // F. Telescoping Weather-Shield Outer Metal Cover (Animated Openable Lid)
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 1.42, -0.75); // Hinge along back edge
 
-      // Entrance landing board
-      const landing = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.3), woodMat);
-      landing.position.set(0, 0.04, 0.65);
-      hiveGroup.add(landing);
+      const innerCoverGeo = new THREE.BoxGeometry(1.52, 0.04, 1.52);
+      const innerCover = new THREE.Mesh(innerCoverGeo, hiveWoodMat);
+      innerCover.position.set(0, 0.02, 0.75);
+      lidPivot.add(innerCover);
+
+      const metalLidGeo = new THREE.BoxGeometry(1.58, 0.12, 1.58);
+      const metalLid = new THREE.Mesh(metalLidGeo, metalRoofMat);
+      metalLid.position.set(0, 0.08, 0.75);
+      metalLid.castShadow = true;
+      lidPivot.add(metalLid);
+
+      hiveGroup.add(lidPivot);
+      this.hiveLids.push(lidPivot);
+
+      // Hive Number Stencil Badge ("KAMADHENU APIARY - HIVE #01-04")
+      const badgeGeo = new THREE.PlaneGeometry(0.42, 0.22);
+      const badgeTex = TextureGenerator.createProductLabelTexture(`HIVE 0${idx + 1}`, 'Apis cerana');
+      const badge = new THREE.Mesh(badgeGeo, new THREE.MeshStandardMaterial({ map: badgeTex, roughness: 0.5 }));
+      badge.position.set(0, 0.55, 0.76);
+      hiveGroup.add(badge);
 
       this.group.add(hiveGroup);
-
-      // Register the center hive as interactive inspectable
-      if (idx === 1) {
-        interaction.register({
-          id: 'beehive_center',
-          name: 'Langstroth Beehive',
-          actionPrompt: 'Press [E] to Open & Inspect Beehive',
-          mesh: hiveGroup,
-          position: new THREE.Vector3(-16 + hx, 1.2, 0),
-          radius: 1.8,
-          type: 'openable',
-          onInteract: () => {
-            this.toggleHiveLid();
-          },
-        });
-      }
     });
 
-    // Removable Honey Frame resting on a wooden side-perch
-    const frameGeo = new THREE.BoxGeometry(0.78, 0.52, 0.08);
-    const frameMesh = new THREE.Mesh(frameGeo, combMat);
-    frameMesh.position.set(-16 + 1.2, 1.5, 0.8);
-    frameMesh.castShadow = true;
-    this.group.add(frameMesh);
-
+    // Register interactive beehive inspection
     interaction.register({
-      id: 'honey_frame_item',
-      name: 'Pure Honeycomb Frame',
-      actionPrompt: 'Press [E] to Pick Up Honeycomb Frame',
-      mesh: frameMesh,
-      position: new THREE.Vector3(-16 + 1.2, 1.5, 0.8),
-      radius: 1.6,
-      type: 'pickup',
+      id: 'beehive-open-inspection',
+      name: 'Langstroth Beehive',
+      actionPrompt: 'Press [E] to Inspect Beehive & Honey Frames',
+      mesh: this.hiveLids[1],
+      position: new THREE.Vector3(-17.3, 1.5, 0),
+      radius: 3.5,
+      type: 'openable',
+      onInteract: () => this.toggleHiveInspection()
     });
 
-    // Beekeeping Smoker on nearby barrel
-    const barrelGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14);
-    const barrel = new THREE.Mesh(barrelGeo, woodMat);
-    barrel.position.set(5.5, 0.55, 1.2);
-    barrel.castShadow = true;
-    this.group.add(barrel);
-    this.colliders.push({
-      min: new THREE.Vector3(-11, 0, 0.6),
-      max: new THREE.Vector3(-9.8, 2, 1.8),
-    });
-
-    // Stainless steel bee smoker
-    const smokerMat = new THREE.MeshStandardMaterial({
-      color: '#c8cbd0',
-      metalness: 0.8,
-      roughness: 0.25,
-    });
+    // 3. Realistic Traditional Bee Smoker Tool on Stand
     this.smokerGroup = new THREE.Group();
-    const canGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.42, 12);
-    const spoutGeo = new THREE.ConeGeometry(0.16, 0.22, 12);
-    const bellowsGeo = new THREE.BoxGeometry(0.24, 0.32, 0.12);
+    this.smokerGroup.position.set(-14.2, 0.65, 0.7);
 
-    const smokerCan = new THREE.Mesh(canGeo, smokerMat);
-    const smokerSpout = new THREE.Mesh(spoutGeo, smokerMat);
-    smokerSpout.position.y = 0.32;
-    const smokerBellows = new THREE.Mesh(bellowsGeo, new THREE.MeshStandardMaterial({ color: '#5c3317' }));
-    smokerBellows.position.set(0.22, 0, 0);
+    // Stainless steel fuel combustion chamber
+    const smokerCylinderGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.44, 16);
+    const smokerMesh = new THREE.Mesh(smokerCylinderGeo, metalRoofMat);
+    smokerMesh.position.y = 0.22;
+    smokerMesh.castShadow = true;
+    this.smokerGroup.add(smokerMesh);
 
-    this.smokerGroup.add(smokerCan);
-    this.smokerGroup.add(smokerSpout);
-    this.smokerGroup.add(smokerBellows);
-    this.smokerGroup.position.set(5.5, 1.3, 1.2);
-    this.smokerGroup.castShadow = true;
+    // Wire protective heat guard cage around smoker
+    const guardGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.42, 12, 1, true);
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, wireframe: true });
+    const guard = new THREE.Mesh(guardGeo, guardMat);
+    guard.position.y = 0.22;
+    this.smokerGroup.add(guard);
+
+    // Hinged Conical Spout Nozzle
+    const spoutGeo = new THREE.ConeGeometry(0.14, 0.22, 16);
+    const spout = new THREE.Mesh(spoutGeo, metalRoofMat);
+    spout.position.y = 0.55;
+    spout.castShadow = true;
+    this.smokerGroup.add(spout);
+
+    // Leather & Oak Bellows
+    const bellowsGeo = new THREE.BoxGeometry(0.12, 0.36, 0.22);
+    const bellowsMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+    const bellows = new THREE.Mesh(bellowsGeo, bellowsMat);
+    bellows.position.set(0.18, 0.24, 0);
+    this.smokerGroup.add(bellows);
+
     this.group.add(this.smokerGroup);
 
-    interaction.register({
-      id: 'bee_smoker_tool',
-      name: 'Beekeeper Smoke Generator',
-      actionPrompt: 'Press [E] to Pick Up Smoker (Puff Smoke)',
-      mesh: this.smokerGroup,
-      position: new THREE.Vector3(-16 + 5.5, 1.3, 1.2),
-      radius: 1.6,
-      type: 'pickup',
-      onInteract: () => {
-        sounds.playSmokerPuff();
-      },
-    });
-
-    // Smoke Particle Emitter
-    const smokeCount = 35;
+    // Smoke Particle Generator Emitter
+    const smokeCount = 75;
     this.smokeGeo = new THREE.BufferGeometry();
-    const smokePos = new Float32Array(smokeCount * 3);
+    const smokePositions = new Float32Array(smokeCount * 3);
     for (let i = 0; i < smokeCount; i++) {
-      smokePos[i * 3] = (Math.random() - 0.5) * 0.2;
-      smokePos[i * 3 + 1] = Math.random() * 0.8;
-      smokePos[i * 3 + 2] = (Math.random() - 0.5) * 0.2;
+      smokePositions[i * 3] = (Math.random() - 0.5) * 0.1;
+      smokePositions[i * 3 + 1] = Math.random() * 1.2;
+      smokePositions[i * 3 + 2] = (Math.random() - 0.5) * 0.1;
     }
-    this.smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    this.smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
+
     const smokeMat = new THREE.PointsMaterial({
-      color: '#e2e8f0',
-      size: 0.18,
+      color: 0xe2e8f0,
+      size: 0.28,
       transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
+      opacity: 0.35,
+      blending: THREE.NormalBlending
     });
     this.smokeParticles = new THREE.Points(this.smokeGeo, smokeMat);
-    this.smokeParticles.position.set(0, 0.45, 0);
-    this.smokerGroup.add(this.smokeParticles);
+    this.smokeParticles.position.set(-14.2, 1.28, 0.7);
+    this.group.add(this.smokeParticles);
 
-    // Instanced 3D Bee Swarm System
-    const beeGeo = new THREE.ConeGeometry(0.04, 0.09, 5);
-    beeGeo.rotateX(Math.PI / 2);
-    const beeMat = new THREE.MeshStandardMaterial({
-      color: '#f59e0b', // Striped amber-gold
-      emissive: '#78350f',
-      roughness: 0.5,
+    // Smoker interaction
+    interaction.register({
+      id: 'smoker-tool-action',
+      name: 'Beekeeper Smoker',
+      actionPrompt: 'Press [E] to Puff Smoker & Calm Honey Bees',
+      mesh: this.smokerGroup,
+      position: new THREE.Vector3(-14.2, 0.65, 0.7),
+      radius: 3.2,
+      type: 'action',
+      onInteract: () => this.puffSmoker()
     });
 
-    this.beeInstancedMesh = new THREE.InstancedMesh(beeGeo, beeMat, this.beeCount);
-    this.beeInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // 4. Instanced Apis Cerana Honey Bee Swarm
+    // Segmented insect body
+    const beeBodyGeo = new THREE.CapsuleGeometry(0.045, 0.12, 8, 8);
+    beeBodyGeo.rotateZ(Math.PI / 2);
+
+    const beeBodyMat = new THREE.MeshStandardMaterial({
+      color: 0xca8a04, // Golden honey abdomen
+      roughness: 0.4,
+      metalness: 0.2
+    });
+
+    this.beeInstancedMesh = new THREE.InstancedMesh(beeBodyGeo, beeBodyMat, this.beeCount);
+    this.beeInstancedMesh.castShadow = true;
+
+    // Translucent shimmering wings
+    const wingGeo = new THREE.PlaneGeometry(0.11, 0.05);
+    const wingMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.75,
+      side: THREE.DoubleSide
+    });
+    this.beeWingInstancedMesh = new THREE.InstancedMesh(wingGeo, wingMat, this.beeCount);
 
     for (let i = 0; i < this.beeCount; i++) {
-      const p = new THREE.Vector3(
-        (Math.random() - 0.5) * 11,
-        1.2 + Math.random() * 2.8,
-        (Math.random() - 0.5) * 6
+      const pos = new THREE.Vector3(
+        (Math.random() - 0.5) * 12,
+        0.8 + Math.random() * 2.8,
+        (Math.random() - 0.5) * 8
       );
-      this.beePositions.push(p);
+      this.beePositions.push(pos);
       this.beeVelocities.push(
         new THREE.Vector3(
-          (Math.random() - 0.5) * 1.5,
-          (Math.random() - 0.5) * 0.8,
-          (Math.random() - 0.5) * 1.5
+          (Math.random() - 0.5) * 1.8,
+          (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.5) * 1.8
         )
       );
     }
+
     this.group.add(this.beeInstancedMesh);
+    this.group.add(this.beeWingInstancedMesh);
+
+    // Start ambient bee buzzing
+    this.sounds.startBeeSwarm();
   }
 
-  public toggleHiveLid(): void {
+  private toggleHiveInspection(): void {
     this.isLidOpen = !this.isLidOpen;
-    const targetY = this.isLidOpen ? 2.1 : 1.4;
-    const targetRotX = this.isLidOpen ? -0.4 : 0;
+    this.sounds.playInteractChime('open');
 
-    // Animate lid smoothly
+    const targetRot = this.isLidOpen ? -Math.PI / 2.2 : 0;
     const lid = this.hiveLids[1];
-    if (lid) {
-      lid.position.y = targetY;
-      lid.rotation.x = targetRotX;
+
+    let t = 0;
+    const startRot = lid.rotation.x;
+    const anim = () => {
+      t += 0.08;
+      lid.rotation.x = THREE.MathUtils.lerp(startRot, targetRot, Math.min(1, t));
+      if (t < 1.0) requestAnimationFrame(anim);
+    };
+    anim();
+  }
+
+  private puffSmoker(): void {
+    this.sounds.playSmokerPuff();
+    if (this.smokeParticles) {
+      (this.smokeParticles.material as THREE.PointsMaterial).opacity = 0.75;
+      setTimeout(() => {
+        if (this.smokeParticles) {
+          (this.smokeParticles.material as THREE.PointsMaterial).opacity = 0.35;
+        }
+      }, 1200);
     }
   }
 
@@ -253,66 +324,77 @@ export class BeekeepingZone {
       this.sounds.updateBeeVolume(dist);
     }
 
-    // 1. Update Bee Swarm Aerodynamic Particle Flight
+    // 1. Aerodynamic Indian Honey Bee Flight Dynamics & Flocking
     const dummy = new THREE.Object3D();
+    const wingDummy = new THREE.Object3D();
+    const time = performance.now() * 0.001;
+
     for (let i = 0; i < this.beeCount; i++) {
       const p = this.beePositions[i];
       const v = this.beeVelocities[i];
 
-      // Add gentle flocking attraction to beehive centers + random air turbulence
-      const centerDist = p.distanceTo(new THREE.Vector3(0, 1.8, 0));
-      if (centerDist > 7.0) {
-        v.x -= p.x * 0.15 * delta;
-        v.z -= p.z * 0.15 * delta;
+      // Attraction to hive entrances and nearby flowering acacia
+      const hiveCenter = new THREE.Vector3(0, 1.2, 0.4);
+      const toHive = hiveCenter.clone().sub(p);
+      if (toHive.length() > 6.0) {
+        v.addScaledVector(toHive.normalize(), delta * 0.85);
       }
 
-      // Chaotic flutter
-      v.x += (Math.random() - 0.5) * 2.8 * delta;
-      v.y += (Math.random() - 0.5) * 2.2 * delta;
-      v.z += (Math.random() - 0.5) * 2.8 * delta;
-
-      // Dampen velocity
-      v.clampLength(0.2, 2.4);
+      // Natural turbulence & wind flutter
+      v.x += (Math.random() - 0.5) * 3.5 * delta;
+      v.y += (Math.random() - 0.5) * 2.5 * delta;
+      v.z += (Math.random() - 0.5) * 3.5 * delta;
+      v.clampLength(0.4, 3.2);
 
       p.addScaledVector(v, delta);
-      p.y = Math.max(0.6, Math.min(4.5, p.y));
+      p.y = Math.max(0.5, Math.min(3.8, p.y));
 
       dummy.position.copy(p);
       dummy.lookAt(p.clone().add(v));
-      // Flutter scale for wing flap illusion
-      const flap = 1.0 + Math.sin(performance.now() * 0.05 + i) * 0.25;
-      dummy.scale.set(flap, 1, 1);
       dummy.updateMatrix();
-
       this.beeInstancedMesh.setMatrixAt(i, dummy.matrix);
-    }
-    this.beeInstancedMesh.instanceMatrix.needsUpdate = true;
 
-    // 2. Animate subtle smoke drift from smoker
+      // High-frequency wing flutter (180-220 Hz oscillation simulation)
+      const wingFlap = Math.sin(time * 65.0 + i) * 0.75;
+      wingDummy.position.copy(p);
+      wingDummy.position.y += 0.04;
+      wingDummy.rotation.set(0, dummy.rotation.y, wingFlap);
+      wingDummy.updateMatrix();
+      this.beeWingInstancedMesh.setMatrixAt(i, wingDummy.matrix);
+    }
+
+    this.beeInstancedMesh.instanceMatrix.needsUpdate = true;
+    this.beeWingInstancedMesh.instanceMatrix.needsUpdate = true;
+
+    // 2. Billowing Smoke Drift Animation
     if (this.smokeGeo) {
       const pos = this.smokeGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) + delta * 0.45;
-        let x = pos.getX(i) + (Math.sin(performance.now() * 0.003 + i) * delta * 0.15);
-        if (y > 1.2) {
+        let y = pos.getY(i) + delta * 0.55;
+        let x = pos.getX(i) + Math.sin(time * 2.0 + i) * delta * 0.12;
+        let z = pos.getZ(i) + Math.cos(time * 1.5 + i) * delta * 0.12;
+        if (y > 1.4) {
           y = 0;
-          x = (Math.random() - 0.5) * 0.1;
+          x = (Math.random() - 0.5) * 0.08;
+          z = (Math.random() - 0.5) * 0.08;
         }
         pos.setY(i, y);
         pos.setX(i, x);
+        pos.setZ(i, z);
       }
       pos.needsUpdate = true;
     }
   }
 
   public dispose(): void {
+    this.sounds.stopBeeSwarm();
     this.group.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.geometry.dispose();
         if (Array.isArray(mesh.material)) {
           mesh.material.forEach((m) => m.dispose());
-        } else {
+        } else if (mesh.material) {
           mesh.material.dispose();
         }
       }
