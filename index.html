@@ -174,6 +174,7 @@
           <li><a href="#gallery">Gallery</a></li>
           <li><a href="#reviews">Reviews</a></li>
           <li><a href="#contact">Contact</a></li>
+          <li><button type="button" onclick="window.dispatchEvent(new CustomEvent('enter-3d-world'))" style="background:linear-gradient(135deg, #f59e0b, #d97706); color:#1c1917; border:none; border-radius:20px; font-weight:800; font-size:0.75rem; padding:6px 14px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(217,119,6,0.3); vertical-align:middle;"><span>🐝</span> 3D WORLD</button></li>
           <li><a href="/careers" style="color:var(--primary-gold); font-weight:700;">Careers 🍯</a></li>
         </ul>
       </nav>
@@ -234,6 +235,10 @@
         <div class="mobile-nav-section">
           <span class="mobile-nav-section-title">EXPLORE OUR FARM</span>
           <div class="mobile-nav-grid">
+            <a href="#3d-world" class="mobile-nav-item" onclick="event.preventDefault(); window.toggleMobileNav && window.toggleMobileNav(event); window.dispatchEvent(new CustomEvent('enter-3d-world'))" style="border:1.5px solid #f59e0b; background:#fef3c7; grid-column: span 2;">
+              <span class="nav-icon">🌐</span>
+              <span style="color:#b45309; font-weight:800;">ENTER 3D HONEY WORLD 🐝</span>
+            </a>
             <a href="#home" class="mobile-nav-item" onclick="window.handleMobileNavLink(event, '#home')">
               <span class="nav-icon">🏡</span>
               <span>Home</span>

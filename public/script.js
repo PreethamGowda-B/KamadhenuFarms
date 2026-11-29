@@ -1340,6 +1340,7 @@ function initKamadhenuApp() {
   }
 
   // Expose globally for inline buttons and mobile handlers
+  window.addItemToCart = addItemToCart;
   window.openCart = openCart;
   window.closeCart = closeCart;
 
