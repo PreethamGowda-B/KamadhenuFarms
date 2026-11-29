@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { SoundEffects } from './SoundEffects';
 import { InteractionSystem, InteractableObject } from './InteractionSystem';
 import { WorldEnvironment } from './WorldEnvironment';
@@ -66,6 +67,13 @@ export class ThreeEngine {
     this.scene = new THREE.Scene();
     const aspect = width / height;
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 450);
+
+    // Physical Image-Based Environment Lighting (Poly Haven CC0)
+    AssetLoader.loadHDRI('/textures/farm_sky_1k.hdr', this.renderer, (envMap) => {
+      if (this.isDisposed) return;
+      this.scene.environment = envMap;
+      this.scene.background = envMap;
+    });
 
     // 3. Audio & Sound
     this.sound = new SoundEffects();
@@ -211,6 +219,7 @@ export class ThreeEngine {
     this.interaction.dispose();
     this.sound.dispose();
     TextureGenerator.dispose();
+    AssetLoader.dispose();
 
     // Deep scene graph resource disposal
     this.scene.traverse((object: THREE.Object3D) => {

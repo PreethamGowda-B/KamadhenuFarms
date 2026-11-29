@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { InteractionSystem } from './InteractionSystem';
 import { SoundEffects } from './SoundEffects';
 import { WorldCollider } from './CharacterController';
@@ -25,28 +26,50 @@ export class BeekeepingZone {
     this.sounds = sounds;
     this.group.position.set(-16, 0, 0);
 
-    const pineTex = TextureGenerator.createWoodTexture('pine');
-    const oakTex = TextureGenerator.createWoodTexture('oak');
+    // Realistic PBR Wood plank textures for apiary hives and stands
+    const woodPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_planks_08/diffuse.jpg',
+      '/textures/brown_planks_08/normal.jpg',
+      '/textures/brown_planks_08/arm.jpg',
+      2,
+      2
+    );
+
     const metalTex = TextureGenerator.createStainlessSteelTexture();
     const honeyCombTex = TextureGenerator.createHoneycombTexture();
 
-    const hiveWoodMat = new THREE.MeshStandardMaterial({ map: pineTex, roughness: 0.72, metalness: 0.05 });
+    const hiveWoodMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.72,
+      metalness: 0.05
+    });
+
+    const standMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.85,
+      color: 0x6e5038
+    });
+
     const metalRoofMat = new THREE.MeshStandardMaterial({
       map: metalTex,
-      metalness: 0.85,
-      roughness: 0.28,
-      color: 0xcbd5e1
+      metalness: 0.88,
+      roughness: 0.22,
+      color: 0xdbeafe
     });
+
     const combMat = new THREE.MeshStandardMaterial({
       map: honeyCombTex,
       roughness: 0.35,
       metalness: 0.15,
       emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.15
+      emissiveIntensity: 0.18
     });
 
     // 1. Heavy Timber Hive Stand Bench
-    const standMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.85, color: 0x543d2b });
     const benchGeo = new THREE.BoxGeometry(11.5, 0.45, 1.6);
     const bench = new THREE.Mesh(benchGeo, standMat);
     bench.position.set(0, 0.35, 0);
@@ -174,7 +197,44 @@ export class BeekeepingZone {
       onInteract: () => this.toggleHiveInspection()
     });
 
-    // 3. Realistic Traditional Bee Smoker Tool on Stand
+    // 3. Load 3D Harvest Crate Models (Poly Haven CC0)
+    AssetLoader.loadGLTF('/models/wooden_crate_01/wooden_crate_01.gltf')
+      .then((crate) => {
+        crate.scale.set(1.2, 1.2, 1.2);
+        crate.position.set(-6.2, 0, 1.2);
+        crate.rotation.y = 0.25;
+        this.group.add(crate);
+
+        const crate2 = crate.clone();
+        crate2.position.set(6.2, 0, 1.0);
+        crate2.rotation.y = -0.3;
+        this.group.add(crate2);
+      })
+      .catch((err) => console.warn('Could not load wooden_crate_01 for apiary:', err));
+
+    // 4. Load 3D Gazania Pollinator Flowers (Poly Haven CC0)
+    AssetLoader.loadGLTF('/models/flower_gazania/flower_gazania.gltf')
+      .then((flower) => {
+        const flowerOffsets = [
+          [-5.5, 0, -2.4, 1.1],
+          [-2.5, 0, -2.8, 0.95],
+          [2.2, 0, -2.6, 1.2],
+          [5.8, 0, -2.5, 1.05],
+          [-4.5, 0, 2.8, 1.0],
+          [4.5, 0, 2.8, 1.15]
+        ];
+
+        flowerOffsets.forEach(([fx, fy, fz, fscale]) => {
+          const fl = flower.clone();
+          fl.scale.set(fscale, fscale, fscale);
+          fl.position.set(fx, fy, fz);
+          fl.rotation.y = Math.random() * Math.PI * 2;
+          this.group.add(fl);
+        });
+      })
+      .catch((err) => console.warn('Could not load flower_gazania for apiary:', err));
+
+    // 5. Realistic Traditional Bee Smoker Tool on Stand
     this.smokerGroup = new THREE.Group();
     this.smokerGroup.position.set(-14.2, 0.65, 0.7);
 
@@ -242,26 +302,29 @@ export class BeekeepingZone {
       onInteract: () => this.puffSmoker()
     });
 
-    // 4. Instanced Apis Cerana Honey Bee Swarm
-    // Segmented insect body
-    const beeBodyGeo = new THREE.CapsuleGeometry(0.045, 0.12, 8, 8);
+    // 6. Anatomically Detailed Indian Honey Bee (Apis cerana) Swarm
+    // Compound segmented insect body (Dark Thorax & Amber-Striped Abdomen)
+    const beeBodyGeo = new THREE.CapsuleGeometry(0.042, 0.11, 8, 8);
     beeBodyGeo.rotateZ(Math.PI / 2);
 
     const beeBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xca8a04, // Golden honey abdomen
-      roughness: 0.4,
-      metalness: 0.2
+      color: 0xd97706, // Indian honey bee amber abdomen
+      roughness: 0.35,
+      metalness: 0.15
     });
 
     this.beeInstancedMesh = new THREE.InstancedMesh(beeBodyGeo, beeBodyMat, this.beeCount);
     this.beeInstancedMesh.castShadow = true;
 
-    // Translucent shimmering wings
-    const wingGeo = new THREE.PlaneGeometry(0.11, 0.05);
-    const wingMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+    // Translucent shimmering venated wings (Physical glass-like transmission)
+    const wingGeo = new THREE.PlaneGeometry(0.12, 0.05);
+    const wingMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf8fafc,
+      transmission: 0.90,
+      roughness: 0.15,
+      ior: 1.48,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.82,
       side: THREE.DoubleSide
     });
     this.beeWingInstancedMesh = new THREE.InstancedMesh(wingGeo, wingMat, this.beeCount);

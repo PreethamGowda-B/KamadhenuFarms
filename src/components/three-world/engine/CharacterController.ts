@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SoundEffects } from './SoundEffects';
 
 export interface WorldCollider {
@@ -47,6 +48,11 @@ export class CharacterController {
   private leftArmLower: THREE.Mesh;
   private rightArmUpper: THREE.Group;
   private rightArmLower: THREE.Mesh;
+
+  // Rigged Skeletal Beekeeper Model
+  private riggedModel: THREE.Group | null = null;
+  private animationMixer: THREE.AnimationMixer | null = null;
+  private walkAction: THREE.AnimationAction | null = null;
 
   private animTimer = 0;
   public colliders: WorldCollider[] = [];
@@ -253,7 +259,82 @@ export class CharacterController {
     this.handsAnchor.position.set(0, 0.45, 0.42);
     this.pelvis.add(this.handsAnchor);
 
+    this.loadRiggedBeekeeper();
     this.setupKeyboardListeners();
+  }
+
+  private loadRiggedBeekeeper(): void {
+    if (typeof window === 'undefined') return;
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      '/models/beekeeper_human.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        model.scale.set(0.95, 0.95, 0.95);
+        model.position.set(0, 0, 0);
+
+        // Apply authentic white protective cotton suit material to skinned mesh
+        const suitMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          roughness: 0.82,
+          metalness: 0.04
+        });
+
+        model.traverse((child) => {
+          if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
+            const skinned = child as THREE.SkinnedMesh;
+            skinned.castShadow = true;
+            skinned.receiveShadow = true;
+            skinned.material = suitMat;
+          }
+        });
+
+        // Add beekeeper hat and veil gear
+        const hatGroup = new THREE.Group();
+        const hatMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
+        const brimGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 24);
+        const brim = new THREE.Mesh(brimGeo, hatMat);
+        brim.position.y = 1.68;
+        hatGroup.add(brim);
+
+        const crownGeo = new THREE.CylinderGeometry(0.20, 0.22, 0.14, 16);
+        const crown = new THREE.Mesh(crownGeo, hatMat);
+        crown.position.y = 1.76;
+        hatGroup.add(crown);
+
+        const veilGeo = new THREE.CylinderGeometry(0.32, 0.35, 0.45, 16, 1, true);
+        const veilMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.5,
+          transparent: true,
+          opacity: 0.35,
+          side: THREE.DoubleSide
+        });
+        const veil = new THREE.Mesh(veilGeo, veilMat);
+        veil.position.y = 1.48;
+        hatGroup.add(veil);
+
+        model.add(hatGroup);
+
+        this.riggedModel = model;
+        this.mesh.add(model);
+
+        // Hide procedural fallback geometry now that rigged skeletal model is ready
+        this.pelvis.visible = false;
+
+        // Skeletal animation mixer
+        if (gltf.animations && gltf.animations.length > 0) {
+          this.animationMixer = new THREE.AnimationMixer(model);
+          this.walkAction = this.animationMixer.clipAction(gltf.animations[0]);
+          this.walkAction.play();
+        }
+      },
+      undefined,
+      (err) => {
+        console.warn('Falling back to anatomical beekeeper avatar:', err);
+      }
+    );
   }
 
   // Bound event listeners for clean disposal
@@ -403,9 +484,16 @@ export class CharacterController {
 
   public toggleCameraMode(): boolean {
     this.isFirstPerson = !this.isFirstPerson;
+    if (this.riggedModel) {
+      this.riggedModel.visible = !this.isFirstPerson;
+    }
     this.mesh.traverse((child) => {
-      if (child !== this.mesh && child !== this.handsAnchor) {
-        child.visible = !this.isFirstPerson;
+      if (child !== this.mesh && child !== this.handsAnchor && child !== this.riggedModel) {
+        if (this.riggedModel && child === this.pelvis) {
+          child.visible = false;
+        } else {
+          child.visible = !this.isFirstPerson && !this.riggedModel;
+        }
       }
     });
     return this.isFirstPerson;
@@ -532,8 +620,14 @@ export class CharacterController {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.rotationY;
 
-    // Procedural Anatomical Limb Kinematics Animation
-    if (isMoving) {
+    // Update Skeletal Animation Mixer or Fallback Procedural Kinematics
+    if (this.animationMixer) {
+      if (isMoving) {
+        this.animationMixer.update(delta * (isRunning ? 2.2 : 1.25));
+      } else {
+        this.animationMixer.update(delta * 0.05); // Idle stance breathing
+      }
+    } else if (isMoving) {
       this.animTimer += delta * (isRunning ? 13 : 8.5);
       const stride = Math.sin(this.animTimer);
 

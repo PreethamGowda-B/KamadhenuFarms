@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { WorldCollider } from './CharacterController';
 
 export class WorldEnvironment {
@@ -73,8 +74,14 @@ export class WorldEnvironment {
   }
 
   private buildTerrain(): void {
-    const grassTex = TextureGenerator.createGrassTexture();
-    grassTex.repeat.set(16, 16);
+    // Photorealistic grass and loam soil PBR material (Poly Haven CC0)
+    const grassPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg',
+      '/textures/aerial_grass_rock/aerial_grass_rock_nor_1k.jpg',
+      '/textures/aerial_grass_rock/aerial_grass_rock_rough_1k.jpg',
+      16,
+      16
+    );
 
     const terrainGeo = new THREE.PlaneGeometry(120, 120, 64, 64);
     terrainGeo.rotateX(-Math.PI / 2);
@@ -104,9 +111,11 @@ export class WorldEnvironment {
     terrainGeo.computeVertexNormals();
 
     const terrainMat = new THREE.MeshStandardMaterial({
-      map: grassTex,
-      roughness: 0.85,
-      metalness: 0.04
+      map: grassPBR.diffuse,
+      normalMap: grassPBR.normal,
+      roughnessMap: grassPBR.roughness,
+      roughness: 0.82,
+      metalness: 0.02
     });
 
     const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
@@ -115,17 +124,25 @@ export class WorldEnvironment {
   }
 
   private buildFlagstonePathways(): void {
-    const cobbleTex = TextureGenerator.createCobblestoneTexture();
-    cobbleTex.repeat.set(3, 14);
+    // Real chiseled cobblestone PBR material (Poly Haven CC0)
+    const pathPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/cobblestone_large_01/cobblestone_large_01_diff_1k.jpg',
+      '/textures/cobblestone_large_01/cobblestone_large_01_nor_1k.jpg',
+      '/textures/cobblestone_large_01/cobblestone_large_01_rough_1k.jpg',
+      3,
+      14
+    );
 
     // Main entrance-to-showroom arterial promenade
     const pathGeo = new THREE.PlaneGeometry(4.8, 54, 16, 32);
     pathGeo.rotateX(-Math.PI / 2);
 
     const pMat = new THREE.MeshStandardMaterial({
-      map: cobbleTex,
-      roughness: 0.75,
-      metalness: 0.08
+      map: pathPBR.diffuse,
+      normalMap: pathPBR.normal,
+      roughnessMap: pathPBR.roughness,
+      roughness: 0.72,
+      metalness: 0.05
     });
 
     const mainPath = new THREE.Mesh(pathGeo, pMat);
@@ -150,14 +167,44 @@ export class WorldEnvironment {
     rightBranch.rotation.y = -Math.PI / 3.5;
     rightBranch.receiveShadow = true;
     this.group.add(rightBranch);
+
+    // 3D Flowering Gazania Plants along the promenade borders
+    if (typeof window !== 'undefined') {
+      AssetLoader.loadGLTF('/models/flower_gazania/flower_gazania.gltf')
+        .then((flower) => {
+          flower.scale.set(0.75, 0.75, 0.75);
+          const flowerPositions = [
+            [-2.6, -14], [2.6, -14],
+            [-2.6, -8], [2.6, -8],
+            [-2.6, -2], [2.6, -2],
+            [-2.6, 6], [2.6, 6],
+            [-2.6, 12], [2.6, 12]
+          ];
+          flowerPositions.forEach(([fx, fz]) => {
+            const fl = flower.clone();
+            fl.position.set(fx, 0.02, fz);
+            this.group.add(fl);
+          });
+        })
+        .catch(() => {});
+    }
   }
 
   private buildTimberEntranceArch(): void {
-    const oakTex = TextureGenerator.createWoodTexture('oak');
+    const woodPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
+      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      2,
+      6
+    );
+
     const timberMat = new THREE.MeshStandardMaterial({
-      map: oakTex,
-      roughness: 0.7,
-      metalness: 0.05
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.72,
+      metalness: 0.04
     });
 
     const archGroup = new THREE.Group();
@@ -221,17 +268,23 @@ export class WorldEnvironment {
     sign.castShadow = true;
     archGroup.add(sign);
 
-    // Brass Lanterns hanging from entrance arch
-    const lanternMat = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.9, roughness: 0.2 });
-    [-2.2, 2.2].forEach((lx) => {
-      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.35, 8), lanternMat);
-      lantern.position.set(lx, 3.8, 0.4);
-      archGroup.add(lantern);
+    // 6. Photorealistic 3D Brass Diya Lanterns (Poly Haven CC0)
+    if (typeof window !== 'undefined') {
+      AssetLoader.loadGLTF('/models/brass_diya_lantern/brass_diya_lantern.gltf')
+        .then((lantern) => {
+          lantern.scale.set(0.65, 0.65, 0.65);
+          [-2.4, 2.4].forEach((lx) => {
+            const lClone = lantern.clone();
+            lClone.position.set(lx, 3.2, 0.35);
+            archGroup.add(lClone);
 
-      const light = new THREE.PointLight(0xffb703, 1.8, 6);
-      light.position.set(lx, 3.6, 0.5);
-      archGroup.add(light);
-    });
+            const light = new THREE.PointLight(0xffb703, 2.2, 8);
+            light.position.set(lx, 3.0, 0.45);
+            archGroup.add(light);
+          });
+        })
+        .catch(() => {});
+    }
 
     this.group.add(archGroup);
 

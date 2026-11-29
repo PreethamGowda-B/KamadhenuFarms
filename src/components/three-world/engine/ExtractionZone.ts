@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { InteractionSystem } from './InteractionSystem';
 import { SoundEffects } from './SoundEffects';
 import { WorldCollider } from './CharacterController';
@@ -20,17 +21,30 @@ export class ExtractionZone {
     this.sounds = sounds;
     this.group.position.set(16, 0, 0);
 
+    const woodPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_planks_08/diffuse.jpg',
+      '/textures/brown_planks_08/normal.jpg',
+      '/textures/brown_planks_08/arm.jpg',
+      2,
+      2
+    );
+
     const steelTex = TextureGenerator.createStainlessSteelTexture();
-    const oakTex = TextureGenerator.createWoodTexture('oak');
     const honeycombTex = TextureGenerator.createHoneycombTexture();
 
     const steelMat = new THREE.MeshStandardMaterial({
       map: steelTex,
-      metalness: 0.92,
-      roughness: 0.18,
+      metalness: 0.94,
+      roughness: 0.16,
       color: 0xf1f5f9
     });
-    const woodMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.75, color: 0x78350f });
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.75,
+      color: 0x8a6446
+    });
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.88, roughness: 0.25 });
     const combMat = new THREE.MeshStandardMaterial({
       map: honeycombTex,
@@ -50,7 +64,6 @@ export class ExtractionZone {
     this.group.add(deck);
 
     // 4 Corner Timber Pillars (Carved Teakwood)
-    const postMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.8 });
     const postGeo = new THREE.BoxGeometry(0.48, 4.0, 0.48);
     [
       [-5.2, -4.8],
@@ -58,7 +71,7 @@ export class ExtractionZone {
       [-5.2, 4.8],
       [5.2, 4.8]
     ].forEach(([px, pz]) => {
-      const post = new THREE.Mesh(postGeo, postMat);
+      const post = new THREE.Mesh(postGeo, woodMat);
       post.position.set(px, 2.0, pz);
       post.castShadow = true;
       this.group.add(post);
@@ -72,6 +85,21 @@ export class ExtractionZone {
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     this.group.add(roof);
+
+    // Load 3D Oak Honey Barrels (Poly Haven CC0)
+    AssetLoader.loadGLTF('/models/wooden_barrels_01/wooden_barrels_01.gltf')
+      .then((barrels) => {
+        barrels.scale.set(1.1, 1.1, 1.1);
+        barrels.position.set(-3.6, 0.35, -2.6);
+        barrels.rotation.y = 0.4;
+        this.group.add(barrels);
+
+        const barrels2 = barrels.clone();
+        barrels2.position.set(-3.6, 0.35, 2.4);
+        barrels2.rotation.y = -0.5;
+        this.group.add(barrels2);
+      })
+      .catch((err) => console.warn('Could not load wooden_barrels_01 for extraction:', err));
 
     // Signboard: "KAMADHENU CENTRIFUGAL COLD EXTRACTION HOUSE"
     const signGeo = new THREE.BoxGeometry(5.2, 0.8, 0.1);
@@ -232,6 +260,15 @@ export class ExtractionZone {
     this.colliders.push({
       min: new THREE.Vector3(17.8, 0, -1.2),
       max: new THREE.Vector3(21.2, 2.2, 1.2)
+    });
+    // Barrels colliders
+    this.colliders.push({
+      min: new THREE.Vector3(11.5, 0, -3.4),
+      max: new THREE.Vector3(13.5, 2.0, -1.8)
+    });
+    this.colliders.push({
+      min: new THREE.Vector3(11.5, 0, 1.6),
+      max: new THREE.Vector3(13.5, 2.0, 3.2)
     });
   }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { InteractionSystem } from './InteractionSystem';
 import { SoundEffects } from './SoundEffects';
 import { WorldCollider } from './CharacterController';
@@ -22,20 +23,28 @@ export class PackagingZone {
   }
 
   private buildPackagingFacility(interaction: InteractionSystem) {
-    const oakTexture = TextureGenerator.createWoodTexture('oak');
-    const pineTexture = TextureGenerator.createWoodTexture('pine');
+    const woodPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_planks_08/diffuse.jpg',
+      '/textures/brown_planks_08/normal.jpg',
+      '/textures/brown_planks_08/arm.jpg',
+      2,
+      2
+    );
+
     const steelTexture = TextureGenerator.createStainlessSteelTexture();
 
     const steelMat = new THREE.MeshStandardMaterial({
       map: steelTexture,
-      metalness: 0.92,
-      roughness: 0.18,
+      metalness: 0.94,
+      roughness: 0.16,
       color: 0xf1f5f9
     });
     const woodMat = new THREE.MeshStandardMaterial({
-      roughness: 0.72,
+      roughness: 0.75,
       metalness: 0.05,
-      map: oakTexture,
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
       color: 0x8d7355
     });
 
@@ -53,7 +62,12 @@ export class PackagingZone {
 
     // 2. Open Timber Shade Pavilion with Terracotta Tiled Roof
     const postGeo = new THREE.BoxGeometry(0.35, 3.6, 0.35);
-    const postMat = new THREE.MeshStandardMaterial({ map: oakTexture, roughness: 0.8 });
+    const postMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.8
+    });
     [
       [-5.0, 1.8, -4.0],
       [5.0, 1.8, -4.0],
@@ -241,24 +255,29 @@ export class PackagingZone {
       onInteract: () => this.triggerHoneyFill(leverHandle)
     });
 
-    // 7. Stacks of Wooden & Cardboard Honey Crates
-    const crateGeo = new THREE.BoxGeometry(1.1, 0.6, 0.75);
-    const crateMat = new THREE.MeshStandardMaterial({
-      map: pineTexture,
-      roughness: 0.85,
-      color: 0xaa8855
-    });
+    // 7. Load 3D Wooden Harvest Crates & Storage Display Shelves (Poly Haven CC0)
+    AssetLoader.loadGLTF('/models/wooden_crate_01/wooden_crate_01.gltf')
+      .then((crate) => {
+        crate.scale.set(1.15, 1.15, 1.15);
+        crate.position.set(2.8, 0.35, -2.4);
+        crate.rotation.y = 0.15;
+        this.group.add(crate);
 
-    const crate1 = new THREE.Mesh(crateGeo, crateMat);
-    crate1.position.set(2.8, 0.3, -2.4);
-    crate1.castShadow = true;
-    this.group.add(crate1);
+        const crate2 = crate.clone();
+        crate2.position.set(2.8, 0.95, -2.4);
+        crate2.rotation.y = -0.1;
+        this.group.add(crate2);
+      })
+      .catch((err) => console.warn('Could not load wooden_crate_01 for packaging:', err));
 
-    const crate2 = new THREE.Mesh(crateGeo, crateMat);
-    crate2.position.set(2.8, 0.9, -2.4);
-    crate2.rotation.y = 0.06;
-    crate2.castShadow = true;
-    this.group.add(crate2);
+    AssetLoader.loadGLTF('/models/wooden_display_shelves_01/wooden_display_shelves_01.gltf')
+      .then((shelves) => {
+        shelves.scale.set(1.1, 1.1, 1.1);
+        shelves.position.set(0, 0.35, -3.6);
+        shelves.rotation.y = 0;
+        this.group.add(shelves);
+      })
+      .catch((err) => console.warn('Could not load wooden_display_shelves_01 for packaging:', err));
 
     // Add Colliders
     this.colliders.push({

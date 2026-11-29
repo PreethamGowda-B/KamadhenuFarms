@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 import { InteractionSystem } from './InteractionSystem';
 import { SoundEffects } from './SoundEffects';
 import { WorldCollider } from './CharacterController';
@@ -25,7 +26,13 @@ export class ProductShowroomZone {
   }
 
   private buildPavilionAndShowroom(interaction: InteractionSystem, sound: SoundEffects) {
-    const oakTexture = TextureGenerator.createWoodTexture('oak');
+    const woodPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_planks_08/diffuse.jpg',
+      '/textures/brown_planks_08/normal.jpg',
+      '/textures/brown_planks_08/arm.jpg',
+      2,
+      2
+    );
     const honeycombTexture = TextureGenerator.createHoneycombTexture();
 
     // 1. Octagonal Polished White Marble & Teak Platform
@@ -57,7 +64,9 @@ export class ProductShowroomZone {
     const columnMat = new THREE.MeshStandardMaterial({
       color: 0x4a2e18,
       roughness: 0.65,
-      map: oakTexture
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness
     });
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
@@ -104,6 +113,43 @@ export class ProductShowroomZone {
     chandelier.position.set(0, 4.2, 0);
     this.group.add(chandelier);
 
+    // Load 3D Traditional Brass Diya Lanterns (Poly Haven CC0)
+    AssetLoader.loadGLTF('/models/brass_diya_lantern/brass_diya_lantern.gltf')
+      .then((lantern) => {
+        lantern.scale.set(0.7, 0.7, 0.7);
+
+        // Hang 4 lanterns under the pavilion roof
+        const lanternAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+        lanternAngles.forEach((a) => {
+          const lMesh = lantern.clone();
+          const lx = Math.cos(a) * 5.2;
+          const lz = Math.sin(a) * 5.2;
+          lMesh.position.set(lx, 3.4, lz);
+          this.group.add(lMesh);
+
+          // Warm amber diya glow light
+          const diyaLight = new THREE.PointLight(0xffaa22, 1.2, 5.0, 1.2);
+          diyaLight.position.set(lx, 3.2, lz);
+          this.group.add(diyaLight);
+        });
+      })
+      .catch((err) => console.warn('Could not load brass_diya_lantern for showroom:', err));
+
+    // Load 3D Wooden Display Shelves (Poly Haven CC0) along pavilion sides
+    AssetLoader.loadGLTF('/models/wooden_display_shelves_01/wooden_display_shelves_01.gltf')
+      .then((shelves) => {
+        shelves.scale.set(1.2, 1.2, 1.2);
+        shelves.position.set(-6.2, 0.45, 0);
+        shelves.rotation.y = Math.PI / 2;
+        this.group.add(shelves);
+
+        const shelves2 = shelves.clone();
+        shelves2.position.set(6.2, 0.45, 0);
+        shelves2.rotation.y = -Math.PI / 2;
+        this.group.add(shelves2);
+      })
+      .catch((err) => console.warn('Could not load wooden_display_shelves_01 for showroom:', err));
+
     // Texture Loader for real photographic product assets
     const texLoader = new THREE.TextureLoader();
 
@@ -120,7 +166,7 @@ export class ProductShowroomZone {
       {
         id: 'p1',
         title: 'Pure Raw Honey',
-        price: 'From ₹250',
+        price: 'From ₹250 (1kg: ₹749)',
         assetUrl: '/assets/opt/raw_honey.webp',
         angle: Math.PI * 0.75,
         dist: 3.6,
@@ -129,7 +175,7 @@ export class ProductShowroomZone {
       {
         id: 'p2',
         title: 'Dry Fruits Honey',
-        price: 'From ₹399',
+        price: 'From ₹399 (1kg: ₹999)',
         assetUrl: '/assets/opt/dry_fruits_honey_details.webp',
         angle: Math.PI * 0.55,
         dist: 3.5,
@@ -138,7 +184,7 @@ export class ProductShowroomZone {
       {
         id: 'p3',
         title: 'Bee-Crafted Honey Comb Jar',
-        price: 'From ₹599',
+        price: '₹599',
         assetUrl: '/assets/opt/chatgpt_image_jun_13_2026_07_29_45_pm.webp',
         angle: Math.PI * 0.45,
         dist: 3.5,
@@ -147,11 +193,11 @@ export class ProductShowroomZone {
       {
         id: 'p4',
         title: 'Honey Cake (Raw Comb)',
-        price: 'From ₹899',
+        price: '₹899',
         assetUrl: '/assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp',
         angle: Math.PI * 0.25,
         dist: 3.6,
-        builder: (tex) => this.buildP4Model(oakTexture, tex)
+        builder: (tex) => this.buildP4Model(woodPBR.diffuse, tex)
       }
     ];
 
