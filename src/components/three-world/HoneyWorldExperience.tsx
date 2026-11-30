@@ -306,7 +306,7 @@ export default function HoneyWorldExperience() {
         if (!splashCancelled) setLoadingProgress(78);
       }, 350);
 
-      AssetLoader.waitForPending(5500).then(() => {
+      AssetLoader.waitForPending(9500).then(() => {
         if (splashCancelled) return;
         setLoadingProgress(100);
         setTimeout(() => {
@@ -561,7 +561,7 @@ export default function HoneyWorldExperience() {
             KAMADHENU HONEY FARMS
           </h2>
           <p className="text-xs text-amber-100/75 mb-5">
-            Pure &amp; Natural • Est. 2016 • Entering 3D Apiary Estate...
+            Pure &amp; Natural • Trusted Since 2016 • Entering 3D Apiary Estate...
           </p>
           <div className="w-56 h-1.5 bg-stone-800 rounded-full overflow-hidden">
             <div
@@ -592,7 +592,7 @@ export default function HoneyWorldExperience() {
               KAMADHENU
             </div>
             <div className="text-[9px] md:text-[10px] tracking-[0.12em] uppercase text-amber-300/90 font-semibold">
-              Honey Farms • Est. 2016
+              Honey Farms • Trusted Since 2016
             </div>
           </div>
         </div>
@@ -721,20 +721,35 @@ export default function HoneyWorldExperience() {
         </div>
       )}
 
-      {/* Contextual Interaction Pill */}
-      {activePrompt && engineMode === 'interactive' && !selectedProduct && (
-        <div className="absolute bottom-32 md:bottom-20 left-1/2 -translate-x-1/2 pointer-events-auto z-20 max-w-[90vw]">
-          <button
-            onClick={() =>
-              engineRef.current?.interaction.interact(engineRef.current.character.handsAnchor)
-            }
-            className="flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1a110a]/90 backdrop-blur-md border border-amber-400/75 shadow-2xl text-amber-100 hover:bg-amber-500 hover:text-[#1b1006] transition-all hover:scale-105 active:scale-95"
-          >
-            <span className="px-2 py-0.5 rounded-md bg-amber-400 text-[#1b1006] font-mono font-extrabold text-[11px]">
-              E / CLICK
-            </span>
-            <span className="font-semibold text-xs md:text-sm">{activePrompt.actionPrompt}</span>
-          </button>
+      {/* Contextual Interaction Pill or Bottom-Center Cinematic Tour Trigger */}
+      {engineMode === 'interactive' && !selectedProduct && (
+        <div className="pointer-events-auto">
+          {activePrompt && (
+            <div className="absolute bottom-32 md:bottom-16 left-1/2 -translate-x-1/2 z-20 max-w-[90vw]">
+              <button
+                onClick={() =>
+                  engineRef.current?.interaction.interact(engineRef.current.character.handsAnchor)
+                }
+                className="flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1a110a]/90 backdrop-blur-md border border-amber-400/75 shadow-2xl text-amber-100 hover:bg-amber-500 hover:text-[#1b1006] transition-all hover:scale-105 active:scale-95"
+              >
+                <span className="px-2 py-0.5 rounded-md bg-amber-400 text-[#1b1006] font-mono font-extrabold text-[11px]">
+                  E / CLICK
+                </span>
+                <span className="font-semibold text-xs md:text-sm">{activePrompt.actionPrompt}</span>
+              </button>
+            </div>
+          )}
+          {!activePrompt && (
+            <div className="hidden md:block absolute bottom-6 left-1/2 -translate-x-1/2 z-20">
+              <button
+                onClick={toggleCinematicMode}
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#1a110a]/85 backdrop-blur-md border border-amber-400/45 shadow-xl text-amber-200 hover:bg-amber-500 hover:text-[#1b1006] transition-all text-xs font-bold tracking-wide"
+              >
+                <Film className="w-3.5 h-3.5 text-amber-400" />
+                <span>Cinematic Tour</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -818,23 +833,30 @@ export default function HoneyWorldExperience() {
           </div>
 
           {!isMobile && (
-            <div className="flex items-center gap-2 bg-[#160f09]/70 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-[11px] text-[#f5ebd6]/90">
-              <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">W</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">A</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">S</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">D</kbd>
-                <span className="ml-0.5">Move</span>
-              </span>
-              <span className="opacity-40">•</span>
-              <span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold mr-1">
-                  Shift
-                </kbd>
-                Sprint
-              </span>
-              <span className="opacity-40">•</span>
-              <span>Drag Look Around</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 bg-[#160f09]/70 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-[11px] text-[#f5ebd6]/90">
+                <span className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">W</kbd>
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">A</kbd>
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">S</kbd>
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold">D</kbd>
+                  <span className="ml-0.5">Move</span>
+                </span>
+                <span className="opacity-40">•</span>
+                <span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-bold mr-1">
+                    Shift
+                  </kbd>
+                  Sprint
+                </span>
+                <span className="opacity-40">•</span>
+                <span>Drag Look Around</span>
+              </div>
+              <div className="flex items-center gap-2 bg-[#1e150e]/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-amber-400/20 text-[11px] font-semibold text-amber-200">
+                <span>Trusted Since 2016</span>
+                <span className="opacity-40">•</span>
+                <span>100% Natural</span>
+              </div>
             </div>
           )}
         </div>
@@ -914,9 +936,21 @@ export default function HoneyWorldExperience() {
               {selectedProduct.badgeText}
             </span>
 
-            <h3 className="text-xl md:text-2xl font-serif font-bold text-[#fef6e4] pr-8">
-              {selectedProduct.name}
-            </h3>
+            <div className="flex items-start gap-3 mb-2">
+              <img
+                src={`/${PRODUCTS[selectedProduct.id].image}`}
+                alt={selectedProduct.name}
+                className="w-16 h-16 rounded-2xl object-cover border border-amber-400/30 shrink-0 shadow-lg"
+              />
+              <div>
+                <h3 className="text-xl md:text-2xl font-serif font-bold text-[#fef6e4] pr-7 leading-tight">
+                  {selectedProduct.name}
+                </h3>
+                <div className="text-[10px] uppercase tracking-wider text-amber-300/80 font-semibold mt-0.5">
+                  Trusted Since 2016
+                </div>
+              </div>
+            </div>
 
             <div className="flex items-baseline gap-1.5 mt-1.5 mb-2">
               <span className="text-2xl font-extrabold text-amber-400">

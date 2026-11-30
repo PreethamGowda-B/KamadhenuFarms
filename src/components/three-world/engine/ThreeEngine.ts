@@ -8,6 +8,7 @@ import { BeekeepingZone } from './BeekeepingZone';
 import { ExtractionZone } from './ExtractionZone';
 import { PackagingZone } from './PackagingZone';
 import { ProductShowroomZone } from './ProductShowroomZone';
+import { StaffNPCSystem } from './StaffNPCSystem';
 import { CharacterController, WorldCollider } from './CharacterController';
 import { CinematicDirector, CinematicChapter } from './CinematicDirector';
 
@@ -36,6 +37,7 @@ export class ThreeEngine {
   public extractionZone: ExtractionZone;
   public packagingZone: PackagingZone;
   public showroomZone: ProductShowroomZone;
+  public staffNPCs: StaffNPCSystem;
   public character: CharacterController;
   public cinematic: CinematicDirector;
 
@@ -64,7 +66,7 @@ export class ThreeEngine {
     const width = this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280);
     const height = this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720);
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 2.0));
+    this.renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 1.75));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -110,12 +112,21 @@ export class ThreeEngine {
     );
     this.scene.add(this.showroomZone.group);
 
+    this.staffNPCs = new StaffNPCSystem(this.interaction, this.sound, {
+      onWelcomeHost: () => this.navigateToZone('apiary'),
+      onExtractionGuide: () => this.extractionZone.spinExtractor(),
+      onPackagingAssistant: () => this.packagingZone.triggerHoneyFill(),
+      onShowroomAssistant: () => config.onSelectProduct('p1')
+    });
+    this.scene.add(this.staffNPCs.group);
+
     const allColliders: WorldCollider[] = [
       ...this.environment.colliders,
       ...this.beekeepingZone.colliders,
       ...this.extractionZone.colliders,
       ...this.packagingZone.colliders,
-      ...this.showroomZone.colliders
+      ...this.showroomZone.colliders,
+      ...this.staffNPCs.colliders
     ];
 
     this.character = new CharacterController(this.camera, this.sound);
@@ -229,6 +240,7 @@ export class ThreeEngine {
       this.extractionZone.update(delta);
       this.packagingZone.update(delta);
       this.showroomZone.update(delta);
+      this.staffNPCs.update(delta, this.camera.position);
 
       this.renderer.render(this.scene, this.camera);
     };
@@ -282,6 +294,7 @@ export class ThreeEngine {
     this.canvas.removeEventListener('pointerup', this.handlePointerUpBound);
 
     this.character.dispose();
+    this.staffNPCs.dispose();
     this.interaction.dispose();
     this.sound.dispose();
     TextureGenerator.dispose();

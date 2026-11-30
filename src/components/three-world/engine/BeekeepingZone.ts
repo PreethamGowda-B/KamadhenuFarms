@@ -28,44 +28,80 @@ export class BeekeepingZone {
     this.group.position.set(-16, 0, -2);
 
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/coated_pine/coated_pine_diff_1k.jpg',
+      '/textures/coated_pine/coated_pine_nor_1k.jpg',
+      '/textures/coated_pine/coated_pine_rough_1k.jpg',
       2,
-      2
+      2,
+      '/textures/coated_pine/coated_pine_ao_1k.jpg'
+    );
+    const weatheredPlanksPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_nor_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg',
+      2,
+      2,
+      '/textures/weathered_brown_planks/weathered_brown_planks_ao_1k.jpg'
+    );
+    const roofTilePBR = AssetLoader.loadPBRTextureSet(
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg',
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_nor_1k.jpg',
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_rough_1k.jpg',
+      5,
+      3,
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_ao_1k.jpg'
+    );
+    const leatherPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_leather/brown_leather_diff_1k.jpg',
+      '/textures/brown_leather/brown_leather_nor_1k.jpg',
+      '/textures/brown_leather/brown_leather_rough_1k.jpg',
+      2,
+      2,
+      '/textures/brown_leather/brown_leather_ao_1k.jpg'
     );
 
     const metalTex = TextureGenerator.createStainlessSteelTexture();
     const honeyCombTex = TextureGenerator.createHoneycombTexture();
 
+    const honeyPineWoodTex = TextureGenerator.createWoodTexture();
     const cedarBoxMat = new THREE.MeshStandardMaterial({
-      map: woodPBR.diffuse,
+      map: honeyPineWoodTex,
       normalMap: woodPBR.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: woodPBR.roughness,
+      aoMap: woodPBR.ao,
+      aoMapIntensity: 0.45,
       roughness: 0.72,
-      metalness: 0.03,
-      color: 0xcf9b61
+      metalness: 0.02,
+      color: 0xe6b980
     });
 
     const standMat = new THREE.MeshStandardMaterial({
-      map: woodPBR.diffuse,
-      normalMap: woodPBR.normal,
-      roughnessMap: woodPBR.roughness,
-      roughness: 0.86,
-      color: 0x624328
+      map: weatheredPlanksPBR.diffuse,
+      normalMap: weatheredPlanksPBR.normal,
+      roughnessMap: weatheredPlanksPBR.roughness,
+      aoMap: weatheredPlanksPBR.ao,
+      roughness: 0.84,
+      color: 0xd4ad82
     });
 
     const metalRoofMat = new THREE.MeshStandardMaterial({
       map: metalTex,
-      metalness: 0.85,
+      metalness: 0.86,
       roughness: 0.28,
-      color: 0xd4dde6
+      color: 0xd8dfe6
+    });
+
+    const brassMetalMat = new THREE.MeshStandardMaterial({
+      color: 0xc98d36,
+      metalness: 0.82,
+      roughness: 0.3
     });
 
     const combMat = new THREE.MeshStandardMaterial({
       map: honeyCombTex,
-      roughness: 0.35,
-      metalness: 0.1,
+      roughness: 0.32,
+      metalness: 0.08,
       emissive: new THREE.Color(0xb45309),
       emissiveIntensity: 0.16
     });
@@ -115,12 +151,31 @@ export class BeekeepingZone {
       reducer.position.set(0, 0.515, 0.72);
       hiveGroup.add(reducer);
 
-      // Brood chamber + recessed corner battens
+      // Brood chamber + finger-jointed corner trims + entrance bees on landing board
       const broodBox = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.62, 1.32), cedarBoxMat);
       broodBox.position.set(0, 0.81, 0);
       broodBox.castShadow = true;
       broodBox.receiveShadow = true;
       hiveGroup.add(broodBox);
+
+      // Dark hive entrance slot & landing bees
+      const entranceSlot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.036, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x160d06, roughness: 0.95 })
+      );
+      entranceSlot.position.set(0, 0.515, 0.665);
+      hiveGroup.add(entranceSlot);
+
+      for (let eb = 0; eb < 5; eb++) {
+        const landedBee = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.011, 0.022, 4, 6),
+          new THREE.MeshStandardMaterial({ color: 0xc97b12, roughness: 0.5 })
+        );
+        landedBee.rotation.x = Math.PI / 2;
+        landedBee.rotation.z = (eb - 2) * 0.25;
+        landedBee.position.set(-0.34 + eb * 0.17, 0.505, 0.78 + (eb % 2) * 0.06);
+        hiveGroup.add(landedBee);
+      }
 
       [-0.63, 0.63].forEach((cx) => {
         [-0.64, 0.64].forEach((cz) => {
@@ -209,7 +264,7 @@ export class BeekeepingZone {
           name: 'Langstroth Beehive #02',
           actionPrompt: 'Press [E] or Click to Inspect Hive & Honeycomb Frame',
           mesh: outerLid,
-          position: new THREE.Vector3(-16 + hp.x, topY, -2 + hp.z),
+          position: new THREE.Vector3(-16 + hp.x, 1.15, -2 + hp.z),
           radius: 3.6,
           type: 'openable',
           onInteract: () => this.toggleHiveInspection()
@@ -232,11 +287,67 @@ export class BeekeepingZone {
       });
     });
 
-    // 2. Poly Haven Harvest Crates & Living Meadow Grass/Flowers around Hive Stands
+    // 2. Open-Sided Timber Apiculture Gazebo & Poly Haven Field Props (matching Ref #1)
+    const gazeboGroup = new THREE.Group();
+    gazeboGroup.position.set(2.4, 0, -6.6);
+    gazeboGroup.rotation.y = -0.14;
+
+    const gazeboDeck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 4.4), standMat);
+    gazeboDeck.position.y = 0.06;
+    gazeboDeck.receiveShadow = true;
+    gazeboGroup.add(gazeboDeck);
+
+    [
+      [-2.9, -1.95],
+      [2.9, -1.95],
+      [-2.9, 1.95],
+      [2.9, 1.95]
+    ].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.75, 0.18), standMat);
+      post.position.set(px, 1.44, pz);
+      post.castShadow = true;
+      gazeboGroup.add(post);
+    });
+
+    const roofMat = new THREE.MeshStandardMaterial({
+      map: roofTilePBR.diffuse,
+      normalMap: roofTilePBR.normal,
+      roughnessMap: roofTilePBR.roughness,
+      aoMap: roofTilePBR.ao,
+      roughness: 0.72,
+      color: 0x8d4a2b
+    });
+    [-1, 1].forEach((side) => {
+      const slope = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.12, 2.6), roofMat);
+      slope.position.set(0, 3.08, side * 1.15);
+      slope.rotation.x = side * 0.26;
+      slope.castShadow = true;
+      slope.receiveShadow = true;
+      gazeboGroup.add(slope);
+    });
+    const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(6.85, 0.14, 0.24), standMat);
+    ridgeCap.position.set(0, 3.4, 0);
+    gazeboGroup.add(ridgeCap);
+    this.group.add(gazeboGroup);
+
+    this.colliders.push({
+      min: new THREE.Vector3(-16 + 2.4 - 3.3, 0, -2 - 6.6 - 2.3),
+      max: new THREE.Vector3(-16 + 2.4 + 3.3, 3.5, -2 - 6.6 + 2.3)
+    });
+
     if (typeof window !== 'undefined') {
-      AssetLoader.loadGLTF('/models/wooden_crate_01/wooden_crate_01.gltf')
+      AssetLoader.loadGLTF('/models/wooden_table_02/wooden_table_02.gltf')
+        .then((table) => {
+          AssetLoader.normalizeToHeight(table, 0.78);
+          table.position.set(2.2, 0.12, -6.5);
+          table.rotation.y = -0.14;
+          this.group.add(table);
+        })
+        .catch(() => {});
+
+      AssetLoader.loadGLTF('/models/wooden_crate_02/wooden_crate_02.gltf')
         .then((crate) => {
-          crate.scale.set(1.2, 1.2, 1.2);
+          AssetLoader.normalizeToHeight(crate, 0.44);
           crate.position.set(0.3, 0, 0.35);
           crate.rotation.y = 0.2;
           this.group.add(crate);
@@ -245,32 +356,46 @@ export class BeekeepingZone {
           crate2.position.set(-5.8, 0, 0.2);
           crate2.rotation.y = -0.35;
           this.group.add(crate2);
+
+          const crate3 = crate.clone();
+          crate3.position.set(4.1, 0.12, -7.2);
+          crate3.rotation.y = 0.28;
+          this.group.add(crate3);
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/grass_medium_01/grass_medium_01.gltf')
+      AssetLoader.loadGLTF('/models/grass_medium_02/grass_medium_02.gltf')
         .then((grass) => {
-          AssetLoader.normalizeToHeight(grass, 0.36);
+          AssetLoader.normalizeToHeight(grass, 0.38);
           hivePlacements.forEach((hp, idx) => {
-            [-0.75, 0.75].forEach((ox) => {
+            [-0.82, 0.82].forEach((ox) => {
               const g = grass.clone();
-              g.position.set(hp.x + ox, 0, hp.z - 0.6);
-              g.rotation.y = idx + ox;
+              g.position.set(hp.x + ox, 0, hp.z - 0.65);
+              g.rotation.y = idx * 0.9 + ox;
               this.group.add(g);
             });
           });
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/flower_ursinia/flower_ursinia.gltf')
-        .then((flower) => {
-          AssetLoader.normalizeToHeight(flower, 0.42);
+      Promise.all([
+        AssetLoader.loadGLTF('/models/flower_ursinia/flower_ursinia.gltf').then((f) => {
+          AssetLoader.normalizeToHeight(f, 0.42);
+          return f;
+        }),
+        AssetLoader.loadGLTF('/models/celandine_01/celandine_01.gltf').then((f) => {
+          AssetLoader.normalizeToHeight(f, 0.35);
+          return f;
+        })
+      ])
+        .then(([ursinia, celandine]) => {
           const offsets: [number, number][] = [
             [-5.2, -3.5], [-2.2, -3.6], [2.4, -3.5], [5.4, -3.3],
-            [-4.8, 4.1], [0.8, 4.2], [5.2, 3.8], [-2.0, 4.4]
+            [-4.8, 4.1], [0.8, 4.2], [5.2, 3.8], [-2.0, 4.4],
+            [-6.4, 0.9], [6.4, 1.1]
           ];
           offsets.forEach(([fx, fz], idx) => {
-            const fl = flower.clone();
+            const fl = (idx % 2 === 0 ? ursinia : celandine).clone();
             fl.position.set(fx, 0, fz);
             fl.rotation.y = idx * 1.1;
             this.group.add(fl);
@@ -279,37 +404,53 @@ export class BeekeepingZone {
         .catch(() => {});
     }
 
-    // 3. Detailed Bee Smoker on Crate
+    // 3. Detailed Brushed-Brass & Leather Bee Smoker on Harvest Crate
     this.smokerGroup = new THREE.Group();
-    this.smokerGroup.position.set(0.3, 0.42, 0.35);
+    this.smokerGroup.position.set(0.3, 0.44, 0.35);
 
-    const smokerCan = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.4, 16), metalRoofMat);
-    smokerCan.position.y = 0.2;
-    smokerCan.castShadow = true;
-    this.smokerGroup.add(smokerCan);
+    const smokerProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.125, 0.0),
+      new THREE.Vector2(0.13, 0.36),
+      new THREE.Vector2(0.12, 0.38),
+      new THREE.Vector2(0.125, 0.41),
+      new THREE.Vector2(0.032, 0.56),
+      new THREE.Vector2(0.025, 0.59),
+      new THREE.Vector2(0.0, 0.59)
+    ];
+    const smokerBody = new THREE.Mesh(new THREE.LatheGeometry(smokerProfile, 24), brassMetalMat);
+    smokerBody.castShadow = true;
+    this.smokerGroup.add(smokerBody);
 
-    const guardCage = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.36, 12, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, wireframe: true })
-    );
-    guardCage.position.y = 0.2;
-    this.smokerGroup.add(guardCage);
+    // Coiled wire heat-guard rings (no low-poly wireframe)
+    for (let ring = 0; ring < 5; ring++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.006, 6, 24), metalRoofMat);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.y = 0.09 + ring * 0.065;
+      this.smokerGroup.add(coil);
+    }
 
-    const spout = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 16), metalRoofMat);
-    spout.position.y = 0.5;
-    spout.castShadow = true;
-    this.smokerGroup.add(spout);
-
-    const bellows = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 0.32, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })
-    );
-    bellows.position.set(0.17, 0.22, 0);
+    const bellowsMat = new THREE.MeshStandardMaterial({
+      map: leatherPBR.diffuse,
+      normalMap: leatherPBR.normal,
+      roughnessMap: leatherPBR.roughness,
+      color: 0x723d1b,
+      roughness: 0.72
+    });
+    const bellows = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.3, 0.19), bellowsMat);
+    bellows.position.set(0.18, 0.21, 0);
+    bellows.castShadow = true;
     this.smokerGroup.add(bellows);
+
+    [-0.055, 0.055].forEach((bx) => {
+      const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.32, 0.21), standMat);
+      paddle.position.set(0.18 + bx, 0.21, 0);
+      this.smokerGroup.add(paddle);
+    });
 
     this.group.add(this.smokerGroup);
 
-    const smokeCount = 85;
+    const smokeCount = 72;
     this.smokeGeo = new THREE.BufferGeometry();
     const smokePositions = new Float32Array(smokeCount * 3);
     for (let i = 0; i < smokeCount; i++) {
@@ -319,16 +460,19 @@ export class BeekeepingZone {
     }
     this.smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
 
+    const smokeSprite = TextureGenerator.createSoftSmokeSpriteTexture();
     this.smokeParticles = new THREE.Points(
       this.smokeGeo,
       new THREE.PointsMaterial({
-        color: 0xf1f5f9,
-        size: 0.22,
+        map: smokeSprite,
+        color: 0xf8fafc,
+        size: 0.34,
         transparent: true,
-        opacity: 0.32
+        depthWrite: false,
+        opacity: 0.42
       })
     );
-    this.smokeParticles.position.set(0.3, 1.02, 0.35);
+    this.smokeParticles.position.set(0.3, 1.05, 0.35);
     this.group.add(this.smokeParticles);
 
     interaction.register({
@@ -481,6 +625,7 @@ export class BeekeepingZone {
     if (playerPos) {
       const dist = playerPos.distanceTo(new THREE.Vector3(-16, 1.2, -2));
       this.sounds.updateBeeVolume(dist);
+      if (dist > 36) return; // Skip instanced bee & smoke matrix rebuilds when far outside Apiary
     }
 
     const dummy = new THREE.Object3D();

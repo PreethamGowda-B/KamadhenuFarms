@@ -421,7 +421,7 @@ export class TextureGenerator {
       // Est. 2016 Footer
       ctx.fillStyle = '#8b5e34';
       ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('PURE & NATURAL • EST. 2016 • BANGALORE', w / 2, 520);
+      ctx.fillText('PURE & NATURAL • TRUSTED SINCE 2016', w / 2, 520);
     });
   }
 
@@ -602,7 +602,7 @@ export class TextureGenerator {
       ctx.shadowBlur = 3;
       ctx.fillStyle = '#f3d08a';
       ctx.font = '600 28px Georgia, serif';
-      ctx.fillText('Pure & Natural  •  Est. 2016', w / 2, 322);
+      ctx.fillText('Pure & Natural  •  Trusted Since 2016', w / 2, 322);
     });
   }
 
@@ -680,9 +680,76 @@ export class TextureGenerator {
       ctx.fillText('HONEY FARMS', w / 2, 435);
 
       ctx.fillStyle = '#8b5e34';
-      ctx.font = '500 24px Georgia, serif';
-      ctx.fillText('Pure & Natural  •  Est. 2016', w / 2, 495);
+      ctx.font = 'bold 22px Georgia, serif';
+      ctx.fillText('PURE & NATURAL  •  TRUSTED SINCE 2016', w / 2, 495);
     });
+  }
+
+  /**
+   * Maps a cropped region of an actual product packaging photo from public/assets
+   * directly onto 3D showroom packaging (preserving real brand labels without invention).
+   */
+  public static createRealPackagingLabelTexture(
+    key: string,
+    imageUrl: string,
+    crop: { sx: number; sy: number; sw: number; sh: number },
+    fallbackTitle: string,
+    fallbackSubtitle: string,
+    fallbackWeight: string
+  ): THREE.CanvasTexture {
+    if (typeof document === 'undefined') {
+      return new THREE.CanvasTexture({} as HTMLCanvasElement);
+    }
+    if (this.cache.has(key)) {
+      return this.cache.get(key)!.clone();
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+
+    if (ctx) {
+      // Immediate warm fallback label until the actual packaging image loads
+      ctx.fillStyle = '#fbf4e4';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#c58b28';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+      ctx.fillStyle = '#331d0e';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAMADHENU HONEY FARMS', canvas.width / 2, 110);
+      ctx.font = 'bold 48px Georgia, serif';
+      ctx.fillText(fallbackTitle, canvas.width / 2, 230);
+      ctx.fillStyle = '#7c4a1e';
+      ctx.font = 'italic 26px Georgia, serif';
+      ctx.fillText(fallbackSubtitle, canvas.width / 2, 290);
+      ctx.fillStyle = '#4a2b13';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(`${fallbackWeight} • TRUSTED SINCE 2016`, canvas.width / 2, 390);
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const sx = Math.floor(img.naturalWidth * crop.sx);
+      const sy = Math.floor(img.naturalHeight * crop.sy);
+      const sw = Math.floor(img.naturalWidth * crop.sw);
+      const sh = Math.floor(img.naturalHeight * crop.sh);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      tex.needsUpdate = true;
+    };
+    img.src = encodeURI(imageUrl);
+
+    this.cache.set(key, tex);
+    return tex;
   }
 
   /**
@@ -739,6 +806,64 @@ export class TextureGenerator {
       ctx.lineTo(w * 0.66, h * 0.25);
       ctx.stroke();
       ctx.restore();
+    });
+  }
+
+  /**
+   * Golden Kamadhenu bee emblem decal for the beekeeper's canvas field backpack
+   */
+  public static createBackpackEmblemTexture(): THREE.CanvasTexture {
+    return this.createTexture('backpack_bee_emblem', 256, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h / 2;
+
+      // Translucent warm gold wings
+      ctx.fillStyle = '#f8d275';
+      ctx.beginPath();
+      ctx.ellipse(cx - 42, cy - 18, 42, 22, -0.42, 0, Math.PI * 2);
+      ctx.ellipse(cx + 42, cy - 18, 42, 22, 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golden thorax & striped abdomen
+      ctx.fillStyle = '#e49f24';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 16, 24, 38, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#2c1c0e';
+      ctx.fillRect(cx - 21, cy + 4, 42, 8);
+      ctx.fillRect(cx - 21, cy + 20, 42, 8);
+      ctx.fillRect(cx - 16, cy + 36, 32, 7);
+
+      // Head & antennae
+      ctx.fillStyle = '#e49f24';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 28, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f8d275';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy - 41);
+      ctx.quadraticCurveTo(cx - 18, cy - 60, cx - 28, cy - 58);
+      ctx.moveTo(cx + 6, cy - 41);
+      ctx.quadraticCurveTo(cx + 18, cy - 60, cx + 28, cy - 58);
+      ctx.stroke();
+    });
+  }
+
+  /**
+   * Soft feathered circular smoke wisp sprite for bee smoker particles
+   */
+  public static createSoftSmokeSpriteTexture(): THREE.CanvasTexture {
+    return this.createTexture('soft_smoke_wisp', 128, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const grad = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.48);
+      grad.addColorStop(0, 'rgba(248, 250, 252, 0.85)');
+      grad.addColorStop(0.45, 'rgba(226, 232, 240, 0.42)');
+      grad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
     });
   }
 

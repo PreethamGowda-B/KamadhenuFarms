@@ -36,11 +36,12 @@ export class PackagingZone {
 
   private buildPackagingFacility(interaction: InteractionSystem): void {
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_nor_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg',
       2,
-      2
+      2,
+      '/textures/weathered_brown_planks/weathered_brown_planks_ao_1k.jpg'
     );
     const concretePBR = AssetLoader.loadPBRTextureSet(
       '/textures/concrete_floor_02/concrete_floor_02_diff_1k.jpg',
@@ -267,13 +268,21 @@ export class PackagingZone {
       });
     });
 
-    const rollerGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.84, 12);
+    const rollerGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.84, 10);
     rollerGeo.rotateX(Math.PI / 2);
+    const rollerCount = Math.floor((2.6 - -2.6) / 0.18) + 1;
+    const rollersInstanced = new THREE.InstancedMesh(rollerGeo, darkSteelMat, rollerCount);
+    const rDummy = new THREE.Object3D();
+    let rIdx = 0;
     for (let rx = -2.6; rx <= 2.6; rx += 0.18) {
-      const roller = new THREE.Mesh(rollerGeo, darkSteelMat);
-      roller.position.set(rx, 0.87, 0);
-      conveyorBase.add(roller);
+      if (rIdx < rollerCount) {
+        rDummy.position.set(rx, 0.87, 0);
+        rDummy.updateMatrix();
+        rollersInstanced.setMatrixAt(rIdx++, rDummy.matrix);
+      }
     }
+    rollersInstanced.instanceMatrix.needsUpdate = true;
+    conveyorBase.add(rollersInstanced);
 
     [-0.22, 0.22].forEach((rz) => {
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 5.4, 10), steelMat);
@@ -339,7 +348,14 @@ export class PackagingZone {
       roughness: 0.22,
       envMapIntensity: 1.3
     });
-    const labelTex = TextureGenerator.createProductLabelTexture('Raw Honey', 'Unprocessed & Unheated', '500 g');
+    const labelTex = TextureGenerator.createRealPackagingLabelTexture(
+      'packaging_real_raw_honey',
+      '/assets/raw_honey.jpg',
+      { sx: 0.23, sy: 0.29, sw: 0.54, sh: 0.54 },
+      'Raw Honey',
+      'Unheated & Unprocessed',
+      '500 g'
+    );
     const labelMat = new THREE.MeshStandardMaterial({
       map: labelTex,
       roughness: 0.42,
@@ -415,20 +431,29 @@ export class PackagingZone {
     });
 
     if (typeof window !== 'undefined') {
-      AssetLoader.loadGLTF('/models/wooden_crate_01/wooden_crate_01.gltf')
+      AssetLoader.loadGLTF('/models/wooden_crate_02/wooden_crate_02.gltf', true)
         .then((crate) => {
-          crate.scale.set(1.15, 1.15, 1.15);
+          AssetLoader.normalizeToHeight(crate, 0.45);
           crate.position.set(3.2, 0.32, -2.8);
           this.group.add(crate);
 
           const crate2 = crate.clone();
-          crate2.position.set(3.2, 0.92, -2.8);
+          crate2.position.set(3.2, 0.77, -2.8);
           crate2.rotation.y = 0.15;
           this.group.add(crate2);
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/industrial_wall_lamp/industrial_wall_lamp.gltf')
+      AssetLoader.loadGLTF('/models/steel_frame_shelves_01/steel_frame_shelves_01.gltf', true)
+        .then((rack) => {
+          AssetLoader.normalizeToHeight(rack, 1.9);
+          rack.position.set(4.1, 0.32, -0.4);
+          rack.rotation.y = -Math.PI / 2;
+          this.group.add(rack);
+        })
+        .catch(() => {});
+
+      AssetLoader.loadGLTF('/models/industrial_wall_lamp/industrial_wall_lamp.gltf', true)
         .then((lamp) => {
           AssetLoader.normalizeToHeight(lamp, 0.55);
           [-2.6, 2.6].forEach((lx) => {
@@ -440,11 +465,20 @@ export class PackagingZone {
         .catch(() => {});
     }
 
+    // Dial Pressure Gauge & Valve Wheel on Settling Vat
+    const dial = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 0.04, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+    );
+    dial.rotation.z = Math.PI / 2;
+    dial.position.set(-2.15, 2.25, -1.6);
+    this.group.add(dial);
+
     this.colliders.push({ min: new THREE.Vector3(24.2, 0, 6.2), max: new THREE.Vector3(31.2, 3.0, 9.4) });
     this.colliders.push({ min: new THREE.Vector3(21.5, 0, 3.2), max: new THREE.Vector3(32.5, 4.0, 4.0) });
   }
 
-  private triggerHoneyFill(): void {
+  public triggerHoneyFill(): void {
     if (this.isFilling) return;
     this.isFilling = true;
 

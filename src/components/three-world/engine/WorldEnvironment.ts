@@ -67,7 +67,7 @@ export class WorldEnvironment {
       20
     );
 
-    const terrainGeo = new THREE.PlaneGeometry(150, 150, 80, 80);
+    const terrainGeo = new THREE.PlaneGeometry(150, 150, 64, 64);
     terrainGeo.rotateX(-Math.PI / 2);
 
     const pos = terrainGeo.attributes.position;
@@ -190,16 +190,25 @@ export class WorldEnvironment {
       roughness: 0.88
     });
     const curbGeo = new THREE.BoxGeometry(0.26, 0.11, 0.65);
+    const curbXs = [-2.28, 2.28];
+    const zSteps = Math.floor((16 - -25) / 0.74) + 1;
+    const curbInstanced = new THREE.InstancedMesh(curbGeo, curbStoneMat, zSteps * curbXs.length);
+    curbInstanced.castShadow = true;
+    curbInstanced.receiveShadow = true;
+    const curbDummy = new THREE.Object3D();
+    let curbIdx = 0;
     for (let z = -25; z <= 16; z += 0.74) {
-      [-2.28, 2.28].forEach((cx) => {
-        const curb = new THREE.Mesh(curbGeo, curbStoneMat);
-        curb.position.set(cx + (Math.random() - 0.5) * 0.04, 0.04, z);
-        curb.rotation.y = (Math.random() - 0.5) * 0.08;
-        curb.receiveShadow = true;
-        curb.castShadow = true;
-        this.group.add(curb);
+      curbXs.forEach((cx) => {
+        if (curbIdx < curbInstanced.count) {
+          curbDummy.position.set(cx + (Math.random() - 0.5) * 0.04, 0.04, z);
+          curbDummy.rotation.set(0, (Math.random() - 0.5) * 0.08, 0);
+          curbDummy.updateMatrix();
+          curbInstanced.setMatrixAt(curbIdx++, curbDummy.matrix);
+        }
       });
     }
+    curbInstanced.instanceMatrix.needsUpdate = true;
+    this.group.add(curbInstanced);
 
     const branchPBR = AssetLoader.loadPBRTextureSet(
       '/textures/cobblestone_large_01/cobblestone_large_01_diff_1k.jpg',
@@ -270,11 +279,12 @@ export class WorldEnvironment {
 
   private buildTimberEntranceArch(): void {
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_nor_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg',
       2,
-      4
+      4,
+      '/textures/weathered_brown_planks/weathered_brown_planks_ao_1k.jpg'
     );
     const stonePBR = AssetLoader.loadPBRTextureSet(
       '/textures/rustic_stone_wall_02/rustic_stone_wall_02_diff_1k.jpg',
@@ -403,22 +413,43 @@ export class WorldEnvironment {
         })
         .catch(() => {});
 
-      // Replace primitive sphere vines with real 3D Poly Haven Periwinkle & Fern botanical clusters!
-      AssetLoader.loadGLTF('/models/periwinkle_plant/periwinkle_plant.gltf')
-        .then((vine) => {
-          AssetLoader.normalizeToHeight(vine, 0.65);
+      // Real 3D Poly Haven Periwinkle, Sorrel & Fern botanical clusters cascading across the arch
+      Promise.all([
+        AssetLoader.loadGLTF('/models/periwinkle_plant/periwinkle_plant.gltf'),
+        AssetLoader.loadGLTF('/models/shrub_sorrel_01/shrub_sorrel_01.gltf')
+      ])
+        .then(([vine, blossomBush]) => {
+          AssetLoader.normalizeToHeight(vine, 0.72);
+          AssetLoader.normalizeToHeight(blossomBush, 0.56);
+          const flowerAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xdb3a7a,
+            roughness: 0.72,
+            emissive: new THREE.Color(0x6b1038),
+            emissiveIntensity: 0.1
+          });
+          blossomBush.traverse((c) => {
+            if ((c as THREE.Mesh).isMesh) {
+              const mat = (c as THREE.Mesh).material as THREE.MeshStandardMaterial;
+              if (mat && mat.name?.toLowerCase().includes('flower')) {
+                mat.color.setHex(0xe11d74);
+              } else {
+                (c as THREE.Mesh).material = mat || flowerAccentMat;
+              }
+            }
+          });
           const anchors: [number, number, number, number][] = [
             [-3.5, 4.65, -0.75, 0.3],
             [-2.4, 4.95, -0.65, 1.1],
             [-1.1, 5.05, -0.58, 2.2],
+            [0.0, 5.12, -0.55, 1.5],
             [1.1, 5.05, -0.58, 0.8],
             [2.4, 4.95, -0.65, 1.9],
             [3.5, 4.65, -0.75, 2.7],
             [-3.2, 3.55, -0.58, 0.5],
             [3.2, 3.55, -0.58, 2.1]
           ];
-          anchors.forEach(([vx, vy, vz, rot]) => {
-            const cl = vine.clone();
+          anchors.forEach(([vx, vy, vz, rot], idx) => {
+            const cl = (idx % 2 === 0 ? vine : blossomBush).clone();
             cl.position.set(vx, vy, vz);
             cl.rotation.y = rot;
             cl.rotation.x = 0.25;
@@ -545,9 +576,9 @@ export class WorldEnvironment {
     onNavigateZone?: (zone: FarmZoneId) => void
   ): void {
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_nor_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg',
       1,
       2
     );
@@ -620,174 +651,239 @@ export class WorldEnvironment {
   }
 
   private buildRusticFences(): void {
-    const cedarTex = TextureGenerator.createWoodTexture('cedar');
-    const postMat = new THREE.MeshStandardMaterial({ map: cedarTex, roughness: 0.82 });
-    const railMat = new THREE.MeshStandardMaterial({ map: cedarTex, roughness: 0.78 });
+    const oakPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/oak_wood_planks/oak_wood_planks_diff_1k.jpg',
+      '/textures/oak_wood_planks/oak_wood_planks_nor_1k.jpg',
+      '/textures/oak_wood_planks/oak_wood_planks_rough_1k.jpg',
+      2,
+      1,
+      '/textures/oak_wood_planks/oak_wood_planks_ao_1k.jpg'
+    );
+    const postMat = new THREE.MeshStandardMaterial({
+      map: oakPBR.diffuse,
+      normalMap: oakPBR.normal,
+      roughnessMap: oakPBR.roughness,
+      aoMap: oakPBR.ao,
+      roughness: 0.82,
+      color: 0xc2935b
+    });
+    const railMat = new THREE.MeshStandardMaterial({
+      map: oakPBR.diffuse,
+      normalMap: oakPBR.normal,
+      roughnessMap: oakPBR.roughness,
+      roughness: 0.78,
+      color: 0xd4a66e
+    });
 
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.35, 8);
-    const railGeo = new THREE.BoxGeometry(3.5, 0.09, 0.05);
+    const postGeo = new THREE.CylinderGeometry(0.085, 0.105, 1.32, 8);
+    const railGeo = new THREE.BoxGeometry(3.45, 0.1, 0.055);
 
-    const fenceLines = [
-      { startX: -3.8, startZ: -18, endX: -28, endZ: -18 },
-      { startX: 3.8, startZ: -18, endX: 28, endZ: -18 }
+    // Entrance gate perimeter fences + trail-side rustic split-rail borders
+    const segments: { x1: number; z1: number; x2: number; z2: number }[] = [
+      { x1: -3.8, z1: -18, x2: -28, z2: -18 },
+      { x1: 3.8, z1: -18, x2: 28, z2: -18 },
+      { x1: -3.4, z1: -16.8, x2: -3.4, z2: -7.5 },
+      { x1: -28, z1: -18, x2: -28, z2: 12 }
     ];
 
-    fenceLines.forEach((line) => {
-      const len = Math.abs(line.endX - line.startX);
-      const count = Math.floor(len / 3.4);
-      const dir = Math.sign(line.endX - line.startX);
+    segments.forEach((seg) => {
+      const dx = seg.x2 - seg.x1;
+      const dz = seg.z2 - seg.z1;
+      const len = Math.hypot(dx, dz);
+      const count = Math.max(1, Math.floor(len / 3.4));
+      const yaw = Math.atan2(-dz, dx);
 
       for (let i = 0; i <= count; i++) {
-        const x = line.startX + i * 3.4 * dir;
+        const t = i / count;
+        const px = seg.x1 + dx * t;
+        const pz = seg.z1 + dz * t;
         const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(x, 0.675, line.startZ);
+        post.position.set(px, 0.66, pz);
         post.castShadow = true;
         this.group.add(post);
 
         if (i < count) {
-          const railTop = new THREE.Mesh(railGeo, railMat);
-          railTop.position.set(x + 1.7 * dir, 1.02, line.startZ);
-          railTop.castShadow = true;
-          this.group.add(railTop);
-
-          const railBottom = new THREE.Mesh(railGeo, railMat);
-          railBottom.position.set(x + 1.7 * dir, 0.55, line.startZ);
-          railBottom.castShadow = true;
-          this.group.add(railBottom);
+          const nt = (i + 0.5) / count;
+          const mx = seg.x1 + dx * nt;
+          const mz = seg.z1 + dz * nt;
+          [0.54, 1.0].forEach((ry) => {
+            const rail = new THREE.Mesh(railGeo, railMat);
+            rail.position.set(mx, ry, mz);
+            rail.rotation.y = yaw;
+            rail.castShadow = true;
+            this.group.add(rail);
+          });
         }
       }
     });
 
-    this.colliders.push({
-      min: new THREE.Vector3(-28, 0, -18.5),
-      max: new THREE.Vector3(-3.8, 1.6, -17.5)
-    });
-    this.colliders.push({
-      min: new THREE.Vector3(3.8, 0, -18.5),
-      max: new THREE.Vector3(28, 1.6, -17.5)
-    });
+    this.colliders.push({ min: new THREE.Vector3(-28, 0, -18.5), max: new THREE.Vector3(-3.8, 1.6, -17.5) });
+    this.colliders.push({ min: new THREE.Vector3(3.8, 0, -18.5), max: new THREE.Vector3(28, 1.6, -17.5) });
+    this.colliders.push({ min: new THREE.Vector3(-3.7, 0, -17.2), max: new THREE.Vector3(-3.1, 1.6, -7.5) });
   }
 
   private buildAcaciaAndNeemTrees(): void {
-    const barkTex = TextureGenerator.createBarkTexture();
-    const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 });
+    if (typeof window === 'undefined') return;
 
-    const treePositions: [number, number, number, number][] = [
-      [-10, 0, -14, 1.15],
-      [11, 0, -14, 1.1],
-      [-23, 0, -11, 1.25],
-      [-24, 0, 9, 1.2],
-      [-16, 0, 19, 1.1],
-      [14, 0, 14, 1.15],
-      [25, 0, -13, 1.25],
-      [33, 0, 16, 1.15],
-      [-7, 0, -23, 1.05],
-      [8, 0, -23, 1.05]
+    const treePositions: { x: number; z: number; height: number; variant: 0 | 1 | 2; rot: number }[] = [
+      { x: -10.5, z: -13.5, height: 7.4, variant: 0, rot: 0.4 },
+      { x: 10.8, z: -13.5, height: 7.8, variant: 1, rot: 2.1 },
+      { x: -24.5, z: -9.5, height: 8.6, variant: 0, rot: 1.2 },
+      { x: -23.5, z: 9.0, height: 7.6, variant: 2, rot: 3.7 },
+      { x: -12.5, z: -13.0, height: 6.8, variant: 1, rot: 4.5 },
+      { x: -16.5, z: 18.5, height: 7.5, variant: 2, rot: 0.9 },
+      { x: 14.5, z: 14.5, height: 7.9, variant: 0, rot: 5.1 },
+      { x: 25.5, z: -13.0, height: 8.4, variant: 1, rot: 2.7 },
+      { x: 33.5, z: 15.5, height: 7.7, variant: 2, rot: 1.8 },
+      { x: -7.5, z: -23.0, height: 6.9, variant: 2, rot: 3.1 },
+      { x: 8.0, z: -23.0, height: 7.1, variant: 0, rot: 0.6 },
+      { x: -28.0, z: -1.0, height: 8.8, variant: 1, rot: 4.1 },
+      { x: -13.5, z: 35.5, height: 8.8, variant: 0, rot: 2.4 },
+      { x: 13.5, z: 35.5, height: 8.4, variant: 1, rot: 0.9 }
     ];
 
-    const treeGroups: THREE.Group[] = [];
-    treePositions.forEach(([tx, ty, tz, scale], idx) => {
-      const treeGroup = new THREE.Group();
-      treeGroup.position.set(tx, ty, tz);
-      treeGroup.scale.set(scale, scale, scale);
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 3.4, 12), trunkMat);
-      trunk.position.y = 1.7;
-      trunk.castShadow = true;
-      treeGroup.add(trunk);
-
-      for (let b = 0; b < 4; b++) {
-        const bAngle = (b * Math.PI * 2) / 4 + idx * 0.7;
-        const bough = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, 2.2, 8), trunkMat);
-        bough.position.set(Math.cos(bAngle) * 0.52, 3.1, Math.sin(bAngle) * 0.52);
-        bough.rotation.z = Math.cos(bAngle) * 0.52;
-        bough.rotation.x = Math.sin(bAngle) * 0.52;
-        bough.castShadow = true;
-        treeGroup.add(bough);
-      }
-
-      this.group.add(treeGroup);
-      treeGroups.push(treeGroup);
-
+    treePositions.forEach((tp) => {
       this.colliders.push({
-        min: new THREE.Vector3(tx - 0.65, 0, tz - 0.65),
-        max: new THREE.Vector3(tx + 0.65, 4.0, tz + 0.65)
+        min: new THREE.Vector3(tp.x - 0.55, 0, tp.z - 0.55),
+        max: new THREE.Vector3(tp.x + 0.55, 4.0, tp.z + 0.55)
       });
     });
 
-    // Dense organic leafy tree crowns combining multi-angle leaf cards + 3D fern/shrub foliage
-    const leafTex = TextureGenerator.createLeafCanopyTexture();
-    const leafMat = new THREE.MeshStandardMaterial({
-      map: leafTex,
-      alphaTest: 0.3,
-      side: THREE.DoubleSide,
-      roughness: 0.78,
-      metalness: 0.0,
-      color: 0x6fa148
-    });
+    Promise.all([
+      AssetLoader.loadGLTF('/models/jacaranda_tree/jacaranda_tree.glb'),
+      AssetLoader.loadGLTF('/models/island_tree_01/island_tree_01.glb'),
+      AssetLoader.loadGLTF('/models/tree_small_02/tree_small_02.glb')
+    ])
+      .then((treeTemplates) => {
+        // Style botanical canopies in sunlit green-olive meadow tones
+        treeTemplates.forEach((tpl, tplIdx) => {
+          AssetLoader.normalizeToHeight(tpl, 1.0);
+          tpl.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+              if (m && (m.name?.toLowerCase().includes('leav') || m.alphaTest > 0 || m.transparent)) {
+                m.alphaTest = 0.35;
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.72;
+                if (tplIdx === 0) {
+                  m.color.setHex(0x6da143);
+                }
+              }
+            }
+          });
+        });
 
-    treeGroups.forEach((tg, idx) => {
-      const crown = new THREE.Group();
-      crown.position.set(0, 3.85, 0);
+        treePositions.forEach((tp) => {
+          const tree = treeTemplates[tp.variant].clone();
+          tree.scale.multiplyScalar(tp.height);
+          tree.position.set(tp.x, 0, tp.z);
+          tree.rotation.y = tp.rot;
+          this.group.add(tree);
+        });
 
-      for (let i = 0; i < 6; i++) {
-        const ang = (i * Math.PI) / 3 + idx * 0.5;
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.7), leafMat);
-        card.position.set(Math.cos(ang) * 0.75, (i % 2) * 0.35, Math.sin(ang) * 0.75);
-        card.rotation.y = ang;
-        card.rotation.x = i % 2 === 0 ? 0.22 : -0.18;
-        card.castShadow = true;
-        crown.add(card);
-      }
-
-      const cap = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), leafMat);
-      cap.rotation.x = -Math.PI / 2;
-      cap.position.y = 0.65;
-      cap.castShadow = true;
-      crown.add(cap);
-
-      tg.add(crown);
-    });
+        // Distant perimeter ridge treeline loaded progressively so distant hills have lush natural silhouettes
+        const distantCount = 18;
+        for (let i = 0; i < distantCount; i++) {
+          const ang = (i * Math.PI * 2) / distantCount + 0.14;
+          const dist = 42 + (i % 3) * 7;
+          const dx = Math.cos(ang) * dist;
+          const dz = Math.sin(ang) * dist;
+          const hillY =
+            Math.sin(dx * 0.06) * Math.cos(dz * 0.06) * 0.42 +
+            Math.pow(Math.max(0, dist - 34) / 16, 1.55) * 2.1;
+          const dTree = treeTemplates[i % 3].clone();
+          dTree.scale.multiplyScalar(9.5 + (i % 4) * 1.4);
+          dTree.position.set(dx, Math.max(0, hillY - 0.25), dz);
+          dTree.rotation.y = i * 1.3;
+          this.group.add(dTree);
+        }
+      })
+      .catch((err) => {
+        console.warn('Botanical 3D tree load failed:', err);
+      });
   }
 
   private buildFloraAndWildflowers(): void {
-    // Load real 3D Poly Haven Shrubs, Ferns & Wildflowers (no 2D planes or sphere buds!)
+    // Load real CC0 Poly Haven shrubs, ferns, wildflowers & mossy rocks
     if (typeof window === 'undefined') return;
 
     Promise.all([
-      AssetLoader.loadGLTF('/models/shrub_03/shrub_03.gltf').then((m) => {
-        AssetLoader.normalizeToHeight(m, 0.95);
+      AssetLoader.loadGLTF('/models/shrub_01/shrub_01.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.85);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/shrub_04/shrub_04.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 1.05);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/shrub_sorrel_01/shrub_sorrel_01.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.58);
         return m;
       }),
       AssetLoader.loadGLTF('/models/flower_ursinia/flower_ursinia.gltf').then((m) => {
-        AssetLoader.normalizeToHeight(m, 0.45);
+        AssetLoader.normalizeToHeight(m, 0.42);
         return m;
       }),
       AssetLoader.loadGLTF('/models/periwinkle_plant/periwinkle_plant.gltf').then((m) => {
-        AssetLoader.normalizeToHeight(m, 0.55);
+        AssetLoader.normalizeToHeight(m, 0.52);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/celandine_01/celandine_01.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.36);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/dandelion_01/dandelion_01.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.34);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/rock_moss_set_01/rock_moss_set_01.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.52);
+        return m;
+      }),
+      AssetLoader.loadGLTF('/models/rock_moss_set_02/rock_moss_set_02.gltf').then((m) => {
+        AssetLoader.normalizeToHeight(m, 0.44);
         return m;
       })
     ])
-      .then(([shrubAsset, ursiniaAsset, periwinkleAsset]) => {
-        for (let i = 0; i < 32; i++) {
-          const angle = (i * Math.PI * 2) / 32;
-          const radius = 8.5 + (i % 6) * 3.5;
-          const sx = Math.cos(angle) * radius + Math.sin(i * 2.4) * 2.0;
-          const sz = Math.sin(angle) * radius;
+      .then(([shrub1, shrub4, sorrel, ursinia, periwinkle, celandine, dandelion, mossRock1, mossRock2]) => {
+        const botanicalPool = [shrub1, shrub4, sorrel, ursinia, periwinkle, celandine, dandelion];
 
-          if (Math.abs(sx) < 3.6 && sz > -24 && sz < 32) continue;
+        for (let i = 0; i < 64; i++) {
+          const angle = (i * Math.PI * 2) / 64 + 0.17;
+          const radius = 6.8 + (i % 7) * 3.4;
+          const sx = Math.cos(angle) * radius + Math.sin(i * 2.4) * 1.9;
+          const sz = Math.sin(angle) * radius + Math.cos(i * 1.7) * 1.4;
+
+          if (Math.abs(sx) < 3.4 && sz > -24 && sz < 32) continue;
           if (Math.abs(sx - 16) < 7.5 && Math.abs(sz + 2) < 6.5) continue;
           if (Math.abs(sx - 27) < 7.5 && Math.abs(sz - 8) < 6.5) continue;
-          if (Math.abs(sx + 16) < 7.5 && Math.abs(sz + 2) < 6.5) continue;
+          if (Math.abs(sx + 16) < 7.2 && Math.abs(sz + 2) < 6.2) continue;
 
-          const pick = i % 3 === 0 ? shrubAsset : i % 3 === 1 ? periwinkleAsset : ursiniaAsset;
-          const plant = pick.clone();
+          const plant = botanicalPool[i % botanicalPool.length].clone();
           plant.position.set(sx, 0, sz);
           plant.rotation.y = i * 1.1;
-          const s = 0.85 + (i % 4) * 0.12;
-          plant.scale.multiplyScalar(s);
+          plant.scale.multiplyScalar(0.85 + (i % 4) * 0.14);
           this.group.add(plant);
         }
+
+        // Mossy rocks edging entrance path, split-rail fence, and apiary trail (matching Ref #1)
+        const rockPlacements: [number, number, number][] = [
+          [-3.15, -16.2, 1.15],
+          [3.2, -16.0, 1.05],
+          [-3.1, -11.5, 0.9],
+          [3.15, -10.8, 0.95],
+          [-6.4, -3.5, 1.1],
+          [-7.6, 1.4, 0.92],
+          [-10.2, 4.8, 1.05],
+          [-22.2, 3.6, 1.18]
+        ];
+        rockPlacements.forEach(([rx, rz, rs], idx) => {
+          const rock = (idx % 2 === 0 ? mossRock1 : mossRock2).clone();
+          rock.position.set(rx, -0.04, rz);
+          rock.rotation.y = idx * 1.45;
+          rock.scale.multiplyScalar(rs);
+          this.group.add(rock);
+        });
       })
       .catch(() => {});
   }

@@ -21,11 +21,12 @@ export class ExtractionZone {
     this.group.position.set(16, 0, -2);
 
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_nor_1k.jpg',
+      '/textures/weathered_brown_planks/weathered_brown_planks_rough_1k.jpg',
       2,
-      2
+      2,
+      '/textures/weathered_brown_planks/weathered_brown_planks_ao_1k.jpg'
     );
     const stonePBR = AssetLoader.loadPBRTextureSet(
       '/textures/rustic_stone_wall_02/rustic_stone_wall_02_diff_1k.jpg',
@@ -207,13 +208,13 @@ export class ExtractionZone {
       new THREE.BoxGeometry(4.2, 0.82, 0.1),
       new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42 })
     );
-    sign.position.set(-5.45, 3.65, 0);
+    sign.position.set(-5.45, 4.35, 0);
     sign.rotation.y = -Math.PI / 2;
     this.group.add(sign);
 
-    // Poly Haven Real 3D Oak Barrels, Harvest Crates & Industrial Workshop Lamps
+    // Poly Haven Real 3D Oak Barrels, Harvest Crates, Honey Buckets, Steel Utility Shelving & Wall Lamps
     if (typeof window !== 'undefined') {
-      AssetLoader.loadGLTF('/models/wine_barrel_01/wine_barrel_01.gltf')
+      AssetLoader.loadGLTF('/models/wine_barrel_01/wine_barrel_01.gltf', true)
         .then((barrel) => {
           AssetLoader.normalizeToHeight(barrel, 0.94);
           [
@@ -228,16 +229,38 @@ export class ExtractionZone {
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/wooden_crate_01/wooden_crate_01.gltf')
+      AssetLoader.loadGLTF('/models/wooden_crate_02/wooden_crate_02.gltf', true)
         .then((crate) => {
-          crate.scale.set(1.15, 1.15, 1.15);
+          AssetLoader.normalizeToHeight(crate, 0.45);
           crate.position.set(3.8, 0.32, -3.5);
           crate.rotation.y = 0.25;
           this.group.add(crate);
+
+          const crate2 = crate.clone();
+          crate2.position.set(3.8, 0.77, -3.5);
+          crate2.rotation.y = 0.1;
+          this.group.add(crate2);
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/industrial_wall_lamp/industrial_wall_lamp.gltf')
+      AssetLoader.loadGLTF('/models/wooden_bucket_01/wooden_bucket_01.gltf', true)
+        .then((bucketModel) => {
+          AssetLoader.normalizeToHeight(bucketModel, 0.42);
+          bucketModel.position.set(1.4, 0.32, -1.8);
+          this.group.add(bucketModel);
+        })
+        .catch(() => {});
+
+      AssetLoader.loadGLTF('/models/steel_frame_shelves_01/steel_frame_shelves_01.gltf', true)
+        .then((shelf) => {
+          AssetLoader.normalizeToHeight(shelf, 1.95);
+          shelf.position.set(4.35, 0.32, -1.2);
+          shelf.rotation.y = -Math.PI / 2;
+          this.group.add(shelf);
+        })
+        .catch(() => {});
+
+      AssetLoader.loadGLTF('/models/industrial_wall_lamp/industrial_wall_lamp.gltf', true)
         .then((lamp) => {
           AssetLoader.normalizeToHeight(lamp, 0.55);
           [-2.8, 2.8].forEach((lx) => {
@@ -248,6 +271,21 @@ export class ExtractionZone {
         })
         .catch(() => {});
     }
+
+    // Secondary Stainless Filter Vat & Pressure Sight Gauge beside Extractor
+    const sumpVat = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 1.25, 24), steelMat);
+    sumpVat.position.set(-2.9, 0.95, -1.4);
+    sumpVat.castShadow = true;
+    this.group.add(sumpVat);
+    const sumpRim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 24), darkSteelMat);
+    sumpRim.rotation.x = Math.PI / 2;
+    sumpRim.position.set(-2.9, 1.56, -1.4);
+    this.group.add(sumpRim);
+    const sumpPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 1.65, 10), steelMat);
+    sumpPipe.rotation.z = Math.PI / 2;
+    sumpPipe.position.set(-1.95, 1.2, -0.6);
+    sumpPipe.rotation.y = -0.4;
+    this.group.add(sumpPipe);
 
     // 2. Heroic 304 Stainless-Steel Radial Honey Extractor
     const extractorGroup = new THREE.Group();
@@ -412,7 +450,7 @@ export class ExtractionZone {
     this.colliders.push({ min: new THREE.Vector3(21.0, 0, -7.2), max: new THREE.Vector3(21.8, 4.2, 3.0) });
   }
 
-  private spinExtractor(): void {
+  public spinExtractor(): void {
     if (this.isSpinning) return;
     this.isSpinning = true;
     this.spinSpeed = 16.0;

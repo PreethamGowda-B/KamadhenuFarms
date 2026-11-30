@@ -40,11 +40,12 @@ export class ProductShowroomZone {
 
   private buildPavilionAndShowroom(interaction: InteractionSystem, sound: SoundEffects): void {
     const woodPBR = AssetLoader.loadPBRTextureSet(
-      '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
-      '/textures/brown_planks_08/brown_planks_08_rough_1k.jpg',
+      '/textures/oak_wood_planks/oak_wood_planks_diff_1k.jpg',
+      '/textures/oak_wood_planks/oak_wood_planks_nor_1k.jpg',
+      '/textures/oak_wood_planks/oak_wood_planks_rough_1k.jpg',
       2,
-      2
+      2,
+      '/textures/oak_wood_planks/oak_wood_planks_ao_1k.jpg'
     );
     const marblePBR = AssetLoader.loadPBRTextureSet(
       '/textures/marble_01/marble_01_diff_1k.jpg',
@@ -405,6 +406,7 @@ export class ProductShowroomZone {
 
       const productMesh = item.builder();
       productMesh.position.set(rx, 1.62, rz);
+      productMesh.scale.set(1.18, 1.18, 1.18);
       this.group.add(productMesh);
       this.productMeshes.push(productMesh);
       this.pedestals.push({ ring: glowRing, spot });
@@ -443,18 +445,35 @@ export class ProductShowroomZone {
     }
   }
 
-  private createJarLabel(title: string, subtitle: string, weight: string, radius: number): THREE.Mesh {
-    const labelTex = TextureGenerator.createProductLabelTexture(title, subtitle, weight);
+  private createRealCurvedLabel(
+    key: string,
+    imageUrl: string,
+    crop: { sx: number; sy: number; sw: number; sh: number },
+    title: string,
+    subtitle: string,
+    weight: string,
+    radius: number,
+    height: number = 0.21,
+    arcSpan: number = Math.PI * 0.72
+  ): THREE.Mesh {
+    const labelTex = TextureGenerator.createRealPackagingLabelTexture(
+      key,
+      imageUrl,
+      crop,
+      title,
+      subtitle,
+      weight
+    );
     const labelMat = new THREE.MeshStandardMaterial({
       map: labelTex,
-      roughness: 0.46,
+      roughness: 0.4,
       transparent: true
     });
     const label = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius + 0.005, radius + 0.005, 0.18, 28, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
+      new THREE.CylinderGeometry(radius + 0.005, radius + 0.005, height, 28, 1, true, -arcSpan / 2, arcSpan),
       labelMat
     );
-    label.position.y = 0.19;
+    label.position.y = 0.2;
     label.rotation.y = Math.PI;
     label.renderOrder = 3;
     return label;
@@ -476,7 +495,7 @@ export class ProductShowroomZone {
     });
   }
 
-  // Product 1: Pure Raw Honey Glass Jar (Rich Deep Amber Refraction)
+  // Product 1: Pure Raw Honey — Faceted 6-Sided Glass Jar + Gold Lid + Actual raw_honey.jpg Label
   private buildP1Model(goldMat: THREE.Material): THREE.Group {
     const group = new THREE.Group();
     const glassMat = this.createShowroomGlassMaterial();
@@ -487,28 +506,49 @@ export class ProductShowroomZone {
       metalness: 0.14,
       emissive: new THREE.Color(0x9a4200),
       emissiveIntensity: 0.16,
-      envMapIntensity: 1.2
+      envMapIntensity: 1.25
     });
 
-    const jar = new THREE.Mesh(this.createGlassJarLathe(0.22, 0.5), glassMat);
-    jar.castShadow = true;
-    jar.renderOrder = 2;
-    group.add(jar);
+    const hexGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 6), glassMat);
+    hexGlass.position.y = 0.21;
+    hexGlass.castShadow = true;
+    hexGlass.renderOrder = 2;
+    group.add(hexGlass);
 
-    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.36, 24), honeyMat);
-    honey.position.y = 0.2;
+    const neckGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.06, 20), glassMat);
+    neckGlass.position.y = 0.45;
+    group.add(neckGlass);
+
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.37, 6), honeyMat);
+    honey.position.y = 0.205;
     group.add(honey);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.065, 24), goldMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.065, 24), goldMat);
     cap.position.y = 0.49;
     cap.castShadow = true;
     group.add(cap);
 
-    group.add(this.createJarLabel('Raw Honey', 'Unheated & Unprocessed', '1 kg', 0.22));
+    const frontTex = TextureGenerator.createRealPackagingLabelTexture(
+      'p1_real_raw_honey',
+      '/assets/raw_honey.jpg',
+      { sx: 0.23, sy: 0.29, sw: 0.54, sh: 0.54 },
+      'Pure Raw Honey',
+      'Pure • Unheated • Unprocessed',
+      '500 gm'
+    );
+    const frontLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.21, 0.25),
+      new THREE.MeshStandardMaterial({ map: frontTex, roughness: 0.38 })
+    );
+    frontLabel.position.set(0, 0.21, -0.194);
+    frontLabel.rotation.y = Math.PI;
+    frontLabel.renderOrder = 3;
+    group.add(frontLabel);
+
     return group;
   }
 
-  // Product 2: Dry Fruits Honey with High-Contrast Almonds, Cashews & Pistachios
+  // Product 2: Dry Fruits Honey — Whole Nuts + Gold Lid + Actual dry_fruits_honey_details.jpg Label
   private buildP2Model(goldMat: THREE.Material): THREE.Group {
     const group = new THREE.Group();
     const glassMat = this.createShowroomGlassMaterial();
@@ -534,32 +574,50 @@ export class ProductShowroomZone {
     honey.renderOrder = 1;
     group.add(honey);
 
-    const almondMat = new THREE.MeshStandardMaterial({ color: 0x4d260b, roughness: 0.6 });
-    const cashewMat = new THREE.MeshStandardMaterial({ color: 0xe6c893, roughness: 0.5 });
-    const pistachioMat = new THREE.MeshStandardMaterial({ color: 0x5c8a16, roughness: 0.55 });
-
+    const nutGeo = new THREE.SphereGeometry(0.048, 8, 8);
+    nutGeo.scale(1.5, 0.72, 0.92);
+    const nutInst = new THREE.InstancedMesh(
+      nutGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }),
+      24
+    );
+    const dummy = new THREE.Object3D();
     for (let i = 0; i < 24; i++) {
-      const nutGeo = new THREE.SphereGeometry(0.048, 8, 8);
-      nutGeo.scale(1.5, 0.72, 0.92);
-      const mat = i % 3 === 0 ? almondMat : i % 3 === 1 ? cashewMat : pistachioMat;
-      const nut = new THREE.Mesh(nutGeo, mat);
       const ang = (i * Math.PI * 2) / 12 + (i > 11 ? 0.28 : 0);
       const rad = i % 2 === 0 ? 0.155 : 0.11;
-      nut.position.set(Math.cos(ang) * rad, 0.06 + (i % 6) * 0.054, Math.sin(ang) * rad);
-      nut.rotation.set(i * 0.8, i * 1.1, i * 0.4);
-      group.add(nut);
+      dummy.position.set(Math.cos(ang) * rad, 0.06 + (i % 6) * 0.054, Math.sin(ang) * rad);
+      dummy.rotation.set(i * 0.8, i * 1.1, i * 0.4);
+      dummy.updateMatrix();
+      nutInst.setMatrixAt(i, dummy.matrix);
+      const col = i % 3 === 0 ? 0x6e3a16 : i % 3 === 1 ? 0xe6c893 : 0x739c2b;
+      nutInst.setColorAt(i, new THREE.Color(col));
     }
+    nutInst.instanceMatrix.needsUpdate = true;
+    if (nutInst.instanceColor) nutInst.instanceColor.needsUpdate = true;
+    group.add(nutInst);
 
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.065, 24), goldMat);
     cap.position.y = 0.49;
     cap.castShadow = true;
     group.add(cap);
 
-    group.add(this.createJarLabel('Dry Fruits Honey', 'Almonds, Cashews & Pistachios', '1 kg', 0.23));
+    group.add(
+      this.createRealCurvedLabel(
+        'p2_real_dryfruits',
+        '/assets/dry_fruits_honey_details.jpg',
+        { sx: 0.18, sy: 0.25, sw: 0.64, sh: 0.55 },
+        'Dry Fruits Honey',
+        'Raw Honey with Dry Fruits',
+        '500 gm',
+        0.23,
+        0.21,
+        Math.PI * 0.72
+      )
+    );
     return group;
   }
 
-  // Product 3: Bee-Crafted Honey Comb Jar
+  // Product 3: Bee-Crafted Honey Comb Jar — Black/Gold Neck-Seal + Hex Badge + Visible Natural Comb
   private buildP3Model(goldMat: THREE.Material, honeycombTex: THREE.Texture): THREE.Group {
     const group = new THREE.Group();
     const glassMat = this.createShowroomGlassMaterial();
@@ -571,7 +629,7 @@ export class ProductShowroomZone {
       emissive: new THREE.Color(0x9a4800),
       emissiveIntensity: 0.12,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.56,
       depthWrite: false
     });
 
@@ -592,9 +650,9 @@ export class ProductShowroomZone {
       emissive: new THREE.Color(0xb45309),
       emissiveIntensity: 0.16
     });
-    const combSlab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.33, 0.12), combMat);
+    const combSlab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.12), combMat);
     combSlab.position.set(0, 0.2, 0);
-    combSlab.rotation.y = 0.22;
+    combSlab.rotation.y = 0.18;
     group.add(combSlab);
 
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.065, 24), goldMat);
@@ -602,54 +660,68 @@ export class ProductShowroomZone {
     cap.castShadow = true;
     group.add(cap);
 
-    group.add(this.createJarLabel('Comb Honey', 'Built by Bees Inside Glass', '500 g', 0.24));
+    const sealTex = TextureGenerator.createRealPackagingLabelTexture(
+      'p3_real_combjar',
+      '/assets/ChatGPT Image Jun 13, 2026, 07_29_45 PM.png',
+      { sx: 0.415, sy: 0.095, sw: 0.19, sh: 0.61 },
+      'Bee-Crafted',
+      'Honey Comb Jar',
+      '500 g'
+    );
+    const frontStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 0.36),
+      new THREE.MeshStandardMaterial({ map: sealTex, roughness: 0.35 })
+    );
+    frontStrip.position.set(0, 0.27, -0.245);
+    frontStrip.rotation.y = Math.PI;
+    frontStrip.renderOrder = 3;
+    group.add(frontStrip);
+
     return group;
   }
 
-  // Product 4: Honey Cake (Virgin Honeycomb Block)
-  private buildP4Model(goldMat: THREE.Material, honeycombTex: THREE.Texture): THREE.Group {
+  // Product 4: Honey Cake — Actual Clear Square Clamshell Tray + Cream/Gold Belly-Band
+  private buildP4Model(_goldMat: THREE.Material, honeycombTex: THREE.Texture): THREE.Group {
     const group = new THREE.Group();
     const glassMat = this.createShowroomGlassMaterial();
 
-    const honeyMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.1,
-      metalness: 0.12,
-      emissive: new THREE.Color(0x9a4800),
-      emissiveIntensity: 0.12,
-      transparent: true,
-      opacity: 0.54,
-      depthWrite: false
-    });
+    const trayGroup = new THREE.Group();
+    trayGroup.position.set(0, 0.17, 0);
+    trayGroup.rotation.x = -0.52;
 
-    const jar = new THREE.Mesh(this.createGlassJarLathe(0.225, 0.5), glassMat);
-    jar.castShadow = true;
-    jar.renderOrder = 2;
-    group.add(jar);
-
-    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.34, 24), honeyMat);
-    honey.position.y = 0.19;
-    honey.renderOrder = 1;
-    group.add(honey);
-
-    const cakeMat = new THREE.MeshStandardMaterial({
+    const combMat = new THREE.MeshStandardMaterial({
       map: honeycombTex,
       roughness: 0.3,
-      color: 0xe6a119,
+      color: 0xe9a319,
       emissive: new THREE.Color(0x9a4400),
-      emissiveIntensity: 0.16
+      emissiveIntensity: 0.18
     });
-    const cakeBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.19), cakeMat);
-    cakeBlock.position.set(0, 0.19, 0);
-    cakeBlock.rotation.set(0.08, 0.32, 0.05);
-    group.add(cakeBlock);
+    const combCake = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.31), combMat);
+    combCake.castShadow = true;
+    trayGroup.add(combCake);
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.065, 24), goldMat);
-    cap.position.y = 0.49;
-    cap.castShadow = true;
-    group.add(cap);
+    const clearShell = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.135, 0.36), glassMat);
+    clearShell.renderOrder = 2;
+    trayGroup.add(clearShell);
 
-    group.add(this.createJarLabel('Honey Cake', 'Fresh Virgin Honeycomb Slab', '500 g', 0.225));
+    const lipFlange = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.022, 0.4), glassMat);
+    lipFlange.position.y = 0.062;
+    trayGroup.add(lipFlange);
+
+    const bandTex = TextureGenerator.createRealPackagingLabelTexture(
+      'p4_real_honeycake',
+      '/assets/ChatGPT Image Jun 13, 2026, 07_39_22 PM.png',
+      { sx: 0.33, sy: 0.26, sw: 0.52, sh: 0.28 },
+      'Raw Honey Comb',
+      '100% Pure & Natural',
+      '500 g'
+    );
+    const bandMat = new THREE.MeshStandardMaterial({ map: bandTex, roughness: 0.44 });
+    const bellyBand = new THREE.Mesh(new THREE.BoxGeometry(0.422, 0.142, 0.155), bandMat);
+    bellyBand.renderOrder = 3;
+    trayGroup.add(bellyBand);
+
+    group.add(trayGroup);
     return group;
   }
 
