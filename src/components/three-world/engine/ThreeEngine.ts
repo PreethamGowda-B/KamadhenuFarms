@@ -58,20 +58,22 @@ export class ThreeEngine {
     this.clock = new THREE.Clock();
     this.onZoneChangeCallback = config.onZoneChange;
 
+    const isMobileViewport = typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: typeof window !== 'undefined' ? window.devicePixelRatio <= 1.5 : true,
+      antialias: !isMobileViewport && dpr <= 1.25,
       powerPreference: 'high-performance'
     });
     const width = this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280);
     const height = this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 720);
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1, 1.75));
+    this.renderer.setPixelRatio(Math.min(dpr, isMobileViewport ? 1.15 : 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xe4cb9f, 0.0048);

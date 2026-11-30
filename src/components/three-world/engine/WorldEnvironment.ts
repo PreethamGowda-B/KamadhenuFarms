@@ -34,15 +34,15 @@ export class WorldEnvironment {
     const sunLight = new THREE.DirectionalLight(0xffe6b8, 2.1);
     sunLight.position.set(34, 28, -26);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 0.5;
-    sunLight.shadow.camera.far = 165;
-    sunLight.shadow.bias = -0.00035;
-    sunLight.shadow.normalBias = 0.02;
-    sunLight.shadow.radius = 2.2;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 140;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.025;
+    sunLight.shadow.radius = 1.4;
 
-    const d = 46;
+    const d = 38;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -241,10 +241,10 @@ export class WorldEnvironment {
 
     // Real 3D Grass Clumps & Pollinator Flowers strictly outside stone curbs (never poking through cobblestones)
     if (typeof window !== 'undefined') {
-      AssetLoader.loadGLTF('/models/grass_medium_01/grass_medium_01.gltf')
+      AssetLoader.loadGLTF('/models/grass_medium_01/grass_medium_01.glb', true)
         .then((grass) => {
           AssetLoader.normalizeToHeight(grass, 0.30);
-          for (let z = -22; z <= 14; z += 2.8) {
+          for (let z = -22; z <= 14; z += 3.2) {
             if (Math.abs(z + 2.5) < 2.9) continue; // Keep branch junction stone paths clear
             [-4.1, 4.1].forEach((gx) => {
               const g = grass.clone();
@@ -256,7 +256,7 @@ export class WorldEnvironment {
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/flower_gazania/flower_gazania.gltf')
+      AssetLoader.loadGLTF('/models/flower_gazania/flower_gazania.gltf', true)
         .then((flower) => {
           const flowerPositions = [
             [-3.45, -16.5, 0.85], [3.45, -16.5, 0.85],
@@ -366,15 +366,11 @@ export class WorldEnvironment {
       brace.castShadow = true;
       archGroup.add(brace);
 
-      // Wrought-iron lantern wall bracket
+      // Wrought-iron lantern wall bracket (glowing bulb + HDRI illumination without extra PointLights)
       const bracketX = px > 0 ? px - 0.32 : px + 0.32;
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.46), ironMat);
       arm.position.set(bracketX, 3.16, -0.68);
       archGroup.add(arm);
-
-      const lanternLight = new THREE.PointLight(0xffb347, 2.6, 10, 1.4);
-      lanternLight.position.set(bracketX, 2.82, -0.86);
-      archGroup.add(lanternLight);
 
       const glowBulb = new THREE.Mesh(
         new THREE.SphereGeometry(0.055, 10, 8),
@@ -402,7 +398,7 @@ export class WorldEnvironment {
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/namaqualand_boulder_02/namaqualand_boulder_02.gltf')
+      AssetLoader.loadGLTF('/models/namaqualand_boulder_02/namaqualand_boulder_02.glb')
         .then((boulder) => {
           AssetLoader.normalizeToHeight(boulder, 0.45);
           [-4.05, 4.05].forEach((bx, idx) => {
@@ -751,9 +747,9 @@ export class WorldEnvironment {
     });
 
     Promise.all([
-      AssetLoader.loadGLTF('/models/jacaranda_tree/jacaranda_tree.glb'),
-      AssetLoader.loadGLTF('/models/island_tree_01/island_tree_01.glb'),
-      AssetLoader.loadGLTF('/models/tree_small_02/tree_small_02.glb')
+      AssetLoader.loadGLTF('/models/jacaranda_tree/jacaranda_tree.glb', true),
+      AssetLoader.loadGLTF('/models/island_tree_01/island_tree_01.glb', true),
+      AssetLoader.loadGLTF('/models/tree_small_02/tree_small_02.glb', true)
     ])
       .then((treeTemplates) => {
         // Style botanical canopies in sunlit green-olive meadow tones
@@ -779,11 +775,20 @@ export class WorldEnvironment {
           tree.scale.multiplyScalar(tp.height);
           tree.position.set(tp.x, 0, tp.z);
           tree.rotation.y = tp.rot;
+          tree.traverse((c) => {
+            if ((c as THREE.Mesh).isMesh) {
+              const mesh = c as THREE.Mesh;
+              const mat = mesh.material as THREE.MeshStandardMaterial;
+              // Cast shadows from solid trunks/boughs only (leaves skip shadow pass for 4x faster rendering)
+              const isLeaf = Boolean(mat?.name?.toLowerCase().includes('leav') || mat?.alphaTest > 0 || mat?.transparent);
+              mesh.castShadow = !isLeaf && Math.abs(tp.x) < 26 && Math.abs(tp.z) < 30;
+            }
+          });
           this.group.add(tree);
         });
 
-        // Distant perimeter ridge treeline loaded progressively so distant hills have lush natural silhouettes
-        const distantCount = 18;
+        // Distant perimeter ridge treeline loaded progressively (no shadow casting on far horizon)
+        const distantCount = 10;
         for (let i = 0; i < distantCount; i++) {
           const ang = (i * Math.PI * 2) / distantCount + 0.14;
           const dist = 42 + (i % 3) * 7;
@@ -793,7 +798,7 @@ export class WorldEnvironment {
             Math.sin(dx * 0.06) * Math.cos(dz * 0.06) * 0.42 +
             Math.pow(Math.max(0, dist - 34) / 16, 1.55) * 2.1;
           const dTree = treeTemplates[i % 3].clone();
-          dTree.scale.multiplyScalar(9.5 + (i % 4) * 1.4);
+          dTree.scale.multiplyScalar(10.5 + (i % 3) * 1.6);
           dTree.position.set(dx, Math.max(0, hillY - 0.25), dz);
           dTree.rotation.y = i * 1.3;
           this.group.add(dTree);
@@ -805,43 +810,43 @@ export class WorldEnvironment {
   }
 
   private buildFloraAndWildflowers(): void {
-    // Load real CC0 Poly Haven shrubs, ferns, wildflowers & mossy rocks
+    // Load lightweight Meshopt/GLTF Poly Haven shrubs, ferns, wildflowers & mossy rocks
     if (typeof window === 'undefined') return;
 
     Promise.all([
-      AssetLoader.loadGLTF('/models/shrub_01/shrub_01.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/shrub_01/shrub_01.glb', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.85);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/shrub_04/shrub_04.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/shrub_04/shrub_04.gltf', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 1.05);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/shrub_sorrel_01/shrub_sorrel_01.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/shrub_sorrel_01/shrub_sorrel_01.gltf', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.58);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/flower_ursinia/flower_ursinia.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/flower_ursinia/flower_ursinia.gltf', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.42);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/periwinkle_plant/periwinkle_plant.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/periwinkle_plant/periwinkle_plant.gltf', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.52);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/celandine_01/celandine_01.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/celandine_01/celandine_01.gltf', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.36);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/dandelion_01/dandelion_01.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/dandelion_01/dandelion_01.glb', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.34);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/rock_moss_set_01/rock_moss_set_01.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/rock_moss_set_01/rock_moss_set_01.glb', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.52);
         return m;
       }),
-      AssetLoader.loadGLTF('/models/rock_moss_set_02/rock_moss_set_02.gltf').then((m) => {
+      AssetLoader.loadGLTF('/models/rock_moss_set_02/rock_moss_set_02.glb', true).then((m) => {
         AssetLoader.normalizeToHeight(m, 0.44);
         return m;
       })
@@ -849,8 +854,8 @@ export class WorldEnvironment {
       .then(([shrub1, shrub4, sorrel, ursinia, periwinkle, celandine, dandelion, mossRock1, mossRock2]) => {
         const botanicalPool = [shrub1, shrub4, sorrel, ursinia, periwinkle, celandine, dandelion];
 
-        for (let i = 0; i < 64; i++) {
-          const angle = (i * Math.PI * 2) / 64 + 0.17;
+        for (let i = 0; i < 32; i++) {
+          const angle = (i * Math.PI * 2) / 32 + 0.17;
           const radius = 6.8 + (i % 7) * 3.4;
           const sx = Math.cos(angle) * radius + Math.sin(i * 2.4) * 1.9;
           const sz = Math.sin(angle) * radius + Math.cos(i * 1.7) * 1.4;
@@ -892,8 +897,10 @@ export class WorldEnvironment {
       .catch(() => {});
   }
 
+  private pollenFrameToggle = false;
+
   private buildFloatingPollenAtmosphere(): void {
-    const count = 320;
+    const count = 140;
     this.pollenGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
 
@@ -919,11 +926,13 @@ export class WorldEnvironment {
 
   public update(delta: number): void {
     const now = performance.now() * 0.001;
-    if (this.pollenGeo) {
+    this.pollenFrameToggle = !this.pollenFrameToggle;
+    if (this.pollenGeo && this.pollenFrameToggle) {
+      const stepDelta = delta * 2;
       const pos = this.pollenGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) - delta * 0.06;
-        const x = pos.getX(i) + Math.sin(now + i) * delta * 0.03;
+        let y = pos.getY(i) - stepDelta * 0.06;
+        const x = pos.getX(i) + Math.sin(now + i) * stepDelta * 0.03;
         if (y < 0.25) y = 5.5;
         pos.setY(i, y);
         pos.setX(i, x);

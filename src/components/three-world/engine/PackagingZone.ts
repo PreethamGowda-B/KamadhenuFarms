@@ -105,12 +105,12 @@ export class PackagingZone {
       roughnessMap: roofTilePBR.roughness,
       roughness: 0.8
     });
-    const windowGlassMat = new THREE.MeshPhysicalMaterial({
+    const windowGlassMat = new THREE.MeshStandardMaterial({
       color: 0xfff8e7,
-      roughness: 0.08,
-      clearcoat: 1.0,
+      roughness: 0.1,
+      metalness: 0.18,
       transparent: true,
-      opacity: 0.32
+      opacity: 0.3
     });
 
     // 1. Enclosed Hygienic Packaging Room with PBR Concrete Floor & Mullioned Glass Walls
@@ -330,14 +330,11 @@ export class PackagingZone {
     });
 
     // 4. Sculpted Clear Glass Jars with Rich Amber Honey & Shield Labels
-    const jarGlassMat = new THREE.MeshPhysicalMaterial({
+    const jarGlassMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.05,
-      metalness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      ior: 1.53,
-      reflectivity: 0.92,
+      roughness: 0.06,
+      metalness: 0.16,
+      envMapIntensity: 1.4,
       transparent: true,
       opacity: 0.28,
       depthWrite: false

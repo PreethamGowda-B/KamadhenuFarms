@@ -494,7 +494,7 @@ export class BeekeepingZone {
       metalness: 0.06
     });
     this.beeInstancedMesh = new THREE.InstancedMesh(beeBodyGeo, beeBodyMat, this.beeCount);
-    this.beeInstancedMesh.castShadow = true;
+    this.beeInstancedMesh.castShadow = false;
 
     const wingTex = TextureGenerator.createBeeWingTexture();
     const wingMat = new THREE.MeshStandardMaterial({

@@ -105,13 +105,12 @@ export class ExtractionZone {
       emissive: new THREE.Color(0xb45309),
       emissiveIntensity: 0.18
     });
-    const windowGlassMat = new THREE.MeshPhysicalMaterial({
+    const windowGlassMat = new THREE.MeshStandardMaterial({
       color: 0xfff8e7,
-      roughness: 0.08,
-      metalness: 0.05,
-      clearcoat: 1.0,
+      roughness: 0.1,
+      metalness: 0.18,
       transparent: true,
-      opacity: 0.32
+      opacity: 0.3
     });
 
     // 1. Enclosed Honey House Architecture with PBR Concrete Floor & Mullioned Glass Walls

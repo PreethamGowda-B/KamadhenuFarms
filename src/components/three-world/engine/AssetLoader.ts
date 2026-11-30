@@ -110,7 +110,7 @@ export class AssetLoader {
    * Load and clone static GLTF/GLB 3D prop or foliage model.
    * Pass progressive = true for distant landscape props so splash dismisses faster.
    */
-  public static loadGLTF(url: string, progressive: boolean = false): Promise<THREE.Group> {
+  public static loadGLTF(url: string, progressive: boolean = false, castShadow: boolean = false): Promise<THREE.Group> {
     if (this.modelCache.has(url)) {
       return Promise.resolve(this.modelCache.get(url)!.clone());
     }
@@ -122,7 +122,7 @@ export class AssetLoader {
           gltf.scene.traverse((child) => {
             if ((child as THREE.Mesh).isMesh) {
               const mesh = child as THREE.Mesh;
-              mesh.castShadow = true;
+              mesh.castShadow = castShadow;
               mesh.receiveShadow = true;
             }
           });

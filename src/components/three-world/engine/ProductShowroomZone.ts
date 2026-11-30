@@ -8,7 +8,7 @@ import { WorldCollider } from './CharacterController';
 export class ProductShowroomZone {
   public group: THREE.Group;
   public colliders: WorldCollider[] = [];
-  private pedestals: { ring: THREE.Mesh; spot: THREE.PointLight }[] = [];
+  private pedestals: { ring: THREE.Mesh }[] = [];
   private productMeshes: THREE.Group[] = [];
   private onSelectProductCallback: (productId: 'p1' | 'p2' | 'p3' | 'p4') => void;
 
@@ -142,12 +142,12 @@ export class ProductShowroomZone {
     }
 
     // Left & Right warm ivory plaster + timber dado showroom walls with daylight windows
-    const sideGlassMat = new THREE.MeshPhysicalMaterial({
+    const sideGlassMat = new THREE.MeshStandardMaterial({
       color: 0xfff8e7,
-      roughness: 0.08,
-      clearcoat: 1.0,
+      roughness: 0.1,
+      metalness: 0.18,
       transparent: true,
-      opacity: 0.32
+      opacity: 0.3
     });
     [-1, 1].forEach((side) => {
       const sideWall = new THREE.Group();
@@ -208,7 +208,7 @@ export class ProductShowroomZone {
         })
         .catch(() => {});
 
-      AssetLoader.loadGLTF('/models/potted_plant_02/potted_plant_02.gltf')
+      AssetLoader.loadGLTF('/models/potted_plant_02/potted_plant_02.glb')
         .then((plant) => {
           AssetLoader.normalizeToHeight(plant, 1.35);
           [-5.4, 5.4].forEach((px, i) => {
@@ -258,9 +258,8 @@ export class ProductShowroomZone {
     ivoryArchPanel.rotation.y = Math.PI;
     featureWallGroup.add(ivoryArchPanel);
 
-    const wallHalo = new THREE.PointLight(0xffcb77, 1.9, 8.5, 1.3);
-    wallHalo.position.set(0, 3.1, -1.2);
-    featureWallGroup.add(wallHalo);
+    const wallHaloMeshPos = new THREE.Vector3(0, 3.1, -1.2);
+    void wallHaloMeshPos;
 
     [-3.7, 3.7].forEach((ax) => {
       const alcoveBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.6, 0.25), warmWoodMat);
@@ -290,10 +289,6 @@ export class ProductShowroomZone {
           featureWallGroup.add(miniCap);
         }
       });
-
-      const alcoveGlow = new THREE.PointLight(0xffb84d, 1.1, 4.2);
-      alcoveGlow.position.set(ax, 2.2, -0.85);
-      featureWallGroup.add(alcoveGlow);
 
       const hexRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.52, 6), goldMat);
       hexRing.position.set(ax > 0 ? ax - 1.35 : ax + 1.35, 3.4, -0.05);
@@ -400,16 +395,12 @@ export class ProductShowroomZone {
       glowRing.position.set(rx, 1.625, rz);
       this.group.add(glowRing);
 
-      const spot = new THREE.PointLight(0xffcf70, 1.7, 3.8, 1.3);
-      spot.position.set(rx, 2.75, rz - 0.35);
-      this.group.add(spot);
-
       const productMesh = item.builder();
       productMesh.position.set(rx, 1.62, rz);
       productMesh.scale.set(1.18, 1.18, 1.18);
       this.group.add(productMesh);
       this.productMeshes.push(productMesh);
-      this.pedestals.push({ ring: glowRing, spot });
+      this.pedestals.push({ ring: glowRing });
 
       interaction.register({
         id: `product-${item.id}`,
