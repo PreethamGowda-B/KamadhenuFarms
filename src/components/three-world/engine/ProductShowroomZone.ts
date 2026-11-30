@@ -8,7 +8,7 @@ import { WorldCollider } from './CharacterController';
 export class ProductShowroomZone {
   public group: THREE.Group;
   public colliders: WorldCollider[] = [];
-  private pedestals: { mesh: THREE.Mesh; ring: THREE.Mesh; light: THREE.PointLight; rotSpeed: number }[] = [];
+  private pedestals: { ring: THREE.Mesh; spot: THREE.PointLight }[] = [];
   private productMeshes: THREE.Group[] = [];
   private onSelectProductCallback: (productId: 'p1' | 'p2' | 'p3' | 'p4') => void;
 
@@ -19,13 +19,26 @@ export class ProductShowroomZone {
   ) {
     this.group = new THREE.Group();
     this.onSelectProductCallback = onSelectProduct;
-
     this.group.position.set(0, 0, 24);
-
     this.buildPavilionAndShowroom(interaction, sound);
   }
 
-  private buildPavilionAndShowroom(interaction: InteractionSystem, sound: SoundEffects) {
+  private createGlassJarLathe(radius: number = 0.22, height: number = 0.48): THREE.LatheGeometry {
+    const r = radius;
+    const h = height;
+    const pts = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(r * 0.92, 0),
+      new THREE.Vector2(r, h * 0.06),
+      new THREE.Vector2(r, h * 0.68),
+      new THREE.Vector2(r * 0.92, h * 0.8),
+      new THREE.Vector2(r * 0.72, h * 0.88),
+      new THREE.Vector2(r * 0.72, h * 0.96)
+    ];
+    return new THREE.LatheGeometry(pts, 28);
+  }
+
+  private buildPavilionAndShowroom(interaction: InteractionSystem, sound: SoundEffects): void {
     const woodPBR = AssetLoader.loadPBRTextureSet(
       '/textures/brown_planks_08/brown_planks_08_diff_1k.jpg',
       '/textures/brown_planks_08/brown_planks_08_nor_1k.jpg',
@@ -33,245 +46,376 @@ export class ProductShowroomZone {
       2,
       2
     );
+    const marblePBR = AssetLoader.loadPBRTextureSet(
+      '/textures/marble_01/marble_01_diff_1k.jpg',
+      '/textures/marble_01/marble_01_nor_1k.jpg',
+      '/textures/marble_01/marble_01_rough_1k.jpg',
+      4,
+      4
+    );
+    const plasterPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/plastered_wall_02/plastered_wall_02_diff_1k.jpg',
+      '/textures/plastered_wall_02/plastered_wall_02_nor_1k.jpg',
+      '/textures/plastered_wall_02/plastered_wall_02_rough_1k.jpg',
+      3,
+      2
+    );
+    const roofTilePBR = AssetLoader.loadPBRTextureSet(
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg',
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_nor_1k.jpg',
+      '/textures/clay_roof_tiles_02/clay_roof_tiles_02_rough_1k.jpg',
+      6,
+      3
+    );
     const honeycombTexture = TextureGenerator.createHoneycombTexture();
 
-    // 1. Octagonal Polished White Marble & Teak Platform
-    const platformGeo = new THREE.CylinderGeometry(9.0, 9.6, 0.45, 8);
-    const platformMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.28,
-      metalness: 0.12
+    const warmWoodMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.56,
+      metalness: 0.04,
+      color: 0x9b6637
     });
-    const platform = new THREE.Mesh(platformGeo, platformMat);
-    platform.position.y = 0.225;
+
+    const darkWalnutMat = new THREE.MeshStandardMaterial({
+      map: woodPBR.diffuse,
+      normalMap: woodPBR.normal,
+      roughnessMap: woodPBR.roughness,
+      roughness: 0.62,
+      color: 0x4b2a14
+    });
+
+    const plasterWallMat = new THREE.MeshStandardMaterial({
+      map: plasterPBR.diffuse,
+      normalMap: plasterPBR.normal,
+      roughnessMap: plasterPBR.roughness,
+      color: 0xe6dac4,
+      roughness: 0.72
+    });
+
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xd9a441,
+      metalness: 0.9,
+      roughness: 0.22,
+      envMapIntensity: 1.35
+    });
+
+    // 1. Warm Travertine Marble PBR Floor (rich veined stone, no blowout)
+    const platform = new THREE.Mesh(
+      new THREE.CylinderGeometry(9.4, 9.8, 0.36, 16),
+      new THREE.MeshStandardMaterial({
+        map: marblePBR.diffuse,
+        normalMap: marblePBR.normal,
+        roughnessMap: marblePBR.roughness,
+        color: 0xd4c6b0,
+        roughness: 0.42,
+        metalness: 0.04
+      })
+    );
+    platform.position.y = 0.18;
     platform.receiveShadow = true;
     this.group.add(platform);
 
-    // Honeycomb patterned gold mosaic central inlay – small decorative accent only
-    const inlayGeo = new THREE.CylinderGeometry(2.2, 2.2, 0.01, 6);
-    const inlayMat = new THREE.MeshStandardMaterial({
-      map: honeycombTexture,
-      roughness: 0.42,
-      metalness: 0.28,
-      emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.12
-    });
-    const inlay = new THREE.Mesh(inlayGeo, inlayMat);
-    inlay.position.y = 0.456;
-    this.group.add(inlay);
+    const floorBrassRing = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.32, 48), goldMat);
+    floorBrassRing.rotation.x = -Math.PI / 2;
+    floorBrassRing.position.y = 0.365;
+    this.group.add(floorBrassRing);
 
-    // 2. Eight Fluted Golden Columns with Carved Capitals
-    const columnMat = new THREE.MeshStandardMaterial({
-      color: 0x4a2e18,
-      roughness: 0.65,
-      map: woodPBR.diffuse,
-      normalMap: woodPBR.normal,
-      roughnessMap: woodPBR.roughness
-    });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xd4af37,
-      metalness: 0.92,
-      roughness: 0.22
-    });
-
+    // 2. Enclosed Boutique Showroom Timber Columns, Side Walls & Chandelier
     for (let i = 0; i < 8; i++) {
       const angle = (i * Math.PI * 2) / 8;
-      const x = Math.cos(angle) * 7.8;
-      const z = Math.sin(angle) * 7.8;
+      const x = Math.cos(angle) * 8.2;
+      const z = Math.sin(angle) * 8.2;
+      if (z < -6.2 && Math.abs(x) < 4.5) continue;
 
-      const colGeo = new THREE.CylinderGeometry(0.28, 0.32, 4.4, 16);
-      const col = new THREE.Mesh(colGeo, columnMat);
-      col.position.set(x, 2.4, z);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.6, 16), darkWalnutMat);
+      col.position.set(x, 2.5, z);
       col.castShadow = true;
       this.group.add(col);
 
-      // Gold capital ring
-      const ringGeo = new THREE.TorusGeometry(0.35, 0.05, 8, 20);
-      const ringMesh = new THREE.Mesh(ringGeo, goldMat);
-      ringMesh.position.set(x, 4.4, z);
-      ringMesh.rotation.x = Math.PI / 2;
-      this.group.add(ringMesh);
+      const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 8, 20), goldMat);
+      capRing.position.set(x, 4.65, z);
+      capRing.rotation.x = Math.PI / 2;
+      this.group.add(capRing);
     }
 
-    // 3. Pavilion Canopy Roof with Brass Spire
-    const roofGeo = new THREE.ConeGeometry(10.2, 3.2, 8);
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0x3d271d,
-      roughness: 0.78
+    // Left & Right warm ivory plaster + timber dado showroom walls with daylight windows
+    const sideGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfff8e7,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.32
     });
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = 5.8;
+    [-1, 1].forEach((side) => {
+      const sideWall = new THREE.Group();
+      sideWall.position.set(side * 7.8, 0.36, 0.5);
+      sideWall.rotation.y = Math.PI / 2;
+
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.15, 0.28), darkWalnutMat);
+      dado.position.y = 0.575;
+      sideWall.add(dado);
+
+      const upperWall = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.5, 0.28), plasterWallMat);
+      upperWall.position.y = 4.05;
+      sideWall.add(upperWall);
+
+      const windowPane = new THREE.Mesh(new THREE.BoxGeometry(10.2, 2.65, 0.06), sideGlassMat);
+      windowPane.position.y = 2.48;
+      sideWall.add(windowPane);
+
+      for (let mx = -4; mx <= 4; mx += 2) {
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.7, 0.16), darkWalnutMat);
+        mullion.position.set(mx, 2.48, 0);
+        sideWall.add(mullion);
+      }
+
+      this.group.add(sideWall);
+    });
+
+    // Terracotta PBR Pavilion Roof
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(10.6, 3.0, 8),
+      new THREE.MeshStandardMaterial({
+        map: roofTilePBR.diffuse,
+        normalMap: roofTilePBR.normal,
+        roughnessMap: roofTilePBR.roughness,
+        color: 0x8b3a1e,
+        roughness: 0.78
+      })
+    );
+    roof.position.y = 6.1;
     roof.castShadow = true;
     this.group.add(roof);
 
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.4, 8), goldMat);
-    spire.position.y = 7.8;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.2, 8), goldMat);
+    spire.position.y = 7.9;
     this.group.add(spire);
 
-    // Central Chandelier Spotlight
-    const chandelier = new THREE.PointLight(0xfff1cf, 2.8, 16, 1.1);
-    chandelier.position.set(0, 4.2, 0);
-    this.group.add(chandelier);
+    const mainLight = new THREE.PointLight(0xffe7bd, 2.2, 16, 1.2);
+    mainLight.position.set(0, 4.1, 0.2);
+    this.group.add(mainLight);
 
-    // Load 3D Traditional Brass Diya Lanterns (Poly Haven CC0)
-    AssetLoader.loadGLTF('/models/brass_diya_lantern/brass_diya_lantern.gltf')
-      .then((lantern) => {
-        lantern.scale.set(0.7, 0.7, 0.7);
+    // Real Poly Haven 3D Chandelier (hung high above crest) & Potted Indoor Showroom Plants
+    if (typeof window !== 'undefined') {
+      AssetLoader.loadGLTF('/models/lantern_chandelier_01/lantern_chandelier_01.gltf')
+        .then((chandelier) => {
+          AssetLoader.normalizeToHeight(chandelier, 0.85);
+          chandelier.position.set(0, 4.15, 0.2);
+          this.group.add(chandelier);
+        })
+        .catch(() => {});
 
-        // Hang 4 lanterns under the pavilion roof
-        const lanternAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-        lanternAngles.forEach((a) => {
-          const lMesh = lantern.clone();
-          const lx = Math.cos(a) * 5.2;
-          const lz = Math.sin(a) * 5.2;
-          lMesh.position.set(lx, 3.4, lz);
-          this.group.add(lMesh);
+      AssetLoader.loadGLTF('/models/potted_plant_02/potted_plant_02.gltf')
+        .then((plant) => {
+          AssetLoader.normalizeToHeight(plant, 1.35);
+          [-5.4, 5.4].forEach((px, i) => {
+            const p = plant.clone();
+            p.position.set(px, 0.36, 5.6);
+            p.rotation.y = i * 1.3;
+            this.group.add(p);
+          });
+        })
+        .catch(() => {});
 
-          // Warm amber diya glow light
-          const diyaLight = new THREE.PointLight(0xffaa22, 1.2, 5.0, 1.2);
-          diyaLight.position.set(lx, 3.2, lz);
-          this.group.add(diyaLight);
-        });
+      AssetLoader.loadGLTF('/models/potted_plant_04/potted_plant_04.gltf')
+        .then((plantSmall) => {
+          AssetLoader.normalizeToHeight(plantSmall, 1.05);
+          [-6.4, 6.4].forEach((px, i) => {
+            const p = plantSmall.clone();
+            p.position.set(px, 0.36, -2.5);
+            p.rotation.y = i * 0.9;
+            this.group.add(p);
+          });
+        })
+        .catch(() => {});
+    }
+
+    // 3. Backlit Arched Recessed Ivory Feature Wall
+    const featureWallGroup = new THREE.Group();
+    featureWallGroup.position.set(0, 0.36, 6.2);
+
+    const backWallFrame = new THREE.Mesh(new THREE.BoxGeometry(10.6, 4.5, 0.32), darkWalnutMat);
+    backWallFrame.position.set(0, 2.25, 0.16);
+    backWallFrame.castShadow = true;
+    backWallFrame.receiveShadow = true;
+    featureWallGroup.add(backWallFrame);
+
+    const wallCrestTex = TextureGenerator.createShowroomWallTexture();
+    const ivoryArchPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 3.8),
+      new THREE.MeshStandardMaterial({
+        map: wallCrestTex,
+        roughness: 0.52,
+        emissive: new THREE.Color(0xffe9c2),
+        emissiveMap: wallCrestTex,
+        emissiveIntensity: 0.16
       })
-      .catch((err) => console.warn('Could not load brass_diya_lantern for showroom:', err));
+    );
+    ivoryArchPanel.position.set(0, 2.25, -0.02);
+    ivoryArchPanel.rotation.y = Math.PI;
+    featureWallGroup.add(ivoryArchPanel);
 
-    // Load 3D Wooden Display Shelves (Poly Haven CC0) along pavilion sides
-    AssetLoader.loadGLTF('/models/wooden_display_shelves_01/wooden_display_shelves_01.gltf')
-      .then((shelves) => {
-        shelves.scale.set(1.2, 1.2, 1.2);
-        shelves.position.set(-6.2, 0.45, 0);
-        shelves.rotation.y = Math.PI / 2;
-        this.group.add(shelves);
+    const wallHalo = new THREE.PointLight(0xffcb77, 1.9, 8.5, 1.3);
+    wallHalo.position.set(0, 3.1, -1.2);
+    featureWallGroup.add(wallHalo);
 
-        const shelves2 = shelves.clone();
-        shelves2.position.set(6.2, 0.45, 0);
-        shelves2.rotation.y = -Math.PI / 2;
-        this.group.add(shelves2);
-      })
-      .catch((err) => console.warn('Could not load wooden_display_shelves_01 for showroom:', err));
+    [-3.7, 3.7].forEach((ax) => {
+      const alcoveBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.6, 0.25), warmWoodMat);
+      alcoveBack.position.set(ax, 1.9, -0.05);
+      featureWallGroup.add(alcoveBack);
 
-    // Texture Loader for real photographic product assets
-    const texLoader = new THREE.TextureLoader();
+      [0.85, 1.6, 2.35, 3.1].forEach((sy) => {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.55), darkWalnutMat);
+        shelf.position.set(ax, sy, -0.25);
+        featureWallGroup.add(shelf);
 
-    // 4. Products Display Setup (Authoritative Database Alignment)
+        for (let j = -0.6; j <= 0.6; j += 0.4) {
+          const miniJar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.24, 14),
+            new THREE.MeshStandardMaterial({
+              color: 0xd97706,
+              roughness: 0.14,
+              emissive: new THREE.Color(0xb45309),
+              emissiveIntensity: 0.25
+            })
+          );
+          miniJar.position.set(ax + j, sy + 0.16, -0.25);
+          featureWallGroup.add(miniJar);
+
+          const miniCap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.04, 14), goldMat);
+          miniCap.position.set(ax + j, sy + 0.29, -0.25);
+          featureWallGroup.add(miniCap);
+        }
+      });
+
+      const alcoveGlow = new THREE.PointLight(0xffb84d, 1.1, 4.2);
+      alcoveGlow.position.set(ax, 2.2, -0.85);
+      featureWallGroup.add(alcoveGlow);
+
+      const hexRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.52, 6), goldMat);
+      hexRing.position.set(ax > 0 ? ax - 1.35 : ax + 1.35, 3.4, -0.05);
+      hexRing.rotation.y = Math.PI;
+      featureWallGroup.add(hexRing);
+    });
+
+    this.group.add(featureWallGroup);
+
+    // 4. Grand Circular Natural-Wood Tasting Counter
+    const counterGroup = new THREE.Group();
+    counterGroup.position.set(0, 0.36, 0.4);
+
+    const counterBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.55, 2.65, 1.02, 48),
+      warmWoodMat
+    );
+    counterBody.position.y = 0.51;
+    counterBody.castShadow = true;
+    counterBody.receiveShadow = true;
+    counterGroup.add(counterBody);
+
+    const counterTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.75, 2.72, 0.12, 48),
+      warmWoodMat
+    );
+    counterTop.position.y = 1.08;
+    counterTop.castShadow = true;
+    counterTop.receiveShadow = true;
+    counterGroup.add(counterTop);
+
+    const kickplate = new THREE.Mesh(new THREE.CylinderGeometry(2.67, 2.67, 0.1, 48), goldMat);
+    kickplate.position.y = 0.05;
+    counterGroup.add(kickplate);
+
+    this.group.add(counterGroup);
+
+    // 5. Four Signature Interactive Products on Circular Wood Risers
     const productsInfo: {
       id: 'p1' | 'p2' | 'p3' | 'p4';
       title: string;
       price: string;
-      assetUrl: string;
-      angle: number;
-      dist: number;
-      builder: (tex: THREE.Texture | null) => THREE.Group;
+      x: number;
+      z: number;
+      builder: () => THREE.Group;
     }[] = [
       {
         id: 'p1',
         title: 'Pure Raw Honey',
-        price: 'From ₹250 (1kg: ₹749)',
-        assetUrl: '/assets/opt/raw_honey.webp',
-        angle: Math.PI * 0.75,
-        dist: 3.6,
-        builder: (tex) => this.buildP1Model(goldMat, tex)
+        price: '₹250 – ₹749',
+        x: -1.65,
+        z: -0.35,
+        builder: () => this.buildP1Model(goldMat)
       },
       {
         id: 'p2',
         title: 'Dry Fruits Honey',
-        price: 'From ₹399 (1kg: ₹999)',
-        assetUrl: '/assets/opt/dry_fruits_honey_details.webp',
-        angle: Math.PI * 0.55,
-        dist: 3.5,
-        builder: (tex) => this.buildP2Model(goldMat, tex)
+        price: '₹399 – ₹999',
+        x: -0.56,
+        z: -0.82,
+        builder: () => this.buildP2Model(goldMat)
       },
       {
         id: 'p3',
         title: 'Bee-Crafted Honey Comb Jar',
         price: '₹599',
-        assetUrl: '/assets/opt/chatgpt_image_jun_13_2026_07_29_45_pm.webp',
-        angle: Math.PI * 0.45,
-        dist: 3.5,
-        builder: (tex) => this.buildP3Model(goldMat, tex)
+        x: 0.56,
+        z: -0.82,
+        builder: () => this.buildP3Model(goldMat, honeycombTexture)
       },
       {
         id: 'p4',
         title: 'Honey Cake (Raw Comb)',
         price: '₹899',
-        assetUrl: '/assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp',
-        angle: Math.PI * 0.25,
-        dist: 3.6,
-        builder: (tex) => this.buildP4Model(woodPBR.diffuse, tex)
+        x: 1.65,
+        z: -0.35,
+        builder: () => this.buildP4Model(goldMat, honeycombTexture)
       }
     ];
 
     productsInfo.forEach((item) => {
-      const px = Math.cos(item.angle) * item.dist;
-      const pz = Math.sin(item.angle) * item.dist;
+      const rx = item.x;
+      const rz = 0.4 + item.z;
 
-      // Pedestal Base (Warm Honey-Gold Teak with Polished Brass Plinth)
-      const pedGeo = new THREE.CylinderGeometry(0.60, 0.72, 1.15, 24);
-      const pedMat = new THREE.MeshStandardMaterial({
-        color: 0x8b6914,  // Warm golden teak – clearly visible
-        roughness: 0.65,
-        metalness: 0.0
-      });
-      const pedestal = new THREE.Mesh(pedGeo, pedMat);
-      pedestal.position.set(px, 0.8, pz);
-      pedestal.castShadow = true;
-      pedestal.receiveShadow = true;
-      this.group.add(pedestal);
+      const riser = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.44, 0.12, 28),
+        darkWalnutMat
+      );
+      riser.position.set(rx, 1.56, rz);
+      riser.castShadow = true;
+      riser.receiveShadow = true;
+      this.group.add(riser);
 
-      // Gold Trim Ring
-      const trimGeo = new THREE.TorusGeometry(0.62, 0.035, 10, 24);
-      const trim = new THREE.Mesh(trimGeo, goldMat);
-      trim.position.set(px, 1.38, pz);
-      trim.rotation.x = Math.PI / 2;
-      this.group.add(trim);
-
-      // Pulsating Gold Aura Ring
-      const glowRingGeo = new THREE.RingGeometry(0.40, 0.58, 24);
-      const glowMat = new THREE.MeshBasicMaterial({
-        color: 0xffaa00,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.65
-      });
-      const glowRing = new THREE.Mesh(glowRingGeo, glowMat);
-      glowRing.position.set(px, 1.39, pz);
+      const glowRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.41, 28),
+        new THREE.MeshBasicMaterial({
+          color: 0xd97706,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.55
+        })
+      );
       glowRing.rotation.x = -Math.PI / 2;
+      glowRing.position.set(rx, 1.625, rz);
       this.group.add(glowRing);
 
-      // Dedicated Spotlight for product pedestal
-      const spotLight = new THREE.PointLight(0xffb703, 2.4, 4.2, 1.2);
-      spotLight.position.set(px, 2.6, pz);
-      this.group.add(spotLight);
+      const spot = new THREE.PointLight(0xffcf70, 1.7, 3.8, 1.3);
+      spot.position.set(rx, 2.75, rz - 0.35);
+      this.group.add(spot);
 
-      // Load Real Photographic Asset Texture
-      let realTexture: THREE.Texture | null = null;
-      try {
-        realTexture = texLoader.load(item.assetUrl);
-      } catch (e) {
-        // Fallback to procedural texture
-      }
-
-      // 3D Product model
-      const productMesh = item.builder(realTexture);
-      productMesh.position.set(px, 1.48, pz);
+      const productMesh = item.builder();
+      productMesh.position.set(rx, 1.62, rz);
       this.group.add(productMesh);
       this.productMeshes.push(productMesh);
+      this.pedestals.push({ ring: glowRing, spot });
 
-      this.pedestals.push({
-        mesh: pedestal,
-        ring: glowRing,
-        light: spotLight,
-        rotSpeed: 0.75
-      });
-
-      // Register interaction for product inspection and purchase
       interaction.register({
         id: `product-${item.id}`,
         name: item.title,
-        actionPrompt: `Press [E] to Inspect & Buy ${item.title} (${item.price})`,
-        mesh: pedestal,
-        position: new THREE.Vector3(px, 1.45, 24 + pz),
-        radius: 3.2,
+        actionPrompt: `Press [E] or Click to Inspect ${item.title} (${item.price})`,
+        mesh: productMesh,
+        position: new THREE.Vector3(rx, 1.75, 24 + rz),
+        radius: 3.4,
         type: 'product',
         productId: item.id,
         onInteract: () => {
@@ -281,270 +425,242 @@ export class ProductShowroomZone {
       });
     });
 
-    // 1. Colliders for the 4 luxury product pedestals inside showroom
-    productsInfo.forEach((item) => {
-      const px = Math.cos(item.angle) * item.dist;
-      const pz = 24 + Math.sin(item.angle) * item.dist;
-      this.colliders.push({
-        min: new THREE.Vector3(px - 0.75, 0, pz - 0.75),
-        max: new THREE.Vector3(px + 0.75, 1.6, pz + 0.75)
-      });
-    });
+    // Colliders: counter + back wall + side glass walls + perimeter columns
+    this.colliders.push({ min: new THREE.Vector3(-2.9, 0, 24 + 0.4 - 2.9), max: new THREE.Vector3(2.9, 2.4, 24 + 0.4 + 2.9) });
+    this.colliders.push({ min: new THREE.Vector3(-5.5, 0, 24 + 5.8), max: new THREE.Vector3(5.5, 4.8, 24 + 6.8) });
+    this.colliders.push({ min: new THREE.Vector3(-8.2, 0, 24 - 5.2), max: new THREE.Vector3(-7.4, 4.6, 24 + 6.0) });
+    this.colliders.push({ min: new THREE.Vector3(7.4, 0, 24 - 5.2), max: new THREE.Vector3(8.2, 4.6, 24 + 6.0) });
 
-    // 2. Colliders for the 8 perimeter columns (leaving front entry at z ~ 16.2 open)
     for (let i = 0; i < 8; i++) {
       const angle = (i * Math.PI * 2) / 8;
-      const cx = Math.cos(angle) * 7.8;
-      const cz = 24 + Math.sin(angle) * 7.8;
-
-      // Keep front entrance opening clear for walking in (front is near cz = 16.2, cx = 0)
-      if (Math.abs(cx) < 2.5 && cz < 18.5) continue;
-
+      const cx = Math.cos(angle) * 8.2;
+      const cz = Math.sin(angle) * 8.2;
+      if (cz < -6.2 && Math.abs(cx) < 4.5) continue;
       this.colliders.push({
-        min: new THREE.Vector3(cx - 0.45, 0, cz - 0.45),
-        max: new THREE.Vector3(cx + 0.45, 4.5, cz + 0.45)
+        min: new THREE.Vector3(cx - 0.4, 0, 24 + cz - 0.4),
+        max: new THREE.Vector3(cx + 0.4, 4.6, 24 + cz + 0.4)
       });
     }
   }
 
-  // Model 1: Pure Raw Honey Hexagonal Glass Jar
-  private buildP1Model(goldMat: THREE.Material, realTex: THREE.Texture | null): THREE.Group {
-    const group = new THREE.Group();
-
-    // High Transmission Physical Glass Material
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      transmission: 0.95,
-      roughness: 0.04,
-      ior: 1.54,
-      thickness: 0.14,
+  private createJarLabel(title: string, subtitle: string, weight: string, radius: number): THREE.Mesh {
+    const labelTex = TextureGenerator.createProductLabelTexture(title, subtitle, weight);
+    const labelMat = new THREE.MeshStandardMaterial({
+      map: labelTex,
+      roughness: 0.46,
       transparent: true
     });
+    const label = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius + 0.005, radius + 0.005, 0.18, 28, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
+      labelMat
+    );
+    label.position.y = 0.19;
+    label.rotation.y = Math.PI;
+    label.renderOrder = 3;
+    return label;
+  }
 
-    // Refractive Raw Honey Liquid
-    const honeyMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.12,
-      metalness: 0.18,
-      emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.28,
+  private createShowroomGlassMaterial(): THREE.MeshPhysicalMaterial {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.04,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      ior: 1.53,
+      reflectivity: 0.94,
+      envMapIntensity: 1.5,
       transparent: true,
-      opacity: 0.94
+      opacity: 0.24,
+      depthWrite: false
+    });
+  }
+
+  // Product 1: Pure Raw Honey Glass Jar (Rich Deep Amber Refraction)
+  private buildP1Model(goldMat: THREE.Material): THREE.Group {
+    const group = new THREE.Group();
+    const glassMat = this.createShowroomGlassMaterial();
+
+    const honeyMat = new THREE.MeshStandardMaterial({
+      color: 0xc96400,
+      roughness: 0.1,
+      metalness: 0.14,
+      emissive: new THREE.Color(0x9a4200),
+      emissiveIntensity: 0.16,
+      envMapIntensity: 1.2
     });
 
-    // Hexagonal outer glass jar
-    const jarGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.42, 6);
-    const jar = new THREE.Mesh(jarGeo, glassMat);
-    jar.position.y = 0.21;
+    const jar = new THREE.Mesh(this.createGlassJarLathe(0.22, 0.5), glassMat);
     jar.castShadow = true;
+    jar.renderOrder = 2;
     group.add(jar);
 
-    // Honey liquid body
-    const honeyGeo = new THREE.CylinderGeometry(0.185, 0.185, 0.36, 6);
-    const honey = new THREE.Mesh(honeyGeo, honeyMat);
-    honey.position.y = 0.19;
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.36, 24), honeyMat);
+    honey.position.y = 0.2;
     group.add(honey);
 
-    // Embossed gold metallic cap
-    const capGeo = new THREE.CylinderGeometry(0.205, 0.205, 0.065, 6);
-    const cap = new THREE.Mesh(capGeo, goldMat);
-    cap.position.y = 0.44;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.065, 24), goldMat);
+    cap.position.y = 0.49;
+    cap.castShadow = true;
     group.add(cap);
 
-    // High-resolution product label
-    const labelTex = realTex || TextureGenerator.createProductLabelTexture('Pure Raw Honey', 'Pure & Natural');
-    const labelGeo = new THREE.CylinderGeometry(0.202, 0.202, 0.20, 6, 1, true);
-    const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.35 });
-    const label = new THREE.Mesh(labelGeo, labelMat);
-    label.position.y = 0.21;
-    group.add(label);
-
+    group.add(this.createJarLabel('Raw Honey', 'Unheated & Unprocessed', '1 kg', 0.22));
     return group;
   }
 
-  // Model 2: Dry Fruits Honey with Visible Whole Nuts
-  private buildP2Model(goldMat: THREE.Material, realTex: THREE.Texture | null): THREE.Group {
+  // Product 2: Dry Fruits Honey with High-Contrast Almonds, Cashews & Pistachios
+  private buildP2Model(goldMat: THREE.Material): THREE.Group {
     const group = new THREE.Group();
-
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      transmission: 0.94,
-      roughness: 0.05,
-      ior: 1.54,
-      transparent: true
-    });
+    const glassMat = this.createShowroomGlassMaterial();
 
     const honeyMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.14,
-      metalness: 0.18,
-      emissive: new THREE.Color(0xb45309),
-      emissiveIntensity: 0.24,
+      color: 0xb85800,
+      roughness: 0.12,
+      metalness: 0.12,
+      emissive: new THREE.Color(0x883b00),
+      emissiveIntensity: 0.12,
       transparent: true,
-      opacity: 0.90
+      opacity: 0.62,
+      depthWrite: false
     });
 
-    const jarGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.40, 20);
-    const jar = new THREE.Mesh(jarGeo, glassMat);
-    jar.position.y = 0.20;
+    const jar = new THREE.Mesh(this.createGlassJarLathe(0.23, 0.5), glassMat);
     jar.castShadow = true;
+    jar.renderOrder = 2;
     group.add(jar);
 
-    const honeyGeo = new THREE.CylinderGeometry(0.205, 0.205, 0.34, 20);
-    const honey = new THREE.Mesh(honeyGeo, honeyMat);
-    honey.position.y = 0.18;
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.36, 24), honeyMat);
+    honey.position.y = 0.2;
+    honey.renderOrder = 1;
     group.add(honey);
 
-    // Whole California Almonds, Cashews & Pistachios inside
-    const nutMat1 = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.75 }); // Almond
-    const nutMat2 = new THREE.MeshStandardMaterial({ color: 0xeed9b3, roughness: 0.65 }); // Cashew
-    const nutMat3 = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.65 }); // Pistachio
+    const almondMat = new THREE.MeshStandardMaterial({ color: 0x4d260b, roughness: 0.6 });
+    const cashewMat = new THREE.MeshStandardMaterial({ color: 0xe6c893, roughness: 0.5 });
+    const pistachioMat = new THREE.MeshStandardMaterial({ color: 0x5c8a16, roughness: 0.55 });
 
-    for (let i = 0; i < 9; i++) {
-      const nutGeo = new THREE.SphereGeometry(0.04, 8, 8);
-      nutGeo.scale(1.4, 0.7, 0.9);
-      const mat = i % 3 === 0 ? nutMat1 : i % 3 === 1 ? nutMat2 : nutMat3;
+    for (let i = 0; i < 24; i++) {
+      const nutGeo = new THREE.SphereGeometry(0.048, 8, 8);
+      nutGeo.scale(1.5, 0.72, 0.92);
+      const mat = i % 3 === 0 ? almondMat : i % 3 === 1 ? cashewMat : pistachioMat;
       const nut = new THREE.Mesh(nutGeo, mat);
-      const ang = (i * Math.PI * 2) / 9;
-      nut.position.set(Math.cos(ang) * 0.11, 0.08 + (i % 5) * 0.05, Math.sin(ang) * 0.11);
-      nut.rotation.set(Math.random(), Math.random(), Math.random());
+      const ang = (i * Math.PI * 2) / 12 + (i > 11 ? 0.28 : 0);
+      const rad = i % 2 === 0 ? 0.155 : 0.11;
+      nut.position.set(Math.cos(ang) * rad, 0.06 + (i % 6) * 0.054, Math.sin(ang) * rad);
+      nut.rotation.set(i * 0.8, i * 1.1, i * 0.4);
       group.add(nut);
     }
 
-    const capGeo = new THREE.CylinderGeometry(0.225, 0.225, 0.065, 20);
-    const cap = new THREE.Mesh(capGeo, goldMat);
-    cap.position.y = 0.42;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.065, 24), goldMat);
+    cap.position.y = 0.49;
+    cap.castShadow = true;
     group.add(cap);
 
-    const labelTex = realTex || TextureGenerator.createProductLabelTexture('Dry Fruits Honey', 'Almonds & Cashews');
-    const labelGeo = new THREE.CylinderGeometry(0.222, 0.222, 0.18, 20, 1, true);
-    const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.35 });
-    const label = new THREE.Mesh(labelGeo, labelMat);
-    label.position.y = 0.20;
-    group.add(label);
-
+    group.add(this.createJarLabel('Dry Fruits Honey', 'Almonds, Cashews & Pistachios', '1 kg', 0.23));
     return group;
   }
 
-  // Model 3: Bee-Crafted Honeycomb Jar with Living Comb Slab
-  private buildP3Model(goldMat: THREE.Material, realTex: THREE.Texture | null): THREE.Group {
+  // Product 3: Bee-Crafted Honey Comb Jar
+  private buildP3Model(goldMat: THREE.Material, honeycombTex: THREE.Texture): THREE.Group {
     const group = new THREE.Group();
-
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      transmission: 0.95,
-      roughness: 0.04,
-      ior: 1.54,
-      transparent: true
-    });
+    const glassMat = this.createShowroomGlassMaterial();
 
     const honeyMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.12,
-      metalness: 0.18,
-      emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.22,
+      color: 0xd97706,
+      roughness: 0.1,
+      metalness: 0.12,
+      emissive: new THREE.Color(0x9a4800),
+      emissiveIntensity: 0.12,
       transparent: true,
-      opacity: 0.88
+      opacity: 0.58,
+      depthWrite: false
     });
 
-    const jarGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.44, 24);
-    const jar = new THREE.Mesh(jarGeo, glassMat);
-    jar.position.y = 0.22;
+    const jar = new THREE.Mesh(this.createGlassJarLathe(0.24, 0.5), glassMat);
     jar.castShadow = true;
+    jar.renderOrder = 2;
     group.add(jar);
 
-    const honeyGeo = new THREE.CylinderGeometry(0.225, 0.225, 0.38, 24);
-    const honey = new THREE.Mesh(honeyGeo, honeyMat);
-    honey.position.y = 0.20;
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.36, 24), honeyMat);
+    honey.position.y = 0.2;
+    honey.renderOrder = 1;
     group.add(honey);
 
-    // Natural Honeycomb Comb Slab inside jar
-    const combGeo = new THREE.BoxGeometry(0.14, 0.26, 0.07);
     const combMat = new THREE.MeshStandardMaterial({
-      map: TextureGenerator.createHoneycombTexture(),
-      roughness: 0.38,
-      color: 0xffc107
+      map: honeycombTex,
+      roughness: 0.36,
+      color: 0xf5b82e,
+      emissive: new THREE.Color(0xb45309),
+      emissiveIntensity: 0.16
     });
-    const comb = new THREE.Mesh(combGeo, combMat);
-    comb.position.set(0, 0.22, 0);
-    comb.rotation.y = 0.35;
-    group.add(comb);
+    const combSlab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.33, 0.12), combMat);
+    combSlab.position.set(0, 0.2, 0);
+    combSlab.rotation.y = 0.22;
+    group.add(combSlab);
 
-    const capGeo = new THREE.CylinderGeometry(0.245, 0.245, 0.065, 24);
-    const cap = new THREE.Mesh(capGeo, goldMat);
-    cap.position.y = 0.46;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.065, 24), goldMat);
+    cap.position.y = 0.49;
+    cap.castShadow = true;
     group.add(cap);
 
-    const labelTex = realTex || TextureGenerator.createProductLabelTexture('Honeycomb in Jar', 'Bee-Crafted');
-    const labelGeo = new THREE.CylinderGeometry(0.242, 0.242, 0.16, 24, 1, true);
-    const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.35 });
-    const label = new THREE.Mesh(labelGeo, labelMat);
-    label.position.y = 0.22;
-    group.add(label);
-
+    group.add(this.createJarLabel('Comb Honey', 'Built by Bees Inside Glass', '500 g', 0.24));
     return group;
   }
 
-  // Model 4: Honey Cake (Virgin Honeycomb Block on Carved Platter)
-  private buildP4Model(woodTex: THREE.Texture, realTex: THREE.Texture | null): THREE.Group {
+  // Product 4: Honey Cake (Virgin Honeycomb Block)
+  private buildP4Model(goldMat: THREE.Material, honeycombTex: THREE.Texture): THREE.Group {
     const group = new THREE.Group();
+    const glassMat = this.createShowroomGlassMaterial();
 
-    // Dark Oiled Teak Platter
-    const boardGeo = new THREE.CylinderGeometry(0.36, 0.38, 0.045, 24);
-    const boardMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.65, color: 0x78350f });
-    const board = new THREE.Mesh(boardGeo, boardMat);
-    board.position.y = 0.022;
-    board.castShadow = true;
-    group.add(board);
-
-    // Honeycomb Cake Block
-    const cakeGeo = new THREE.BoxGeometry(0.38, 0.18, 0.24);
-    const combMat = new THREE.MeshStandardMaterial({
-      map: realTex || TextureGenerator.createHoneycombTexture(),
-      roughness: 0.32,
+    const honeyMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      roughness: 0.1,
       metalness: 0.12,
-      color: 0xfbbf24
-    });
-    const cake = new THREE.Mesh(cakeGeo, combMat);
-    cake.position.set(0, 0.13, 0);
-    cake.rotation.y = 0.14;
-    cake.castShadow = true;
-    group.add(cake);
-
-    // Viscous Honey Drizzles on platter
-    const dripGeo = new THREE.SphereGeometry(0.028, 8, 8);
-    dripGeo.scale(1, 1.8, 1);
-    const dripMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.08,
+      emissive: new THREE.Color(0x9a4800),
+      emissiveIntensity: 0.12,
       transparent: true,
-      opacity: 0.92,
-      emissive: new THREE.Color(0xd97706),
-      emissiveIntensity: 0.35
+      opacity: 0.54,
+      depthWrite: false
     });
 
-    [
-      [0.19, 0.05, 0.09],
-      [-0.19, 0.06, -0.06],
-      [0.09, 0.04, 0.13]
-    ].forEach(([x, y, z]) => {
-      const drip = new THREE.Mesh(dripGeo, dripMat);
-      drip.position.set(x, y, z);
-      group.add(drip);
-    });
+    const jar = new THREE.Mesh(this.createGlassJarLathe(0.225, 0.5), glassMat);
+    jar.castShadow = true;
+    jar.renderOrder = 2;
+    group.add(jar);
 
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.34, 24), honeyMat);
+    honey.position.y = 0.19;
+    honey.renderOrder = 1;
+    group.add(honey);
+
+    const cakeMat = new THREE.MeshStandardMaterial({
+      map: honeycombTex,
+      roughness: 0.3,
+      color: 0xe6a119,
+      emissive: new THREE.Color(0x9a4400),
+      emissiveIntensity: 0.16
+    });
+    const cakeBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.19), cakeMat);
+    cakeBlock.position.set(0, 0.19, 0);
+    cakeBlock.rotation.set(0.08, 0.32, 0.05);
+    group.add(cakeBlock);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.065, 24), goldMat);
+    cap.position.y = 0.49;
+    cap.castShadow = true;
+    group.add(cap);
+
+    group.add(this.createJarLabel('Honey Cake', 'Fresh Virgin Honeycomb Slab', '500 g', 0.225));
     return group;
   }
 
-  public update(delta: number) {
+  public update(delta: number): void {
     const time = performance.now() * 0.001;
-    this.productMeshes.forEach((mesh) => {
-      mesh.rotation.y += delta * 0.45;
+    this.productMeshes.forEach((mesh, idx) => {
+      mesh.rotation.y = Math.sin(time * 0.55 + idx * 0.9) * 0.22;
     });
 
     this.pedestals.forEach((ped, idx) => {
-      const pulse = Math.sin(time * 2.2 + idx) * 0.22 + 0.65;
+      const pulse = Math.sin(time * 2.2 + idx) * 0.18 + 0.52;
       (ped.ring.material as THREE.MeshBasicMaterial).opacity = pulse;
     });
   }

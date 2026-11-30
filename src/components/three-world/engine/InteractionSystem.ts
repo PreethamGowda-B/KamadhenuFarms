@@ -4,7 +4,7 @@ import { SoundEffects } from './SoundEffects';
 export interface InteractableObject {
   id: string;
   name: string;
-  actionPrompt: string; // e.g. "Press [E] to Inspect Beehive"
+  actionPrompt: string;
   mesh: THREE.Object3D;
   position: THREE.Vector3;
   radius: number;
@@ -18,7 +18,7 @@ export interface InteractableObject {
 export class InteractionSystem {
   private interactables: Map<string, InteractableObject> = new Map();
   private raycaster = new THREE.Raycaster();
-  private mouse = new THREE.Vector2(0, 0);
+  private pointerNDC = new THREE.Vector2(0, 0);
   private camera: THREE.Camera;
   private scene: THREE.Scene;
   private sounds: SoundEffects;
@@ -27,7 +27,6 @@ export class InteractionSystem {
   public heldObject: InteractableObject | null = null;
   public heldObjectMesh: THREE.Object3D | null = null;
 
-  // Callbacks to UI
   public onPromptChange: ((target: InteractableObject | null) => void) | null = null;
   public onProductInspect: ((productId: 'p1' | 'p2' | 'p3' | 'p4') => void) | null = null;
 
@@ -45,28 +44,23 @@ export class InteractionSystem {
     this.interactables.delete(id);
   }
 
-  /**
-   * Update active interactable candidate based on player position and viewing direction
-   */
   public update(playerPos: THREE.Vector3, isFirstPerson: boolean): void {
     let closestItem: InteractableObject | null = null;
-    let minDistance = 3.6; // Max interaction reach
+    let minDistance = 4.2;
 
     this.interactables.forEach((item) => {
-      // Don't interact with what we are already holding
       if (item.isHeld) return;
 
       const worldPos = new THREE.Vector3();
       item.mesh.getWorldPosition(worldPos);
       const dist = playerPos.distanceTo(worldPos);
 
-      if (dist < minDistance && dist < item.radius + 2.0) {
-        // In first person, check if looking towards the object
+      if (dist < minDistance && dist < item.radius + 2.2) {
         if (isFirstPerson) {
           const camDir = new THREE.Vector3();
           this.camera.getWorldDirection(camDir);
           const toItem = worldPos.clone().sub(playerPos).normalize();
-          if (camDir.dot(toItem) < 0.3) return; // Must be roughly in front of camera
+          if (camDir.dot(toItem) < 0.25) return;
         }
 
         minDistance = dist;
@@ -83,18 +77,57 @@ export class InteractionSystem {
   }
 
   /**
-   * Execute interaction on the currently focused target
+   * Raycast click/tap directly on 3D interactables (showroom jars, signpost, machines, hives)
    */
+  public handlePointerClick(
+    clientX: number,
+    clientY: number,
+    domElement: HTMLElement,
+    characterHandsMesh?: THREE.Object3D
+  ): boolean {
+    const rect = domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+
+    this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+
+    const roots: THREE.Object3D[] = [];
+    const rootMap = new Map<THREE.Object3D, InteractableObject>();
+
+    this.interactables.forEach((item) => {
+      if (!item.isHeld) {
+        roots.push(item.mesh);
+        rootMap.set(item.mesh, item);
+      }
+    });
+
+    const hits = this.raycaster.intersectObjects(roots, true);
+    if (hits.length === 0) return false;
+
+    let current: THREE.Object3D | null = hits[0].object;
+    while (current) {
+      const matched = rootMap.get(current);
+      if (matched) {
+        this.executeTarget(matched, characterHandsMesh);
+        return true;
+      }
+      current = current.parent;
+    }
+    return false;
+  }
+
   public interact(characterHandsMesh?: THREE.Object3D): void {
-    // If currently holding an object and pressing interact away from another pickup, drop/place it
     if (this.heldObject && (!this.activeTarget || this.activeTarget.type !== 'extractor')) {
       this.placeHeldObject();
       return;
     }
 
     if (!this.activeTarget) return;
-    const target = this.activeTarget;
+    this.executeTarget(this.activeTarget, characterHandsMesh);
+  }
 
+  private executeTarget(target: InteractableObject, characterHandsMesh?: THREE.Object3D): void {
     if (target.type === 'product' && target.productId) {
       this.sounds.playInteractChime('open');
       if (this.onProductInspect) {
@@ -116,7 +149,6 @@ export class InteractionSystem {
     }
 
     if (target.type === 'extractor') {
-      // If holding a honey frame, insert it!
       if (this.heldObject && this.heldObject.id === 'honey_frame_item') {
         this.placeHeldObject();
         this.sounds.playInteractChime('place');
@@ -138,9 +170,6 @@ export class InteractionSystem {
     }
   }
 
-  /**
-   * Pick up an object and attach it to character hands
-   */
   public pickupObject(item: InteractableObject, handsMesh?: THREE.Object3D): void {
     if (this.heldObject) {
       this.placeHeldObject();
@@ -151,7 +180,6 @@ export class InteractionSystem {
     this.heldObjectMesh = item.mesh;
 
     if (handsMesh) {
-      // Reparent to character hand
       this.scene.remove(item.mesh);
       handsMesh.add(item.mesh);
       item.mesh.position.set(0, -0.1, 0.45);
@@ -166,16 +194,12 @@ export class InteractionSystem {
     }
   }
 
-  /**
-   * Place down or return the carried object
-   */
   public placeHeldObject(): void {
     if (!this.heldObject || !this.heldObjectMesh) return;
 
     const item = this.heldObject;
     item.isHeld = false;
 
-    // Reparent back to main scene at original position or drop location
     if (this.heldObjectMesh.parent) {
       this.heldObjectMesh.parent.remove(this.heldObjectMesh);
     }

@@ -85,40 +85,40 @@ export class CinematicDirector {
     this.onChapterChange = onChapterChange;
     this.onComplete = onComplete;
 
-    // Define 3D flight camera path
+    // Define 3D flight camera path aligned with farm layout
     const cameraWaypoints = [
-      new THREE.Vector3(0, 5.0, -18),     // High aerial approaching Welcome Arch
-      new THREE.Vector3(0, 2.8, -7),      // Passing through Entrance Arch
-      new THREE.Vector3(-10, 3.2, -7),    // Banking toward Apiary
-      new THREE.Vector3(-22, 2.2, -6),    // Gliding along Beehives
-      new THREE.Vector3(-25, 1.8, -10),   // Close inspection of active hive
-      new THREE.Vector3(-8, 3.5, -9),     // Flying toward Honey House
-      new THREE.Vector3(11, 2.5, -10),    // Entering Extraction Room
-      new THREE.Vector3(13, 1.8, -9.5),   // Close orbit of stainless extractor
-      new THREE.Vector3(22, 2.8, -9),     // Moving to Packaging Station
-      new THREE.Vector3(30, 2.2, -7),     // Packaging line & settling tank
-      new THREE.Vector3(20, 3.8, 8),      // Sweeping high curve toward Showroom
-      new THREE.Vector3(0, 3.5, 16),      // Entering Grand Pavilion
-      new THREE.Vector3(0, 2.2, 21),      // Low hero glide across display pedestals
-      new THREE.Vector3(0, 2.0, 22.5)     // Final rest facing the products
+      new THREE.Vector3(0, 3.6, -24),     // Approaching Stone & Timber Entrance Arch
+      new THREE.Vector3(0, 2.4, -14),     // Passing through Entrance & Signpost
+      new THREE.Vector3(-8, 2.8, -8),     // Gliding toward Apiary Meadow
+      new THREE.Vector3(-16, 2.3, 4.5),   // Sweeping along Langstroth Beehives
+      new THREE.Vector3(-17.4, 2.0, -0.5),// Close look at Hero Hive & Honeycomb
+      new THREE.Vector3(0, 3.8, -5),      // Crossing promenade toward Honey House
+      new THREE.Vector3(11.5, 2.5, 1.5),  // Entering Extraction Room
+      new THREE.Vector3(15.2, 2.0, 1.4),  // Orbiting Stainless Radial Extractor
+      new THREE.Vector3(23, 2.6, 8),      // Moving to Hygienic Packaging Wing
+      new THREE.Vector3(27.5, 2.1, 11.2), // Bottling Conveyor & Glass Jars
+      new THREE.Vector3(14, 3.4, 15.5),   // Sweeping toward Product Showroom
+      new THREE.Vector3(0, 2.8, 17.2),    // Entering Ivory & Timber Showroom
+      new THREE.Vector3(0, 2.3, 19.6),    // Approaching Circular Tasting Counter
+      new THREE.Vector3(0, 2.15, 20.6)    // Hero framing of all 4 Honey Jars & Arch Wall
     ];
 
     // Camera lookAt focal points
     const lookAtWaypoints = [
-      new THREE.Vector3(0, 1.8, 0),       // Facing arch
-      new THREE.Vector3(0, 1.5, 8),       // Looking down path
-      new THREE.Vector3(-24, 1.2, -8),    // Looking at apiary
-      new THREE.Vector3(-24, 1.0, -8),    // Looking at hives
-      new THREE.Vector3(-24, 1.1, -8),    // Looking at bee swarm
-      new THREE.Vector3(12, 1.6, -10),    // Looking at extraction building
-      new THREE.Vector3(12, 1.4, -10),    // Looking at extractor crank
-      new THREE.Vector3(12, 1.2, -10),    // Looking at honey gate
-      new THREE.Vector3(30, 1.4, -8),     // Looking at packaging table
-      new THREE.Vector3(30, 1.2, -8),     // Looking at jars
-      new THREE.Vector3(0, 1.8, 24),      // Looking at showroom
-      new THREE.Vector3(0, 1.6, 24),      // Looking at products
-      new THREE.Vector3(0, 1.5, 24),      // Focus on product pedestals
-      new THREE.Vector3(0, 1.5, 24.5)     // Close hero focus
+      new THREE.Vector3(0, 2.2, -16),     // Facing Entrance Arch
+      new THREE.Vector3(0, 1.4, -2),      // Looking down Cobblestone Promenade
+      new THREE.Vector3(-16, 1.2, -2),    // Looking at Apiary clearing
+      new THREE.Vector3(-16, 1.1, -2),    // Looking across hives
+      new THREE.Vector3(-17.4, 1.4, -3.9),// Hero hive inspection
+      new THREE.Vector3(16, 1.8, -2),     // Looking at Honey House
+      new THREE.Vector3(15.4, 1.5, -1.7), // Looking at Extractor drum
+      new THREE.Vector3(15.4, 1.2, -1.7), // Brass gate & honey pail
+      new THREE.Vector3(27, 1.4, 8),      // Looking at Bottling line
+      new THREE.Vector3(27.5, 1.3, 8),    // Glass jars on conveyor
+      new THREE.Vector3(0, 1.8, 24),      // Looking at Showroom pavilion
+      new THREE.Vector3(0, 1.7, 24.4),    // Tasting table & Ivory Wall
+      new THREE.Vector3(0, 1.65, 24.4),   // Focus on the 4 signature jars
+      new THREE.Vector3(0, 1.7, 26.5)     // Hero showroom composition
     ];
 
     this.pathCurve = new THREE.CatmullRomCurve3(cameraWaypoints, false, 'catmullrom', 0.4);

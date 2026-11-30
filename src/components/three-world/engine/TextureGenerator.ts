@@ -339,78 +339,431 @@ export class TextureGenerator {
   }
 
   /**
-   * Product label texture for 3D jar bottles with gold foil embossing
+   * Product label texture for 3D jar bottles with gold foil embossing & Kamadhenu shield crest
    */
   public static createProductLabelTexture(
     title: string,
     subtitle: string,
     weight: string = '500g'
   ): THREE.CanvasTexture {
-    return this.createTexture(`label_${title}_${weight}`, 1024, 512, (ctx, w, h) => {
-      // Cream vintage paper background
-      ctx.fillStyle = '#fdfbf7';
-      ctx.fillRect(0, 0, w, h);
+    return this.createTexture(`label_${title}_${weight}`, 1024, 640, (ctx, w, h) => {
+      // Clear transparent background outside shield border
+      ctx.clearRect(0, 0, w, h);
 
-      // Ornate gold border
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(16, 16, w - 32, h - 32);
-
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(26, 26, w - 52, h - 52);
-
-      // Honeycomb watermarks in corners
-      ctx.fillStyle = '#fef3c7';
+      // Warm ivory label card with scalloped/chamfered corners
+      const pad = 28;
+      const r = 46;
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(60, 60, 24, 0, Math.PI * 2);
-      ctx.arc(w - 60, 60, 24, 0, Math.PI * 2);
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(w - pad - r, pad);
+      ctx.quadraticCurveTo(w - pad, pad, w - pad, pad + r);
+      ctx.lineTo(w - pad, h - pad - r);
+      ctx.quadraticCurveTo(w - pad, h - pad, w - pad - r, h - pad);
+      ctx.lineTo(pad + r, h - pad);
+      ctx.quadraticCurveTo(pad, h - pad, pad, h - pad - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      const paperGrad = ctx.createLinearGradient(0, 0, 0, h);
+      paperGrad.addColorStop(0, '#fffdf7');
+      paperGrad.addColorStop(0.5, '#fbf4e4');
+      paperGrad.addColorStop(1, '#f3e6ca');
+      ctx.fillStyle = paperGrad;
       ctx.fill();
 
-      // Brand Title
-      ctx.fillStyle = '#78350f';
-      ctx.font = 'bold 36px serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('KAMADHENU HONEY FARMS', w / 2, 75);
-
-      // Sub-brand Est. 2016
-      ctx.fillStyle = '#b45309';
-      ctx.font = 'bold 18px sans-serif';
-      ctx.fillText('• BANGALORE SOUTH • EST. 2016 •', w / 2, 108);
-
-      // Decorative divider
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(w * 0.2, 125);
-      ctx.lineTo(w * 0.8, 125);
+      // Double gold foil border
+      ctx.strokeStyle = '#c58b28';
+      ctx.lineWidth = 10;
       ctx.stroke();
 
-      // Product Name
-      ctx.fillStyle = '#1c1917';
-      ctx.font = 'bold 52px serif';
-      ctx.fillText(title.toUpperCase(), w / 2, 195);
+      ctx.strokeStyle = '#e6b85c';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(pad + 18, pad + 18, w - (pad + 18) * 2, h - (pad + 18) * 2);
+      ctx.restore();
 
-      // Subtitle / Features
-      ctx.fillStyle = '#451a03';
-      ctx.font = 'italic 26px serif';
-      ctx.fillText(subtitle, w / 2, 245);
+      // Golden Bee Emblem at Top Center
+      this.drawBeeCrest(ctx, w / 2, 108, 1.1);
 
-      // Purity Seal
-      ctx.fillStyle = '#15803d';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('✓ 100% PURE & NATURAL RAW HONEY', w / 2, 295);
+      // Brand Title
+      ctx.fillStyle = '#3e2310';
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAMADHENU', w / 2, 178);
+      ctx.font = 'bold 28px Georgia, serif';
+      ctx.fillStyle = '#6f4219';
+      ctx.fillText('HONEY FARMS', w / 2, 214);
 
-      // Net Weight Badge
-      ctx.fillStyle = '#92400e';
+      // Decorative Gold Divider
+      ctx.strokeStyle = '#d49a35';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, 238);
+      ctx.lineTo(w * 0.82, 238);
+      ctx.stroke();
+
+      // Product Name (large crisp serif)
+      ctx.fillStyle = '#241307';
+      ctx.font = 'bold 64px Georgia, serif';
+      ctx.fillText(title, w / 2, 326);
+
+      // Subtitle
+      ctx.fillStyle = '#7c4a1e';
+      ctx.font = 'italic 30px Georgia, serif';
+      ctx.fillText(subtitle, w / 2, 376);
+
+      // Weight Pill
+      ctx.fillStyle = '#4a2b13';
+      ctx.font = 'bold 34px Georgia, serif';
+      ctx.fillText(weight, w / 2, 444);
+
+      // Est. 2016 Footer
+      ctx.fillStyle = '#8b5e34';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('PURE & NATURAL • EST. 2016 • BANGALORE', w / 2, 520);
+    });
+  }
+
+  /**
+   * Helper to draw crisp golden bee emblem on canvas textures
+   */
+  private static drawBeeCrest(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    scale: number = 1
+  ): void {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // Translucent golden wings
+    ctx.fillStyle = 'rgba(245, 196, 81, 0.85)';
+    ctx.strokeStyle = '#6b3e12';
+    ctx.lineWidth = 2;
+    [-1, 1].forEach((dir) => {
+      ctx.save();
+      ctx.scale(dir, 1);
+      ctx.beginPath();
+      ctx.ellipse(20, -8, 18, 9, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(15, 5, 12, 6, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Abdomen & Thorax
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 10, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stripes
+    ctx.fillStyle = '#2d1b0e';
+    [-2, 5, 12].forEach((sy) => {
+      ctx.fillRect(-8, sy, 16, 3.5);
+    });
+
+    // Head & Antennae
+    ctx.fillStyle = '#3b210e';
+    ctx.beginPath();
+    ctx.arc(0, -10, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b210e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-3, -15);
+    ctx.quadraticCurveTo(-9, -24, -14, -22);
+    ctx.moveTo(3, -15);
+    ctx.quadraticCurveTo(9, -24, 14, -22);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Warm sandstone/limestone stacked fieldstone masonry texture for entrance pillars & walls
+   */
+  public static createFieldstoneMasonryTexture(): {
+    map: THREE.CanvasTexture;
+    bumpMap: THREE.CanvasTexture;
+  } {
+    const map = this.createTexture('fieldstone_diff', 1024, 1024, (ctx, w, h) => {
+      // Mortar base
+      ctx.fillStyle = '#9b8b76';
+      ctx.fillRect(0, 0, w, h);
+
+      const rows = 9;
+      const rowH = h / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = r % 2 === 0 ? 0 : -70;
+        while (x < w) {
+          const stoneW = 135 + Math.random() * 110;
+          const stoneH = rowH - 12;
+          const sy = r * rowH + 6;
+          const sx = x + 6;
+
+          const hue = 32 + (Math.random() - 0.5) * 10;
+          const sat = 24 + Math.random() * 14;
+          const lum = 56 + Math.random() * 18;
+          ctx.fillStyle = `hsl(${hue}, ${sat}%, ${lum}%)`;
+
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, stoneW - 10, stoneH, 12);
+          ctx.fill();
+
+          // Warm top bevel highlight & bottom shadow
+          ctx.strokeStyle = 'rgba(255, 245, 224, 0.35)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Mineral speckles
+          for (let s = 0; s < 35; s++) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(62,43,24,0.12)' : 'rgba(255,248,230,0.14)';
+            ctx.beginPath();
+            ctx.arc(sx + Math.random() * (stoneW - 14), sy + Math.random() * stoneH, 1.5 + Math.random() * 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          x += stoneW;
+        }
+      }
+    });
+
+    const bumpMap = this.createTexture('fieldstone_bump', 512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#202020';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 9;
+      const rowH = h / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = r % 2 === 0 ? 0 : -35;
+        while (x < w) {
+          const stoneW = 70 + Math.random() * 52;
+          const stoneH = rowH - 6;
+          ctx.fillStyle = `rgb(${175 + Math.floor(Math.random() * 55)},${175 + Math.floor(Math.random() * 55)},${175 + Math.floor(Math.random() * 55)})`;
+          ctx.beginPath();
+          ctx.roundRect(x + 3, r * rowH + 3, stoneW - 5, stoneH, 6);
+          ctx.fill();
+          x += stoneW;
+        }
+      }
+    });
+
+    return { map, bumpMap };
+  }
+
+  /**
+   * Carved dark-walnut Entrance Arch Signboard texture matching reference image
+   */
+  public static createArchSignboardTexture(): THREE.CanvasTexture {
+    return this.createTexture('arch_signboard_heritage', 1024, 384, (ctx, w, h) => {
+      // Rich dark walnut timber plank background
+      const woodGrad = ctx.createLinearGradient(0, 0, w, h);
+      woodGrad.addColorStop(0, '#4e2c15');
+      woodGrad.addColorStop(0.5, '#5c351a');
+      woodGrad.addColorStop(1, '#3d210f');
+      ctx.fillStyle = woodGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle horizontal plank grain lines
+      for (let y = 0; y < h; y += 4) {
+        ctx.strokeStyle = y % 96 < 4 ? 'rgba(20, 10, 4, 0.55)' : 'rgba(30, 14, 5, 0.16)';
+        ctx.lineWidth = y % 96 < 4 ? 3 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y + Math.sin(y * 0.04) * 3);
+        ctx.stroke();
+      }
+
+      // Carved inner beveled border
+      ctx.strokeStyle = '#c8913a';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+
+      // Golden Bee Emblem on Top
+      this.drawBeeCrest(ctx, w / 2, 74, 1.15);
+
+      // Crisp warm-ivory engraved typography
+      ctx.fillStyle = '#fdf4df';
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.font = 'bold 72px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAMADHENU', w / 2, 186);
+
+      ctx.font = 'bold 54px Georgia, serif';
+      ctx.fillText('HONEY FARMS', w / 2, 254);
+
+      ctx.shadowBlur = 3;
+      ctx.fillStyle = '#f3d08a';
+      ctx.font = '600 28px Georgia, serif';
+      ctx.fillText('Pure & Natural  •  Est. 2016', w / 2, 322);
+    });
+  }
+
+  /**
+   * Carved wooden directional signpost plank texture
+   */
+  public static createSignpostPlankTexture(label: string, iconChar: string): THREE.CanvasTexture {
+    return this.createTexture(`signplank_${label}`, 512, 128, (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#5a3418');
+      grad.addColorStop(0.5, '#6b3e1d');
+      grad.addColorStop(1, '#472711');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Wood grain
+      for (let y = 0; y < h; y += 4) {
+        ctx.strokeStyle = 'rgba(22, 11, 4, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Gold trim border
+      ctx.strokeStyle = '#d49b3b';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+
+      // Golden emblem circle on left
+      ctx.fillStyle = '#e5a93b';
+      ctx.beginPath();
+      ctx.arc(62, h / 2, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#3b1f0b';
       ctx.font = 'bold 28px sans-serif';
-      ctx.fillText(`NET WT: ${weight}`, w / 2, 350);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(iconChar, 62, h / 2 + 2);
 
-      // Origin details
-      ctx.fillStyle = '#78716c';
-      ctx.font = '16px sans-serif';
-      ctx.fillText('Harvested & Bottled at Apiary Origin • Zero Added Sugar or Heat', w / 2, 395);
-      ctx.fillText('Taverekere, Bangalore South, Karnataka 562130', w / 2, 425);
+      // Label text
+      ctx.fillStyle = '#fef6e4';
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, 108, h / 2 + 2);
+    });
+  }
+
+  /**
+   * Showroom Backlit Ivory Wall Heritage Crest Texture
+   */
+  public static createShowroomWallTexture(): THREE.CanvasTexture {
+    return this.createTexture('showroom_wall_crest', 1024, 768, (ctx, w, h) => {
+      // Warm sunlit ivory plaster gradient
+      const bg = ctx.createRadialGradient(w / 2, h * 0.45, 40, w / 2, h * 0.45, w * 0.58);
+      bg.addColorStop(0, '#fffaf0');
+      bg.addColorStop(0.55, '#f6ebd5');
+      bg.addColorStop(1, '#e7d4b3');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Bee crest
+      this.drawBeeCrest(ctx, w / 2, 235, 1.8);
+
+      // Brand Typography
+      ctx.fillStyle = '#331d0e';
+      ctx.font = 'bold 68px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAMADHENU', w / 2, 375);
+
+      ctx.font = '600 44px Georgia, serif';
+      ctx.fillStyle = '#4f2f17';
+      ctx.fillText('HONEY FARMS', w / 2, 435);
+
+      ctx.fillStyle = '#8b5e34';
+      ctx.font = '500 24px Georgia, serif';
+      ctx.fillText('Pure & Natural  •  Est. 2016', w / 2, 495);
+    });
+  }
+
+  /**
+   * Fine woven hexagonal screen mesh alpha texture for the beekeeper veil
+   */
+  public static createVeilMeshTexture(): THREE.CanvasTexture {
+    return this.createTexture('beekeeper_veil_mesh', 256, 256, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(20, 24, 30, 0.9)';
+      ctx.lineWidth = 2.2;
+      const step = 12;
+      for (let x = -h; x < w + h; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + h, h);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x + h, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+    });
+  }
+
+  /**
+   * Veined translucent honeybee wing texture (alpha cutout/blended)
+   */
+  public static createBeeWingTexture(): THREE.CanvasTexture {
+    return this.createTexture('bee_wing_veins', 256, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(w * 0.52, h * 0.5, w * 0.44, h * 0.36, -0.08, 0, Math.PI * 2);
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, 'rgba(255, 248, 232, 0.82)');
+      grad.addColorStop(0.6, 'rgba(235, 246, 255, 0.52)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(110, 74, 30, 0.72)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Wing venation
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.1, h * 0.52);
+      ctx.quadraticCurveTo(w * 0.5, h * 0.28, w * 0.9, h * 0.42);
+      ctx.moveTo(w * 0.22, h * 0.52);
+      ctx.quadraticCurveTo(w * 0.55, h * 0.6, w * 0.84, h * 0.62);
+      ctx.moveTo(w * 0.42, h * 0.42);
+      ctx.lineTo(w * 0.66, h * 0.25);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  /**
+   * Organic botanical leaf-cluster texture (alpha cutout) for realistic tree canopies & vines
+   */
+  public static createLeafCanopyTexture(): THREE.CanvasTexture {
+    return this.createTexture('leaf_canopy_alpha', 512, 512, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      const greens = ['#1f4a19', '#2a5d21', '#346e28', '#3e7f2e', '#183b14', '#4d8c37'];
+      for (let i = 0; i < 340; i++) {
+        const cx = w / 2 + (Math.random() - 0.5) * (w * 0.76);
+        const cy = h / 2 + (Math.random() - 0.5) * (h * 0.76);
+        const dist = Math.hypot(cx - w / 2, cy - h / 2);
+        if (dist > w * 0.46) continue;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.random() * Math.PI * 2);
+        ctx.fillStyle = greens[Math.floor(Math.random() * greens.length)];
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 20 + Math.random() * 18, 10 + Math.random() * 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     });
   }
 

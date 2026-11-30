@@ -16,6 +16,20 @@ body {
   overflow-x: clip;
 }
 
+html.khf-3d-active,
+body.khf-3d-active {
+  overflow: hidden !important;
+  height: 100% !important;
+  width: 100% !important;
+  scrollbar-gutter: auto !important;
+}
+
+html.khf-3d-active::-webkit-scrollbar,
+body.khf-3d-active::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+}
+
 .gold-gradient-text {
   background: linear-gradient(135deg, #D8A64F 0%, #B6852F 50%, #8F6321 100%);
   -webkit-background-clip: text;

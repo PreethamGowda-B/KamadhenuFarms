@@ -766,6 +766,10 @@ function initKamadhenuApp() {
     });
 
     updateMobileFloatingCart();
+
+    window.dispatchEvent(
+      new CustomEvent('kamadhenu-cart-updated', { detail: { count: totalQty } })
+    );
   };
 
   const saveCart = () => {

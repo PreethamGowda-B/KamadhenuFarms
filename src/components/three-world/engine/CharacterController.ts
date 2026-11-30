@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SoundEffects } from './SoundEffects';
+import { TextureGenerator } from './TextureGenerator';
+import { AssetLoader } from './AssetLoader';
 
 export interface WorldCollider {
   min: THREE.Vector3;
@@ -13,13 +14,12 @@ export class CharacterController {
   public camera: THREE.PerspectiveCamera;
   public sounds: SoundEffects;
 
-  // Position and velocity (spawn near farm entrance along cobblestone path)
-  public position = new THREE.Vector3(0, 0, -6);
+  // Spawn just inside the Farm Entrance arch facing +Z down the cobblestone promenade
+  public position = new THREE.Vector3(0, 0, -12.6);
   public velocity = new THREE.Vector3();
   public rotationY = 0;
   public isFirstPerson = false;
 
-  // Input states
   public keys = {
     forward: false,
     backward: false,
@@ -29,33 +29,42 @@ export class CharacterController {
   };
   public joystickVector = new THREE.Vector2(0, 0);
 
-  // Camera angles
+  // Third-person camera framing looking cleanly through the full entrance arch & roof
   public cameraYaw = 0;
-  public cameraPitch = 0.22;
-  public cameraDistance = 4.2;
+  public cameraPitch = 0.06;
+  public cameraDistance = 11.4;
 
-  // Detailed Character Anatomy
-  private pelvis: THREE.Group;
-  private torso: THREE.Mesh;
-  private headGroup: THREE.Group;
-  private hatBrim: THREE.Mesh;
-  private meshVeil: THREE.Mesh;
-  private leftLegUpper: THREE.Group;
-  private leftLegLower: THREE.Mesh;
-  private rightLegUpper: THREE.Group;
-  private rightLegLower: THREE.Mesh;
-  private leftArmUpper: THREE.Group;
-  private leftArmLower: THREE.Mesh;
-  private rightArmUpper: THREE.Group;
-  private rightArmLower: THREE.Mesh;
-
-  // Rigged Skeletal Beekeeper Model
-  private riggedModel: THREE.Group | null = null;
-  private animationMixer: THREE.AnimationMixer | null = null;
+  // Rigged Humanoid Beekeeper (CesiumMan skeleton dressed in white canvas suit + attached gear)
+  private riggedRoot: THREE.Group | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
   private walkAction: THREE.AnimationAction | null = null;
 
+  // Meter-scale beekeeper gear tracked to skeleton bones in character space
+  private gearGroup: THREE.Group;
+  private hatVeilGroup: THREE.Group;
+  private backpackGroup: THREE.Group;
+  private headBone: THREE.Object3D | null = null;
+  private spineBone: THREE.Object3D | null = null;
+  private inspectPulse = 0;
+
+  // Lightweight fallback while GLB loads
+  private fallbackGroup: THREE.Group;
   private animTimer = 0;
+  private tmpVec = new THREE.Vector3();
+  private tmpQuat = new THREE.Quaternion();
+  private invMeshQuat = new THREE.Quaternion();
+
   public colliders: WorldCollider[] = [];
+
+  private onKeyDownBound?: (e: KeyboardEvent) => void;
+  private onKeyUpBound?: (e: KeyboardEvent) => void;
+  private onMouseDownBound?: (e: MouseEvent) => void;
+  private onMouseMoveBound?: (e: MouseEvent) => void;
+  private onMouseUpBound?: (e: MouseEvent) => void;
+  private onWheelBound?: (e: WheelEvent) => void;
+  private onTouchStartBound?: (e: TouchEvent) => void;
+  private onTouchMoveBound?: (e: TouchEvent) => void;
+  private onTouchEndBound?: (e: TouchEvent) => void;
 
   constructor(camera: THREE.PerspectiveCamera, sounds: SoundEffects) {
     this.camera = camera;
@@ -64,295 +73,188 @@ export class CharacterController {
     this.mesh = new THREE.Group();
     this.mesh.position.copy(this.position);
 
-    // 1. Physically-Accurate Beekeeper Protective Cotton Suit Material
-    const suitMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.82,
-      metalness: 0.04
-    });
-    const bootMat = new THREE.MeshStandardMaterial({
-      color: 0x2b1d0c, // Dark oiled leather
-      roughness: 0.65,
-      metalness: 0.1
-    });
-    const gloveMat = new THREE.MeshStandardMaterial({
-      color: 0xd49b3d, // Thick golden-yellow bee handling leather
-      roughness: 0.45,
-      metalness: 0.15
-    });
-    const zipperMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706, // Brass front zipper strip
-      metalness: 0.85,
-      roughness: 0.3
-    });
-
-    // 2. Pelvis / Hips Root Group
-    this.pelvis = new THREE.Group();
-    this.pelvis.position.y = 0.95;
-    this.mesh.add(this.pelvis);
-
-    // 3. Torso / Jacket
-    const torsoGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.68, 12);
-    this.torso = new THREE.Mesh(torsoGeo, suitMat);
-    this.torso.position.y = 0.34;
-    this.torso.castShadow = true;
-    this.pelvis.add(this.torso);
-
-    // Brass Zipper along chest
-    const zipGeo = new THREE.BoxGeometry(0.02, 0.65, 0.02);
-    const zipper = new THREE.Mesh(zipGeo, zipperMat);
-    zipper.position.set(0, 0.34, 0.23);
-    this.pelvis.add(zipper);
-
-    // Suit pockets on chest
-    const pocketGeo = new THREE.BoxGeometry(0.12, 0.12, 0.02);
-    [-0.1, 0.1].forEach((px) => {
-      const pocket = new THREE.Mesh(pocketGeo, suitMat);
-      pocket.position.set(px, 0.42, 0.23);
-      this.pelvis.add(pocket);
-    });
-
-    // 4. Head, Hat & Beekeeping Mesh Veil
-    this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 0.74, 0);
-    this.pelvis.add(this.headGroup);
-
-    // Head core
-    const headGeo = new THREE.SphereGeometry(0.13, 16, 16);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.6 });
-    const head = new THREE.Mesh(headGeo, headMat);
-    head.position.y = 0.12;
-    this.headGroup.add(head);
-
-    // Wide Reinforced Beekeeper Sun Hat Brim
-    const brimGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 24);
-    const hatMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
-    this.hatBrim = new THREE.Mesh(brimGeo, hatMat);
-    this.hatBrim.position.y = 0.24;
-    this.hatBrim.castShadow = true;
-    this.headGroup.add(this.hatBrim);
-
-    // Hat Crown
-    const crownGeo = new THREE.CylinderGeometry(0.20, 0.22, 0.14, 16);
-    const crown = new THREE.Mesh(crownGeo, hatMat);
-    crown.position.y = 0.31;
-    crown.castShadow = true;
-    this.headGroup.add(crown);
-
-    // Cylindrical Translucent Hexagonal Protective Mesh Veil
-    const veilGeo = new THREE.CylinderGeometry(0.24, 0.32, 0.38, 16, 1, true);
-    const veilMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      transparent: true,
-      opacity: 0.72,
-      roughness: 0.9,
-      side: THREE.DoubleSide
-    });
-    this.meshVeil = new THREE.Mesh(veilGeo, veilMat);
-    this.meshVeil.position.y = 0.10;
-    this.headGroup.add(this.meshVeil);
-
-    // Dark face visibility screen panel in front of eyes
-    const screenGeo = new THREE.PlaneGeometry(0.18, 0.12);
-    const screenMat = new THREE.MeshBasicMaterial({
-      color: 0x0f172a,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide
-    });
-    const screen = new THREE.Mesh(screenGeo, screenMat);
-    screen.position.set(0, 0.12, 0.25);
-    this.headGroup.add(screen);
-
-    // 5. Left & Right Articulated Legs
-    // Left Leg
-    this.leftLegUpper = new THREE.Group();
-    this.leftLegUpper.position.set(-0.12, 0, 0);
-    this.pelvis.add(this.leftLegUpper);
-
-    const legUpperGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.45, 8);
-    const leftThigh = new THREE.Mesh(legUpperGeo, suitMat);
-    leftThigh.position.y = -0.22;
-    leftThigh.castShadow = true;
-    this.leftLegUpper.add(leftThigh);
-
-    const legLowerGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.45, 8);
-    this.leftLegLower = new THREE.Mesh(legLowerGeo, suitMat);
-    this.leftLegLower.position.set(0, -0.45, 0);
-    this.leftLegLower.castShadow = true;
-    this.leftLegUpper.add(this.leftLegLower);
-
-    // Left Boot
-    const bootGeo = new THREE.BoxGeometry(0.12, 0.14, 0.22);
-    const leftBoot = new THREE.Mesh(bootGeo, bootMat);
-    leftBoot.position.set(0, -0.22, 0.05);
-    leftBoot.castShadow = true;
-    this.leftLegLower.add(leftBoot);
-
-    // Right Leg
-    this.rightLegUpper = new THREE.Group();
-    this.rightLegUpper.position.set(0.12, 0, 0);
-    this.pelvis.add(this.rightLegUpper);
-
-    const rightThigh = new THREE.Mesh(legUpperGeo, suitMat);
-    rightThigh.position.y = -0.22;
-    rightThigh.castShadow = true;
-    this.rightLegUpper.add(rightThigh);
-
-    this.rightLegLower = new THREE.Mesh(legLowerGeo, suitMat);
-    this.rightLegLower.position.set(0, -0.45, 0);
-    this.rightLegLower.castShadow = true;
-    this.rightLegUpper.add(this.rightLegLower);
-
-    const rightBoot = new THREE.Mesh(bootGeo, bootMat);
-    rightBoot.position.set(0, -0.22, 0.05);
-    rightBoot.castShadow = true;
-    this.rightLegLower.add(rightBoot);
-
-    // 6. Left & Right Articulated Arms
-    const armUpperGeo = new THREE.CylinderGeometry(0.07, 0.065, 0.36, 8);
-    const armLowerGeo = new THREE.CylinderGeometry(0.065, 0.06, 0.34, 8);
-    const gloveGeo = new THREE.BoxGeometry(0.08, 0.12, 0.11);
-
-    // Left Arm
-    this.leftArmUpper = new THREE.Group();
-    this.leftArmUpper.position.set(-0.28, 0.60, 0);
-    this.pelvis.add(this.leftArmUpper);
-
-    const leftBicep = new THREE.Mesh(armUpperGeo, suitMat);
-    leftBicep.position.y = -0.18;
-    leftBicep.castShadow = true;
-    this.leftArmUpper.add(leftBicep);
-
-    this.leftArmLower = new THREE.Mesh(armLowerGeo, suitMat);
-    this.leftArmLower.position.set(0, -0.34, 0);
-    this.leftArmLower.castShadow = true;
-    this.leftArmUpper.add(this.leftArmLower);
-
-    const leftGlove = new THREE.Mesh(gloveGeo, gloveMat);
-    leftGlove.position.set(0, -0.16, 0.02);
-    leftGlove.castShadow = true;
-    this.leftArmLower.add(leftGlove);
-
-    // Right Arm
-    this.rightArmUpper = new THREE.Group();
-    this.rightArmUpper.position.set(0.28, 0.60, 0);
-    this.pelvis.add(this.rightArmUpper);
-
-    const rightBicep = new THREE.Mesh(armUpperGeo, suitMat);
-    rightBicep.position.y = -0.18;
-    rightBicep.castShadow = true;
-    this.rightArmUpper.add(rightBicep);
-
-    this.rightArmLower = new THREE.Mesh(armLowerGeo, suitMat);
-    this.rightArmLower.position.set(0, -0.34, 0);
-    this.rightArmLower.castShadow = true;
-    this.rightArmUpper.add(this.rightArmLower);
-
-    const rightGlove = new THREE.Mesh(gloveGeo, gloveMat);
-    rightGlove.position.set(0, -0.16, 0.02);
-    rightGlove.castShadow = true;
-    this.rightArmLower.add(rightGlove);
-
-    // 7. Hands Anchor for Held Objects
     this.handsAnchor = new THREE.Group();
-    this.handsAnchor.position.set(0, 0.45, 0.42);
-    this.pelvis.add(this.handsAnchor);
+    this.handsAnchor.position.set(0, 1.32, 0.42);
+    this.mesh.add(this.handsAnchor);
+
+    // Gear mounted in 1:1 meters directly inside this.mesh
+    this.gearGroup = new THREE.Group();
+    this.hatVeilGroup = this.createBeekeeperHatAndVeil();
+    this.hatVeilGroup.position.set(0, 1.56, 0);
+    this.backpackGroup = this.createFieldBackpack();
+    this.backpackGroup.position.set(0, 1.24, -0.17);
+    this.gearGroup.add(this.hatVeilGroup);
+    this.gearGroup.add(this.backpackGroup);
+    this.mesh.add(this.gearGroup);
+
+    this.fallbackGroup = this.buildFallbackPlaceholder();
+    this.mesh.add(this.fallbackGroup);
 
     this.loadRiggedBeekeeper();
-    this.setupKeyboardListeners();
+    this.setupInputListeners();
+  }
+
+  private buildFallbackPlaceholder(): THREE.Group {
+    const grp = new THREE.Group();
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0xf1eadc, roughness: 0.85 });
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 6, 12), suitMat);
+    torso.position.y = 1.22;
+    torso.castShadow = true;
+    grp.add(torso);
+    return grp;
   }
 
   private loadRiggedBeekeeper(): void {
     if (typeof window === 'undefined') return;
 
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.load(
-      '/models/beekeeper_human.glb',
-      (gltf) => {
+    AssetLoader.loadFullGLTF('/models/beekeeper_human.glb')
+      .then((gltf) => {
         const model = gltf.scene;
-        model.scale.set(0.95, 0.95, 0.95);
-        model.position.set(0, 0, 0);
+        AssetLoader.normalizeToHeight(model, 1.72);
 
-        // Preserve the model's own embedded materials – do NOT overwrite them.
-        // Only enable shadows on every skinned mesh.
+        // Restyle humanoid mesh in soft matte off-white cotton canvas suit
+        const canvasSuitMat = new THREE.MeshStandardMaterial({
+          color: 0xe6ddd0,
+          roughness: 0.92,
+          metalness: 0.0,
+          envMapIntensity: 0.45
+        });
+
         model.traverse((child) => {
-          if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
-            const skinned = child as THREE.SkinnedMesh;
-            skinned.castShadow = true;
-            skinned.receiveShadow = true;
-            // Materials are intentionally left as-is from the GLB.
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.frustumCulled = false; // Prevent skinned mesh frustum culling glitches
+            mesh.material = canvasSuitMat;
           }
         });
 
-        // Overlay beekeeper hat, crown and veil on top of whatever the GLB looks like
-        const hatGroup = new THREE.Group();
-        const hatMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
-        const brimGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.02, 24);
-        const brim = new THREE.Mesh(brimGeo, hatMat);
-        brim.position.y = 1.68;
-        hatGroup.add(brim);
+        this.headBone = model.getObjectByName('Skeleton_neck_joint_2') || model.getObjectByName('Skeleton_neck_joint_1') || null;
+        this.spineBone = model.getObjectByName('Skeleton_torso_joint_2') || model.getObjectByName('Skeleton_torso_joint_1') || null;
 
-        const crownGeo = new THREE.CylinderGeometry(0.20, 0.22, 0.14, 16);
-        const crown = new THREE.Mesh(crownGeo, hatMat);
-        crown.position.y = 1.76;
-        hatGroup.add(crown);
-
-        const veilGeo = new THREE.CylinderGeometry(0.32, 0.35, 0.45, 16, 1, true);
-        const veilMat = new THREE.MeshStandardMaterial({
-          color: 0x1e293b,
-          roughness: 0.5,
-          transparent: true,
-          opacity: 0.55,
-          side: THREE.DoubleSide
-        });
-        const veil = new THREE.Mesh(veilGeo, veilMat);
-        veil.position.y = 1.48;
-        hatGroup.add(veil);
-
-        model.add(hatGroup);
-
-        this.riggedModel = model;
+        this.riggedRoot = model;
+        this.riggedRoot.visible = !this.isFirstPerson;
         this.mesh.add(model);
+        this.fallbackGroup.visible = false;
 
-        // Hide procedural fallback geometry — rigged model is now active
-        this.pelvis.visible = false;
-
-        // Skeletal animation mixer
         if (gltf.animations && gltf.animations.length > 0) {
-          this.animationMixer = new THREE.AnimationMixer(model);
-          this.walkAction = this.animationMixer.clipAction(gltf.animations[0]);
+          this.mixer = new THREE.AnimationMixer(model);
+          this.walkAction = this.mixer.clipAction(gltf.animations[0]);
           this.walkAction.play();
+          // Start in neutral standing pose
+          this.walkAction.time = 0.35;
+          this.mixer.update(0);
         }
-      },
-      undefined,
-      (err) => {
-        // GLB failed to load — procedural beekeeper is already built and visible.
-        console.warn('Beekeeper GLB unavailable, using procedural beekeeper avatar:', err);
-        // Ensure procedural character remains visible
-        this.pelvis.visible = true;
-      }
-    );
+      })
+      .catch((err) => {
+        console.warn('Rigged beekeeper load failed:', err);
+      });
   }
 
-  // Bound event listeners for clean disposal
-  private onKeyDownBound?: (e: KeyboardEvent) => void;
-  private onKeyUpBound?: (e: KeyboardEvent) => void;
-  private onMouseDownBound?: (e: MouseEvent) => void;
-  private onMouseMoveBound?: (e: MouseEvent) => void;
-  private onMouseUpBound?: (e: MouseEvent) => void;
-  private onTouchStartBound?: (e: TouchEvent) => void;
-  private onTouchMoveBound?: (e: TouchEvent) => void;
-  private onTouchEndBound?: (e: TouchEvent) => void;
+  private createBeekeeperHatAndVeil(): THREE.Group {
+    const hatGroup = new THREE.Group();
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xefe8d8, roughness: 0.78 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0x2a2117, roughness: 0.75 });
 
-  private setupKeyboardListeners(): void {
+    const hatProfile = [
+      new THREE.Vector2(0.0, 0.21),
+      new THREE.Vector2(0.12, 0.2),
+      new THREE.Vector2(0.14, 0.09),
+      new THREE.Vector2(0.32, 0.055),
+      new THREE.Vector2(0.35, 0.05)
+    ];
+    const hatMesh = new THREE.Mesh(new THREE.LatheGeometry(hatProfile, 28), hatMat);
+    hatMesh.castShadow = true;
+    hatGroup.add(hatMesh);
+
+    const hatBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.138, 0.145, 0.025, 24),
+      bandMat
+    );
+    hatBand.position.y = 0.105;
+    hatGroup.add(hatBand);
+
+    const veilTex = TextureGenerator.createVeilMeshTexture();
+    const veilMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.2, 0.27, 24, 1, true),
+      new THREE.MeshStandardMaterial({
+        map: veilTex,
+        transparent: true,
+        alphaTest: 0.14,
+        opacity: 0.76,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      })
+    );
+    veilMesh.position.y = -0.07;
+    hatGroup.add(veilMesh);
+
+    return hatGroup;
+  }
+
+  private createFieldBackpack(): THREE.Group {
+    const packGroup = new THREE.Group();
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x262925, roughness: 0.78 });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd49b38,
+      metalness: 0.85,
+      roughness: 0.28
+    });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.15), packMat);
+    body.castShadow = true;
+    packGroup.add(body);
+
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.1, 0.165), packMat);
+    flap.position.set(0, 0.15, -0.005);
+    flap.castShadow = true;
+    packGroup.add(flap);
+
+    [-0.165, 0.165].forEach((sx) => {
+      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.19, 0.095), packMat);
+      pouch.position.set(sx, -0.04, 0);
+      packGroup.add(pouch);
+    });
+
+    [-0.075, 0.075].forEach((bx) => {
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.032, 0.02), brassMat);
+      buckle.position.set(bx, 0.08, -0.088);
+      packGroup.add(buckle);
+
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 6, 14, Math.PI), packMat);
+      strap.rotation.y = Math.PI / 2;
+      strap.position.set(bx * 1.35, 0.12, 0.12);
+      packGroup.add(strap);
+    });
+
+    return packGroup;
+  }
+
+  public playInspectGesture(): void {
+    this.inspectPulse = 0.45;
+  }
+
+  private isUIBlockingInput(): boolean {
+    if (typeof document === 'undefined') return false;
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (
+      activeEl &&
+      (activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.tagName === 'SELECT')
+    ) {
+      return true;
+    }
+    const blockingIds = ['cartDrawer', 'ordersDrawer', 'checkoutModalOverlay', 'authModalOverlay'];
+    return blockingIds.some((id) => document.getElementById(id)?.classList.contains('active'));
+  }
+
+  private setupInputListeners(): void {
     if (typeof window === 'undefined') return;
 
     this.onKeyDownBound = (e: KeyboardEvent) => {
-      // Ignore keystrokes inside text inputs or textareas
-      const targetTag = (e.target as HTMLElement)?.tagName;
-      if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
-
+      if (this.isUIBlockingInput()) return;
       const code = e.code;
       const key = e.key?.toLowerCase();
 
@@ -391,7 +293,6 @@ export class CharacterController {
     window.addEventListener('keydown', this.onKeyDownBound);
     window.addEventListener('keyup', this.onKeyUpBound);
 
-    // Desktop Mouse Drag for Camera Orbit
     let isMouseDown = false;
     let prevMouseX = 0;
     let prevMouseY = 0;
@@ -403,11 +304,9 @@ export class CharacterController {
         prevMouseY = e.clientY;
       }
     };
-
     this.onMouseUpBound = () => {
       isMouseDown = false;
     };
-
     this.onMouseMoveBound = (e: MouseEvent) => {
       if (isMouseDown) {
         const dx = e.clientX - prevMouseX;
@@ -417,12 +316,17 @@ export class CharacterController {
         this.onRotateCamera(dx, dy);
       }
     };
+    this.onWheelBound = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).tagName === 'CANVAS' && !this.isFirstPerson) {
+        this.cameraDistance = Math.max(2.4, Math.min(13.0, this.cameraDistance + e.deltaY * 0.003));
+      }
+    };
 
     window.addEventListener('mousedown', this.onMouseDownBound);
     window.addEventListener('mouseup', this.onMouseUpBound);
     window.addEventListener('mousemove', this.onMouseMoveBound);
+    window.addEventListener('wheel', this.onWheelBound, { passive: true });
 
-    // Mobile Touch Drag for Camera Orbit (Right side of screen, excluding bottom-left joystick)
     let lookTouchId: number | null = null;
     let prevTouchX = 0;
     let prevTouchY = 0;
@@ -431,8 +335,8 @@ export class CharacterController {
       if ((e.target as HTMLElement).tagName === 'CANVAS') {
         for (let i = 0; i < e.touches.length; i++) {
           const t = e.touches[i];
-          // Bottom-left region reserved for mobile joystick
-          const isJoystickRegion = t.clientX < window.innerWidth * 0.42 && t.clientY > window.innerHeight * 0.55;
+          const isJoystickRegion =
+            t.clientX < window.innerWidth * 0.4 && t.clientY > window.innerHeight * 0.55;
           if (!isJoystickRegion && lookTouchId === null) {
             lookTouchId = t.identifier;
             prevTouchX = t.clientX;
@@ -442,7 +346,6 @@ export class CharacterController {
         }
       }
     };
-
     this.onTouchMoveBound = (e: TouchEvent) => {
       if (lookTouchId !== null) {
         for (let i = 0; i < e.touches.length; i++) {
@@ -458,7 +361,6 @@ export class CharacterController {
         }
       }
     };
-
     this.onTouchEndBound = (e: TouchEvent) => {
       if (lookTouchId !== null) {
         let active = false;
@@ -468,9 +370,7 @@ export class CharacterController {
             break;
           }
         }
-        if (!active) {
-          lookTouchId = null;
-        }
+        if (!active) lookTouchId = null;
       }
     };
 
@@ -480,20 +380,26 @@ export class CharacterController {
     window.addEventListener('touchcancel', this.onTouchEndBound, { passive: true });
   }
 
+  public teleportTo(pos: THREE.Vector3, yaw: number = 0, distance: number = 4.6): void {
+    this.position.copy(pos);
+    this.velocity.set(0, 0, 0);
+    this.rotationY = yaw;
+    this.cameraYaw = yaw;
+    this.cameraPitch = 0.14;
+    this.cameraDistance = distance;
+    this.mesh.position.copy(this.position);
+    this.mesh.rotation.y = this.rotationY;
+    this.update(0.016);
+  }
+
   public toggleCameraMode(): boolean {
     this.isFirstPerson = !this.isFirstPerson;
-    if (this.riggedModel) {
-      this.riggedModel.visible = !this.isFirstPerson;
+    this.gearGroup.visible = !this.isFirstPerson;
+    if (this.riggedRoot) {
+      this.riggedRoot.visible = !this.isFirstPerson;
+    } else {
+      this.fallbackGroup.visible = !this.isFirstPerson;
     }
-    this.mesh.traverse((child) => {
-      if (child !== this.mesh && child !== this.handsAnchor && child !== this.riggedModel) {
-        if (this.riggedModel && child === this.pelvis) {
-          child.visible = false;
-        } else {
-          child.visible = !this.isFirstPerson && !this.riggedModel;
-        }
-      }
-    });
     return this.isFirstPerson;
   }
 
@@ -503,16 +409,15 @@ export class CharacterController {
   }
 
   public onRotateCamera(deltaX: number, deltaY: number): void {
-    const sensitivity = 0.0032;
+    const sensitivity = 0.0034;
     this.cameraYaw -= deltaX * sensitivity;
-    this.cameraPitch = Math.max(-0.4, Math.min(1.15, this.cameraPitch + deltaY * sensitivity));
+    this.cameraPitch = Math.max(-0.25, Math.min(1.05, this.cameraPitch + deltaY * sensitivity));
   }
 
   public update(delta: number): void {
     const isRunning = this.keys.run;
-    const baseSpeed = isRunning ? 7.2 : 3.8;
+    const baseSpeed = isRunning ? 7.4 : 3.9;
 
-    // Direction calculation based on camera orientation
     let moveForward = 0;
     let moveStrafe = 0;
 
@@ -523,7 +428,6 @@ export class CharacterController {
 
     const hasKeyboardInput = moveForward !== 0 || moveStrafe !== 0;
 
-    // Mobile Virtual Joystick input
     const joystickLen = this.joystickVector.length();
     if (joystickLen > 0.05) {
       moveStrafe += this.joystickVector.x;
@@ -537,13 +441,11 @@ export class CharacterController {
       const normForward = moveForward / inputLen;
       const normStrafe = moveStrafe / inputLen;
 
-      // Analog speed modulation for smooth joystick control
       let effectiveSpeed = baseSpeed;
       if (!hasKeyboardInput && joystickLen > 0.05) {
         effectiveSpeed = baseSpeed * Math.min(1.0, Math.max(0.35, joystickLen));
       }
 
-      // Camera forward & right vectors
       const sinYaw = Math.sin(this.cameraYaw);
       const cosYaw = Math.cos(this.cameraYaw);
 
@@ -553,14 +455,12 @@ export class CharacterController {
       this.velocity.x += (targetVx - this.velocity.x) * Math.min(1, delta * 12);
       this.velocity.z += (targetVz - this.velocity.z) * Math.min(1, delta * 12);
 
-      // Character body faces movement direction smoothly
       const targetAngle = Math.atan2(this.velocity.x, this.velocity.z);
       let angleDiff = targetAngle - this.rotationY;
       while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
       while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
       this.rotationY += angleDiff * Math.min(1, delta * 14);
 
-      // Procedural walking sound
       this.sounds.playFootstep(isRunning);
     } else {
       this.velocity.x *= Math.max(0, 1 - delta * 12);
@@ -569,10 +469,8 @@ export class CharacterController {
       if (Math.abs(this.velocity.z) < 0.01) this.velocity.z = 0;
     }
 
-    // Axis-independent collision detection and sliding response
-    const charRadius = 0.35;
+    const charRadius = 0.36;
 
-    // 1. Move along X axis independently
     const nextPosX = this.position.x + this.velocity.x * delta;
     let collidedX = false;
     for (const c of this.colliders) {
@@ -587,11 +485,8 @@ export class CharacterController {
         break;
       }
     }
-    if (!collidedX) {
-      this.position.x = nextPosX;
-    }
+    if (!collidedX) this.position.x = nextPosX;
 
-    // 2. Move along Z axis independently
     const nextPosZ = this.position.z + this.velocity.z * delta;
     let collidedZ = false;
     for (const c of this.colliders) {
@@ -606,75 +501,86 @@ export class CharacterController {
         break;
       }
     }
-    if (!collidedZ) {
-      this.position.z = nextPosZ;
-    }
+    if (!collidedZ) this.position.z = nextPosZ;
 
-    // World Boundary Limits (keep character within farm grounds)
     this.position.x = Math.max(-36, Math.min(36, this.position.x));
-    this.position.z = Math.max(-25, Math.min(34, this.position.z));
-    this.position.y = 0; // Solid ground
+    this.position.z = Math.max(-24, Math.min(32, this.position.z));
+    this.position.y = 0;
 
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.rotationY;
+    this.mesh.updateMatrixWorld(true);
 
-    // Update Skeletal Animation Mixer or Fallback Procedural Kinematics
-    if (this.animationMixer) {
+    // Skeletal Walk Animation & Bone-Synced Meter-Scale Beekeeper Gear
+    if (this.mixer && this.walkAction) {
       if (isMoving) {
-        this.animationMixer.update(delta * (isRunning ? 2.2 : 1.25));
+        this.mixer.update(delta * (isRunning ? 1.85 : 1.15));
       } else {
-        this.animationMixer.update(delta * 0.05); // Idle stance breathing
+        // Gentle idle stance breathing
+        this.walkAction.time = 0.35;
+        this.mixer.update(0);
       }
-    } else if (isMoving) {
-      this.animTimer += delta * (isRunning ? 13 : 8.5);
-      const stride = Math.sin(this.animTimer);
 
-      // Legs swing opposite to each other
-      this.leftLegUpper.rotation.x = stride * 0.65;
-      this.rightLegUpper.rotation.x = -stride * 0.65;
+      if (this.headBone) {
+        this.headBone.getWorldPosition(this.tmpVec);
+        this.mesh.worldToLocal(this.tmpVec);
+        // Keep hat & veil upright in character space (CesiumMan bone axis is rotated)
+        this.hatVeilGroup.position.set(this.tmpVec.x, this.tmpVec.y + 0.04, this.tmpVec.z);
+        this.hatVeilGroup.rotation.set(0, 0, 0);
+      }
 
-      // Knee flexing during backstride
-      this.leftLegLower.rotation.x = Math.max(0, -stride * 0.5);
-      this.rightLegLower.rotation.x = Math.max(0, stride * 0.5);
-
-      // Arms swing opposite to corresponding leg (human walking reflex)
-      this.leftArmUpper.rotation.x = -stride * 0.5;
-      this.rightArmUpper.rotation.x = stride * 0.5;
-
-      // Natural vertical hip bobbing and shoulder tilt
-      this.pelvis.position.y = 0.95 + Math.abs(Math.sin(this.animTimer * 2)) * 0.04;
-      this.pelvis.rotation.z = Math.sin(this.animTimer) * 0.025;
-      this.torso.rotation.y = -Math.sin(this.animTimer) * 0.05;
-    } else {
-      // Idle breathing settling
-      this.leftLegUpper.rotation.x *= 0.8;
-      this.rightLegUpper.rotation.x *= 0.8;
-      this.leftArmUpper.rotation.x *= 0.8;
-      this.rightArmUpper.rotation.x *= 0.8;
-      this.pelvis.position.y = 0.95;
-      this.pelvis.rotation.z = 0;
-      this.torso.rotation.y = 0;
+      if (this.spineBone) {
+        this.spineBone.getWorldPosition(this.tmpVec);
+        this.mesh.worldToLocal(this.tmpVec);
+        this.backpackGroup.position.set(this.tmpVec.x, this.tmpVec.y + 0.04, this.tmpVec.z - 0.16);
+      }
     }
 
-    // Camera Placement Logic
+    if (this.inspectPulse > 0) {
+      this.inspectPulse = Math.max(0, this.inspectPulse - delta);
+      this.hatVeilGroup.rotation.x += Math.sin(this.inspectPulse * Math.PI * 2) * 0.12;
+    } else if (!isMoving) {
+      this.animTimer += delta * 2.2;
+      this.hatVeilGroup.position.y += Math.sin(this.animTimer) * 0.004;
+    }
+
     if (this.isFirstPerson) {
-      // First-person eye level
-      this.camera.position.set(this.position.x, this.position.y + 1.55, this.position.z);
+      this.camera.position.set(this.position.x, this.position.y + 1.62, this.position.z);
       const camTarget = new THREE.Vector3(
         this.position.x + Math.sin(this.cameraYaw) * Math.cos(this.cameraPitch),
-        this.position.y + 1.55 - Math.sin(this.cameraPitch),
+        this.position.y + 1.62 - Math.sin(this.cameraPitch),
         this.position.z + Math.cos(this.cameraYaw) * Math.cos(this.cameraPitch)
       );
       this.camera.lookAt(camTarget);
     } else {
-      // Third-person chase camera
-      const camOffset = new THREE.Vector3(
+      const desiredOffset = new THREE.Vector3(
         -Math.sin(this.cameraYaw) * Math.cos(this.cameraPitch) * this.cameraDistance,
-        Math.sin(this.cameraPitch) * this.cameraDistance + 1.45,
+        Math.sin(this.cameraPitch) * this.cameraDistance + 1.48,
         -Math.cos(this.cameraYaw) * Math.cos(this.cameraPitch) * this.cameraDistance
       );
-      this.camera.position.copy(this.position).add(camOffset);
-      this.camera.lookAt(new THREE.Vector3(this.position.x, this.position.y + 1.25, this.position.z));
+      const targetCamPos = this.position.clone().add(desiredOffset);
+
+      for (const c of this.colliders) {
+        if (
+          targetCamPos.x > c.min.x - 0.25 &&
+          targetCamPos.x < c.max.x + 0.25 &&
+          targetCamPos.y < c.max.y + 0.2 &&
+          targetCamPos.z > c.min.z - 0.25 &&
+          targetCamPos.z < c.max.z + 0.25
+        ) {
+          targetCamPos.lerp(new THREE.Vector3(this.position.x, this.position.y + 1.6, this.position.z), 0.45);
+          break;
+        }
+      }
+
+      this.camera.position.copy(targetCamPos);
+      this.camera.lookAt(
+        new THREE.Vector3(
+          this.position.x + Math.sin(this.cameraYaw) * 0.4,
+          this.position.y + 1.32,
+          this.position.z + Math.cos(this.cameraYaw) * 0.4
+        )
+      );
     }
   }
 
@@ -685,6 +591,7 @@ export class CharacterController {
       if (this.onMouseDownBound) window.removeEventListener('mousedown', this.onMouseDownBound);
       if (this.onMouseMoveBound) window.removeEventListener('mousemove', this.onMouseMoveBound);
       if (this.onMouseUpBound) window.removeEventListener('mouseup', this.onMouseUpBound);
+      if (this.onWheelBound) window.removeEventListener('wheel', this.onWheelBound);
       if (this.onTouchStartBound) window.removeEventListener('touchstart', this.onTouchStartBound);
       if (this.onTouchMoveBound) window.removeEventListener('touchmove', this.onTouchMoveBound);
       if (this.onTouchEndBound) {
@@ -693,7 +600,6 @@ export class CharacterController {
       }
     }
 
-    // Clean up meshes and geometries
     this.mesh.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
