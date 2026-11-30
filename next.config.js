@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingExcludes: {
+    '*': ['./public/models/**/*', './public/textures/**/*', './public/assets/**/*', './scripts/**/*'],
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'res.cloudinary.com' },

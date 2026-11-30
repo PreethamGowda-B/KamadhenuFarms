@@ -302,8 +302,8 @@ function loadApplicationsFromDisk(): ApplicationRecord[] {
 
   for (const filePath of pathsToTry) {
     try {
-      if (fs.existsSync(filePath)) {
-        const raw = fs.readFileSync(filePath, 'utf8');
+      if (fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
+        const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, 'utf8');
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           globalStore.__kamadhenu_apps__ = parsed;
@@ -328,10 +328,10 @@ function saveApplicationsToDisk(apps: ApplicationRecord[]): void {
   for (const filePath of pathsToSave) {
     try {
       const dir = path.dirname(filePath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+        fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
       }
-      fs.writeFileSync(filePath, JSON.stringify(apps, null, 2), 'utf8');
+      fs.writeFileSync(/*turbopackIgnore: true*/ filePath, JSON.stringify(apps, null, 2), 'utf8');
     } catch (e) {
       // Catch read-only filesystem error on Vercel lambda gracefully
     }
