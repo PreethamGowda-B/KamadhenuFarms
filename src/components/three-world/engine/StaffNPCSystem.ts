@@ -20,6 +20,95 @@ interface StaffMemberRuntime {
   worldPos: THREE.Vector3;
 }
 
+interface RolePalette {
+  tunic: [number, number, number];
+  collar: [number, number, number];
+  trousers: [number, number, number];
+  boots: [number, number, number];
+}
+
+/**
+ * Recolors Sintel's UV texture per staff role while keeping natural skin tone and eyes intact.
+ */
+function createRoleStaffTexture(
+  sourceImage: CanvasImageSource | undefined,
+  palette: RolePalette
+): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined' || !sourceImage) return null;
+  const w = (sourceImage as { width?: number }).width || 512;
+  const h = (sourceImage as { height?: number }).height || 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.drawImage(sourceImage, 0, 0, w, h);
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const a = d[i + 3];
+    if (a < 10 || (r < 12 && g < 12 && b < 12)) continue;
+
+    // 1. Preserve eyes/iris/sclera (bright highlight circles at upper-right of atlas)
+    if ((r > 205 && g > 190 && b > 195) || (b > 110 && b > r + 20 && g < 140)) {
+      continue;
+    }
+
+    // 2. Natural skin areas (face, neck, forearms, hands): keep warm & slightly richer natural tone
+    if (r > 168 && g > 105 && b > 88 && r - b >= 28 && r >= g + 16) {
+      d[i] = Math.min(255, Math.round(r * 0.96));
+      d[i + 1] = Math.min(255, Math.round(g * 0.94));
+      d[i + 2] = Math.min(255, Math.round(b * 0.9));
+      continue;
+    }
+
+    // 3. Undershirt / collar / sleeve cuffs (slate blue-grey island)
+    if (b >= g && b >= r + 10 && b > 125 && r > 95 && r < 180) {
+      d[i] = palette.collar[0];
+      d[i + 1] = palette.collar[1];
+      d[i + 2] = palette.collar[2];
+      continue;
+    }
+
+    // 4. Boots / shoes (medium warm brown islands)
+    if (r >= 78 && r <= 165 && g >= 52 && g <= 125 && b >= 40 && b <= 105 && r - b >= 18) {
+      d[i] = palette.boots[0];
+      d[i + 1] = palette.boots[1];
+      d[i + 2] = palette.boots[2];
+      continue;
+    }
+
+    // 5. Tunic / coat body (wine-plum island)
+    if (r > g + 6 && r > b + 5 && r >= 45 && r <= 125 && g < 75) {
+      d[i] = palette.tunic[0];
+      d[i + 1] = palette.tunic[1];
+      d[i + 2] = palette.tunic[2];
+      continue;
+    }
+
+    // 6. Center torso vest (top ~62% of atlas) vs trousers (bottom ~38% of atlas)
+    if (r < 85 && g < 80 && b < 80) {
+      const py = Math.floor(i / 4 / w);
+      const target = py < h * 0.62 ? palette.tunic : palette.trousers;
+      d[i] = target[0];
+      d[i + 1] = target[1];
+      d[i + 2] = target[2];
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /**
  * Manages the 4 realistic rigged adult female staff characters across the estate:
  * 1. Entrance Welcome Host (Meera)
@@ -71,6 +160,14 @@ export class StaffNPCSystem {
       3
     );
 
+    const leatherPBR = AssetLoader.loadPBRTextureSet(
+      '/textures/brown_leather/brown_leather_diff_1k.jpg',
+      '/textures/brown_leather/brown_leather_nor_1k.jpg',
+      '/textures/brown_leather/brown_leather_rough_1k.jpg',
+      1,
+      1
+    );
+
     const makeUniformMat = (hex: number, rough: number = 0.82) =>
       new THREE.MeshStandardMaterial({
         normalMap: linenPBR.normal,
@@ -91,6 +188,17 @@ export class StaffNPCSystem {
       AssetLoader.loadFullGLTF('/models/human_staff/head-nod.glb')
     ])
       .then(([sintelGltf, idleGltf, greetGltf, listenGltf, foldGltf, nodGltf]) => {
+        // Locate embedded Sintel diffuse atlas (face skin + eyes + clothing UV layout)
+        let sourceAtlasImg: CanvasImageSource | undefined;
+        sintelGltf.scene.traverse((obj) => {
+          if (!sourceAtlasImg && (obj as THREE.Mesh).isMesh) {
+            const mat = (obj as THREE.Mesh).material;
+            const std = Array.isArray(mat) ? mat[0] : mat;
+            const mapTex = (std as THREE.MeshStandardMaterial)?.map;
+            if (mapTex?.image) sourceAtlasImg = mapTex.image as CanvasImageSource;
+          }
+        });
+
         const roster: {
           id: string;
           name: string;
@@ -98,7 +206,8 @@ export class StaffNPCSystem {
           baseScene: THREE.Group;
           pos: [number, number, number];
           rotY: number;
-          suitColor: number;
+          palette: RolePalette;
+          leatherColor: number;
           hairColor: number;
           apronColor?: number;
           hasHygieneCapAndMask?: boolean;
@@ -115,7 +224,13 @@ export class StaffNPCSystem {
             baseScene: sintelGltf.scene,
             pos: [2.45, 0.0, -14.8],
             rotY: Math.PI * 0.88,
-            suitColor: 0xf4e3bd, // Warm ivory-gold hospitality attire
+            palette: {
+              tunic: [241, 222, 179],     // Warm cream-gold silk tunic
+              collar: [212, 146, 42],     // Honey-amber lapel trim
+              trousers: [66, 40, 24],     // Warm espresso trousers
+              boots: [98, 56, 28]         // Cognac leather boots
+            },
+            leatherColor: 0x5c3419,
             hairColor: 0x24160e,
             apronColor: 0xb4721d,
             hasGoldBrooch: true,
@@ -133,7 +248,13 @@ export class StaffNPCSystem {
             baseScene: sintelGltf.scene,
             pos: [13.7, 0.32, -0.8],
             rotY: Math.PI * 0.45,
-            suitColor: 0xf6f4ef, // Hygienic cream-white lab coat
+            palette: {
+              tunic: [244, 245, 242],     // Crisp ivory hygienic lab coat
+              collar: [34, 102, 92],      // Sage-teal hygienic collar
+              trousers: [42, 58, 74],     // Slate work trousers
+              boots: [54, 48, 44]         // Dark nonslip work shoes
+            },
+            leatherColor: 0x463930,
             hairColor: 0x2b190d,
             apronColor: 0xc28529,
             hasHygieneCapAndMask: true,
@@ -150,7 +271,13 @@ export class StaffNPCSystem {
             baseScene: sintelGltf.scene,
             pos: [28.2, 0.32, 9.5],
             rotY: Math.PI,
-            suitColor: 0xf8fafc, // Hygienic crisp white sterile coat (matches Ref #2 Bottling Zone)
+            palette: {
+              tunic: [248, 251, 255],     // Crisp sterile white coat
+              collar: [26, 118, 152],     // Hygienic teal inner scrub collar
+              trousers: [34, 49, 68],     // Navy scrub trousers
+              boots: [215, 224, 234]      // Clean sterile lab clogs
+            },
+            leatherColor: 0x334155,
             hairColor: 0x1e130c,
             hasHygieneCapAndMask: true,
             hasClipboard: true,
@@ -167,7 +294,13 @@ export class StaffNPCSystem {
             baseScene: sintelGltf.scene,
             pos: [0.0, 0.36, 26.2],
             rotY: Math.PI,
-            suitColor: 0x452613, // Deep espresso & honey-gold boutique uniform
+            palette: {
+              tunic: [78, 44, 24],        // Rich heritage walnut-espresso jacket
+              collar: [236, 206, 146],    // Champagne cream-gold collar
+              trousers: [36, 24, 18],     // Tailored dark chocolate trousers
+              boots: [92, 52, 26]         // Polished mahogany heels/boots
+            },
+            leatherColor: 0x422411,
             hairColor: 0x1d110a,
             apronColor: 0xd99e32,
             hasGoldBrooch: true,
@@ -184,11 +317,27 @@ export class StaffNPCSystem {
           const clone = SkeletonUtils.clone(member.baseScene) as THREE.Group;
           AssetLoader.normalizeToHeight(clone, 1.66);
 
-          const suitMat = makeUniformMat(member.suitColor, 0.8);
+          const roleTex = createRoleStaffTexture(sourceAtlasImg, member.palette);
+          const skinClothingMat = new THREE.MeshStandardMaterial({
+            map: roleTex || undefined,
+            normalMap: linenPBR.normal,
+            normalScale: new THREE.Vector2(0.16, 0.16),
+            roughness: 0.74,
+            metalness: 0.02,
+            envMapIntensity: 0.45
+          });
           const hairMat = new THREE.MeshStandardMaterial({
             color: member.hairColor,
-            roughness: 0.72,
-            metalness: 0.04
+            roughness: 0.62,
+            metalness: 0.06
+          });
+          const leatherMat = new THREE.MeshStandardMaterial({
+            map: leatherPBR.diffuse,
+            normalMap: leatherPBR.normal,
+            roughnessMap: leatherPBR.roughness,
+            color: member.leatherColor,
+            roughness: 0.58,
+            metalness: 0.05
           });
 
           clone.traverse((child) => {
@@ -198,12 +347,22 @@ export class StaffNPCSystem {
               m.receiveShadow = true;
               m.frustumCulled = false;
 
+              const nodeName = (m.name || '').toLowerCase();
+              const pickMat = (sub: THREE.Material | undefined) => {
+                const matName = (sub?.name || '').toLowerCase();
+                if (matName.includes('hair') || nodeName.includes('hair') || nodeName === 'eyeballs.001') {
+                  return hairMat;
+                }
+                if (nodeName === 'eyeballs.004' || nodeName === 'eyeballs.003' || nodeName.includes('belt') || nodeName.includes('pouch')) {
+                  return leatherMat;
+                }
+                return skinClothingMat;
+              };
+
               if (Array.isArray(m.material)) {
-                m.material = m.material.map((sub) =>
-                  sub.name?.toLowerCase().includes('hair') ? hairMat : suitMat
-                );
+                m.material = m.material.map((sub) => pickMat(sub));
               } else {
-                m.material = m.material?.name?.toLowerCase().includes('hair') ? hairMat : suitMat;
+                m.material = pickMat(m.material);
               }
             }
           });

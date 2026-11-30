@@ -239,15 +239,16 @@ export class WorldEnvironment {
     addBranch(2.8, 15, 21.5, 3.0, -Math.PI / 4);
     addBranch(2.8, 25, 14.5, 16.5, -Math.PI / 3.1);
 
-    // Real 3D Grass Clumps & Pollinator Flowers along the stone pathway borders
+    // Real 3D Grass Clumps & Pollinator Flowers strictly outside stone curbs (never poking through cobblestones)
     if (typeof window !== 'undefined') {
       AssetLoader.loadGLTF('/models/grass_medium_01/grass_medium_01.gltf')
         .then((grass) => {
-          AssetLoader.normalizeToHeight(grass, 0.34);
-          for (let z = -22; z <= 15; z += 2.6) {
-            [-2.6, 2.6].forEach((gx) => {
+          AssetLoader.normalizeToHeight(grass, 0.30);
+          for (let z = -22; z <= 14; z += 2.8) {
+            if (Math.abs(z + 2.5) < 2.9) continue; // Keep branch junction stone paths clear
+            [-4.1, 4.1].forEach((gx) => {
               const g = grass.clone();
-              g.position.set(gx + (Math.random() - 0.5) * 0.25, 0, z + (Math.random() - 0.5) * 0.6);
+              g.position.set(gx + (Math.random() - 0.5) * 0.2, 0, z + (Math.random() - 0.5) * 0.45);
               g.rotation.y = Math.random() * Math.PI * 2;
               this.group.add(g);
             });
@@ -258,12 +259,12 @@ export class WorldEnvironment {
       AssetLoader.loadGLTF('/models/flower_gazania/flower_gazania.gltf')
         .then((flower) => {
           const flowerPositions = [
-            [-2.9, -16.5, 0.85], [2.9, -16.5, 0.85],
-            [-2.8, -14.0, 0.9], [2.8, -14.2, 0.78],
-            [-2.9, -10.5, 0.82], [2.9, -10.5, 0.9],
-            [-2.8, -6.5, 0.85], [2.8, -6.5, 0.85],
-            [-2.8, 4.5, 0.9], [2.8, 4.5, 0.8],
-            [-2.8, 10.5, 0.85], [2.8, 10.5, 0.9]
+            [-3.45, -16.5, 0.85], [3.45, -16.5, 0.85],
+            [-3.4, -14.0, 0.9], [3.45, -14.2, 0.78],
+            [-3.45, -10.5, 0.82], [3.45, -10.5, 0.9],
+            [-3.4, -6.5, 0.85], [3.4, -6.5, 0.85],
+            [-3.4, 4.5, 0.9], [3.4, 4.5, 0.8],
+            [-3.45, 10.5, 0.85], [3.45, 10.5, 0.9]
           ];
           flowerPositions.forEach(([fx, fz, sc]) => {
             const fl = flower.clone();
@@ -854,10 +855,13 @@ export class WorldEnvironment {
           const sx = Math.cos(angle) * radius + Math.sin(i * 2.4) * 1.9;
           const sz = Math.sin(angle) * radius + Math.cos(i * 1.7) * 1.4;
 
-          if (Math.abs(sx) < 3.4 && sz > -24 && sz < 32) continue;
-          if (Math.abs(sx - 16) < 7.5 && Math.abs(sz + 2) < 6.5) continue;
-          if (Math.abs(sx - 27) < 7.5 && Math.abs(sz - 8) < 6.5) continue;
-          if (Math.abs(sx + 16) < 7.2 && Math.abs(sz + 2) < 6.2) continue;
+          if (Math.abs(sx) < 4.35 && sz > -26 && sz < 34) continue;
+          if (Math.hypot(sx, sz - 28) < 12.2) continue;
+          if (sx < -2 && sx > -16 && Math.abs(sz + 2.5) < 2.2) continue;
+          if (sx > 2 && sx < 32 && Math.abs(sz + 2.5) < 2.2) continue;
+          if (Math.abs(sx - 16) < 7.8 && Math.abs(sz + 2) < 6.8) continue;
+          if (Math.abs(sx - 27) < 7.8 && Math.abs(sz - 8) < 6.8) continue;
+          if (Math.abs(sx + 16) < 7.4 && Math.abs(sz + 2) < 6.5) continue;
 
           const plant = botanicalPool[i % botanicalPool.length].clone();
           plant.position.set(sx, 0, sz);

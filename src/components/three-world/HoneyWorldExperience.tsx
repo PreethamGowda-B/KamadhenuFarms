@@ -938,7 +938,13 @@ export default function HoneyWorldExperience() {
 
             <div className="flex items-start gap-3 mb-2">
               <img
-                src={`/${PRODUCTS[selectedProduct.id].image}`}
+                src={
+                  selectedProduct.id === 'p3'
+                    ? '/assets/opt/chatgpt_image_jun_13_2026_07_29_45_pm.webp'
+                    : selectedProduct.id === 'p4'
+                      ? '/assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp'
+                      : `/${PRODUCTS[selectedProduct.id].image}`
+                }
                 alt={selectedProduct.name}
                 className="w-16 h-16 rounded-2xl object-cover border border-amber-400/30 shrink-0 shadow-lg"
               />

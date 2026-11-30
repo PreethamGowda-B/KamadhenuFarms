@@ -662,7 +662,7 @@ export class ProductShowroomZone {
 
     const sealTex = TextureGenerator.createRealPackagingLabelTexture(
       'p3_real_combjar',
-      '/assets/ChatGPT Image Jun 13, 2026, 07_29_45 PM.png',
+      '/assets/opt/chatgpt_image_jun_13_2026_07_29_45_pm.webp',
       { sx: 0.415, sy: 0.095, sw: 0.19, sh: 0.61 },
       'Bee-Crafted',
       'Honey Comb Jar',
@@ -710,7 +710,7 @@ export class ProductShowroomZone {
 
     const bandTex = TextureGenerator.createRealPackagingLabelTexture(
       'p4_real_honeycake',
-      '/assets/ChatGPT Image Jun 13, 2026, 07_39_22 PM.png',
+      '/assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp',
       { sx: 0.33, sy: 0.26, sw: 0.52, sh: 0.28 },
       'Raw Honey Comb',
       '100% Pure & Natural',
