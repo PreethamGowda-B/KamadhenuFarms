@@ -59,17 +59,48 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    // Fetch Orders & Total Count
-    const [orders, totalCount] = await Promise.all([
+    // Check 20s KPI cache first so we can run cold KPI aggregation IN PARALLEL with orders + count
+    const now = Date.now();
+    const needsFreshMetrics = !cachedMetrics || now - cachedMetricsTimestamp > METRICS_CACHE_TTL_MS;
+
+    const nowDate = new Date();
+    const startOfToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    const startOfMonth = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
+
+    const [orders, totalCount, rawMetricsRows] = await Promise.all([
       prisma.order.findMany({
         where,
-        include: {
-          customer: true,
-          shippingAddress: true,
-          items: true,
+        select: {
+          id: true,
+          orderNumber: true,
+          referralCode: true,
+          total: true,
+          paymentMethod: true,
+          paymentStatus: true,
+          orderStatus: true,
+          advancePaidAmount: true,
+          codRemainingAmount: true,
+          createdAt: true,
+          customer: {
+            select: { name: true, mobile: true },
+          },
+          shippingAddress: {
+            select: { city: true, state: true, pincode: true },
+          },
+          items: {
+            select: {
+              quantity: true,
+              productNameSnapshot: true,
+              weightVariant: true,
+            },
+          },
           shipments: {
             take: 1,
             orderBy: { createdAt: 'desc' },
+            select: {
+              courierProvider: true,
+              trackingNumber: true,
+            },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -77,105 +108,71 @@ export async function GET(req: NextRequest) {
         take: limit,
       }),
       prisma.order.count({ where }),
+      needsFreshMetrics
+        ? prisma.$queryRaw<any[]>`
+            SELECT
+              COUNT(*) FILTER (WHERE "createdAt" >= ${startOfToday})::int AS "todayOrders",
+              COUNT(*) FILTER (WHERE "orderStatus" = 'NEW')::int AS "pendingOrders",
+              COUNT(*) FILTER (WHERE "paymentStatus" IN ('PAID', 'FULLY_PAID'))::int AS "paidOrders",
+              COUNT(*) FILTER (WHERE "orderStatus" = 'PROCESSING')::int AS "processing",
+              COUNT(*) FILTER (WHERE "orderStatus" = 'PACKED')::int AS "packed",
+              COUNT(*) FILTER (WHERE "orderStatus" = 'SHIPPED')::int AS "shipped",
+              COUNT(*) FILTER (WHERE "orderStatus" = 'DELIVERED')::int AS "delivered",
+              COUNT(*) FILTER (WHERE "paymentStatus" IN ('PAID', 'FULLY_PAID', 'COD_ADVANCE_PAID') AND "orderStatus" IN ('NEW', 'CONFIRMED', 'PROCESSING', 'PACKED'))::int AS "pendingShipments",
+              COUNT(*) FILTER (WHERE "paymentMethod" = 'COD')::int AS "codOrdersCount",
+              COUNT(*) FILTER (WHERE "paymentStatus" IN ('COD_ADVANCE_PAID', 'COD_BALANCE_PENDING'))::int AS "codBalancePendingCount",
+              COUNT(*) FILTER (WHERE "paymentStatus" = 'FAILED')::int AS "failedPayments",
+              COUNT(*) FILTER (WHERE "paymentStatus" = 'REFUNDED')::int AS "refunds",
+              COALESCE(SUM("total") FILTER (WHERE "createdAt" >= ${startOfToday}), 0)::float AS "todayRevenue",
+              COALESCE(SUM("total") FILTER (WHERE "paymentStatus" IN ('PAID', 'FULLY_PAID', 'COD_ADVANCE_PAID') AND "createdAt" >= ${startOfMonth}), 0)::float AS "monthlyRevenue"
+            FROM "Order"
+          `.catch((err) => {
+            console.warn('Metrics single-query fallback:', err);
+            return null;
+          })
+        : Promise.resolve(null),
     ]);
 
-    // Fast Aggregated KPI Statistics with 20s in-memory caching
-    const now = Date.now();
     let metrics = cachedMetrics;
-
-    if (!metrics || now - cachedMetricsTimestamp > METRICS_CACHE_TTL_MS) {
-      try {
-        const nowDate = new Date();
-        const startOfToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
-        const startOfMonth = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
-
-        const [
-          orderStatusGroups,
-          paymentStatusGroups,
-          todayAgg,
-          monthAgg,
-          codCount,
-          pendingShipmentsCount,
-        ] = await Promise.all([
-          prisma.order.groupBy({
-            by: ['orderStatus'],
-            _count: { id: true },
-          }),
-          prisma.order.groupBy({
-            by: ['paymentStatus'],
-            _count: { id: true },
-          }),
-          prisma.order.aggregate({
-            _count: { id: true },
-            _sum: { total: true },
-            where: { createdAt: { gte: startOfToday } },
-          }),
-          prisma.order.aggregate({
-            _sum: { total: true },
-            where: {
-              paymentStatus: { in: ['PAID', 'FULLY_PAID', 'COD_ADVANCE_PAID'] },
-              createdAt: { gte: startOfMonth },
-            },
-          }),
-          prisma.order.count({ where: { paymentMethod: 'COD' } }),
-          prisma.order.count({
-            where: {
-              paymentStatus: { in: ['PAID', 'FULLY_PAID', 'COD_ADVANCE_PAID'] },
-              orderStatus: { in: ['NEW', 'CONFIRMED', 'PROCESSING', 'PACKED'] },
-            },
-          }),
-        ]);
-
-        const statusMap: Record<string, number> = {};
-        for (const g of orderStatusGroups) {
-          statusMap[g.orderStatus] = g._count.id;
-        }
-
-        const paymentMap: Record<string, number> = {};
-        for (const g of paymentStatusGroups) {
-          paymentMap[g.paymentStatus] = g._count.id;
-        }
-
-        metrics = {
-          todayOrders: todayAgg._count.id || 0,
-          pendingOrders: statusMap['NEW'] || 0,
-          paidOrders: (paymentMap['PAID'] || 0) + (paymentMap['FULLY_PAID'] || 0),
-          processing: statusMap['PROCESSING'] || 0,
-          packed: statusMap['PACKED'] || 0,
-          shipped: statusMap['SHIPPED'] || 0,
-          delivered: statusMap['DELIVERED'] || 0,
-          pendingShipments: pendingShipmentsCount || 0,
-          codOrdersCount: codCount || 0,
-          codBalancePendingCount: (paymentMap['COD_ADVANCE_PAID'] || 0) + (paymentMap['COD_BALANCE_PENDING'] || 0),
-          failedPayments: paymentMap['FAILED'] || 0,
-          refunds: paymentMap['REFUNDED'] || 0,
-          todayRevenue: todayAgg._sum.total || 0,
-          monthlyRevenue: monthAgg._sum.total || 0,
-          totalOrders: totalCount,
-        };
-
-        cachedMetrics = metrics;
-        cachedMetricsTimestamp = now;
-      } catch (metricsErr) {
-        console.warn('Metrics aggregation fallback:', metricsErr);
-        metrics = cachedMetrics || {
-          todayOrders: 0,
-          pendingOrders: 0,
-          paidOrders: 0,
-          processing: 0,
-          packed: 0,
-          shipped: 0,
-          delivered: 0,
-          pendingShipments: 0,
-          codOrdersCount: 0,
-          codBalancePendingCount: 0,
-          failedPayments: 0,
-          refunds: 0,
-          todayRevenue: 0,
-          monthlyRevenue: 0,
-          totalOrders: totalCount,
-        };
-      }
+    if (needsFreshMetrics && Array.isArray(rawMetricsRows) && rawMetricsRows[0]) {
+      const m = rawMetricsRows[0];
+      metrics = {
+        todayOrders: Number(m.todayOrders) || 0,
+        pendingOrders: Number(m.pendingOrders) || 0,
+        paidOrders: Number(m.paidOrders) || 0,
+        processing: Number(m.processing) || 0,
+        packed: Number(m.packed) || 0,
+        shipped: Number(m.shipped) || 0,
+        delivered: Number(m.delivered) || 0,
+        pendingShipments: Number(m.pendingShipments) || 0,
+        codOrdersCount: Number(m.codOrdersCount) || 0,
+        codBalancePendingCount: Number(m.codBalancePendingCount) || 0,
+        failedPayments: Number(m.failedPayments) || 0,
+        refunds: Number(m.refunds) || 0,
+        todayRevenue: Number(m.todayRevenue) || 0,
+        monthlyRevenue: Number(m.monthlyRevenue) || 0,
+        totalOrders: totalCount,
+      };
+      cachedMetrics = metrics;
+      cachedMetricsTimestamp = now;
+    } else if (!metrics) {
+      metrics = {
+        todayOrders: 0,
+        pendingOrders: 0,
+        paidOrders: 0,
+        processing: 0,
+        packed: 0,
+        shipped: 0,
+        delivered: 0,
+        pendingShipments: 0,
+        codOrdersCount: 0,
+        codBalancePendingCount: 0,
+        failedPayments: 0,
+        refunds: 0,
+        todayRevenue: 0,
+        monthlyRevenue: 0,
+        totalOrders: totalCount,
+      };
     } else {
       metrics = { ...metrics, totalOrders: totalCount };
     }

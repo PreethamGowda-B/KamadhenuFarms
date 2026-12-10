@@ -433,11 +433,13 @@ export default function AdminOrdersPage() {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {loading ? (
-                  <tr>
-                    <td colSpan={10} className="py-12 text-center text-stone-400">
-                      Loading orders...
-                    </td>
-                  </tr>
+                  Array.from({ length: 5 }).map((_, idx) => (
+                    <tr key={`skeleton-${idx}`} className="animate-pulse">
+                      <td colSpan={10} className="py-3.5 px-4">
+                        <div className="h-4 bg-stone-200/70 rounded-md w-full" />
+                      </td>
+                    </tr>
+                  ))
                 ) : orders.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="py-12 text-center text-stone-500">
