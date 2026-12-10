@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { GalleryLightboxSection } from '@/components/home/GalleryLightboxSection';
+import { FloatingFarmReel } from '@/components/home/FloatingFarmReel';
 
 export default function RootHomePage() {
   const htmlPath = path.join(process.cwd(), 'index.html');
@@ -39,6 +40,7 @@ export default function RootHomePage() {
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
+      <FloatingFarmReel />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
       <script src="/script.js?v=20261210_v91" defer />
     </>
