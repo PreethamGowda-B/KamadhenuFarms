@@ -282,7 +282,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
   it('reuses existing unpaid order & Cashfree session on retry without creating duplicate orders', async () => {
     const order = makePendingOrder({
       paymentStatus: 'FAILED',
-      total: 1498,
+      total: 1698,
       items: [
         {
           id: 'oi_1',
@@ -290,8 +290,8 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
           productNameSnapshot: 'Pure Raw Honey',
           weightVariant: '1kg',
           quantity: 2,
-          unitPrice: 749,
-          totalPrice: 1498,
+          unitPrice: 849,
+          totalPrice: 1698,
         },
       ],
     });

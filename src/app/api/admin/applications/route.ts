@@ -26,20 +26,104 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const { searchParams } = new URL(req.url);
+  const statusFilter = searchParams.get('status')?.trim().toUpperCase() || '';
+  const search = searchParams.get('search')?.trim() || '';
+  const limitParam = parseInt(searchParams.get('limit') || '100', 10);
+  const limit = Math.min(Math.max(1, isNaN(limitParam) ? 100 : limitParam), 250);
+
   let apps: ApplicationRecord[] = [];
-
-  // Query PostgreSQL via Prisma if DATABASE_URL is set
-  // NOTE: onboardingDocuments are NOT included here on purpose — they are heavy
-  // and only needed on individual candidate profile pages (/api/admin/applications/[id]/documents)
   let isDbQueried = false;
+  let metrics = {
+    total: 0,
+    today: 0,
+    shortlisted: 0,
+    hired: 0,
+    rejected: 0,
+    conversionRate: 0,
+  };
 
   // Query PostgreSQL via Prisma if DATABASE_URL is set
+  // NOTE: onboardingDocuments and heavy base64 URLs are excluded here for fast list rendering
   if (process.env.DATABASE_URL) {
     try {
-      const dbApps = await prisma.application.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: { notes: true },
-      });
+      const where: any = {};
+      if (statusFilter && statusFilter !== 'ALL') {
+        if (statusFilter === 'HIRED') {
+          where.status = { in: ['HIRED', 'SELECTED'] };
+        } else {
+          where.status = statusFilter;
+        }
+      }
+      if (search) {
+        where.OR = [
+          { fullName: { contains: search, mode: 'insensitive' } },
+          { applicationNo: { contains: search, mode: 'insensitive' } },
+          { mobileNumber: { contains: search } },
+          { email: { contains: search, mode: 'insensitive' } },
+          { city: { contains: search, mode: 'insensitive' } },
+        ];
+      }
+
+      const nowDate = new Date();
+      const startOfToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+
+      const [dbApps, statusGroups, todayCount] = await Promise.all([
+        prisma.application.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          take: limit,
+          select: {
+            id: true,
+            applicationNo: true,
+            fullName: true,
+            mobileNumber: true,
+            whatsAppNumber: true,
+            email: true,
+            gender: true,
+            age: true,
+            city: true,
+            state: true,
+            pinCode: true,
+            hasBike: true,
+            hasDrivingLicense: true,
+            salesExperience: true,
+            currentOccupation: true,
+            languagesKnown: true,
+            preferredSalesArea: true,
+            whyJoin: true,
+            status: true,
+            role: true,
+            rating: true,
+            interviewDate: true,
+            interviewTime: true,
+            interviewLocation: true,
+            interviewLink: true,
+            workingTerritory: true,
+            joiningDate: true,
+            hiringEmailStatus: true,
+            createdAt: true,
+            updatedAt: true,
+            notes: {
+              select: {
+                id: true,
+                author: true,
+                content: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+            },
+          },
+        }),
+        prisma.application.groupBy({
+          by: ['status'],
+          _count: { id: true },
+        }),
+        prisma.application.count({
+          where: { createdAt: { gte: startOfToday } },
+        }),
+      ]);
 
       apps = dbApps.map((a) => ({
         ...a,
@@ -51,6 +135,23 @@ export async function GET(req: NextRequest) {
         updatedAt: a.updatedAt ? new Date(a.updatedAt).toISOString() : new Date().toISOString(),
       })) as unknown as ApplicationRecord[];
 
+      const statusCounts: Record<string, number> = {};
+      let totalAll = 0;
+      for (const g of statusGroups) {
+        statusCounts[g.status] = g._count.id;
+        totalAll += g._count.id;
+      }
+
+      const hiredCount = (statusCounts['SELECTED'] || 0) + (statusCounts['HIRED'] || 0);
+      metrics = {
+        total: totalAll,
+        today: todayCount,
+        shortlisted: (statusCounts['INTERVIEW_SCHEDULED'] || 0) + (statusCounts['REVIEWED'] || 0),
+        hired: hiredCount,
+        rejected: statusCounts['REJECTED'] || 0,
+        conversionRate: totalAll > 0 ? Math.round((hiredCount / totalAll) * 100) : 0,
+      };
+
       isDbQueried = true;
     } catch (e) {
       console.error('Prisma query failed, falling back to local store:', e);
@@ -59,29 +160,22 @@ export async function GET(req: NextRequest) {
 
   if (!isDbQueried && apps.length === 0) {
     apps = getApplicationsStore().map((a) => ({ ...a, notes: a.notes ?? [] }));
+    const total = apps.length;
+    const hired = apps.filter((a) => a.status === 'SELECTED' || a.status === 'HIRED').length;
+    metrics = {
+      total,
+      today: apps.filter((a) => new Date(a.createdAt).toDateString() === new Date().toDateString()).length,
+      shortlisted: apps.filter((a) => a.status === 'INTERVIEW_SCHEDULED' || a.status === 'REVIEWED').length,
+      hired,
+      rejected: apps.filter((a) => a.status === 'REJECTED').length,
+      conversionRate: total > 0 ? Math.round((hired / total) * 100) : 0,
+    };
   }
-
-  // Compute live dynamic statistics directly from database
-  const total = apps.length;
-  const today = apps.filter(
-    (a) => new Date(a.createdAt).toDateString() === new Date().toDateString()
-  ).length;
-  const shortlisted = apps.filter((a) => a.status === 'INTERVIEW_SCHEDULED' || a.status === 'REVIEWED').length;
-  const hired = apps.filter((a) => a.status === 'SELECTED' || a.status === 'HIRED').length;
-  const rejected = apps.filter((a) => a.status === 'REJECTED').length;
-  const conversionRate = total > 0 ? Math.round((hired / total) * 100) : 0;
 
   return NextResponse.json({
     success: true,
     data: apps,
-    metrics: {
-      total,
-      today,
-      shortlisted,
-      hired,
-      rejected,
-      conversionRate,
-    },
+    metrics,
   });
 }
 
@@ -144,79 +238,87 @@ export async function PATCH(req: NextRequest) {
     if (updated && status) {
       logAdminAction(author || 'admin@kamadhenuhoneyfarms.in', `STATUS_CHANGE_${status}`, id, `New Status: ${status}`, ip);
 
-      // Dispatches on Status Changes
+      // Dispatches on Status Changes (parallelized with bounded timeout so UI never hangs >5s)
       if (status === 'HIRED' || status === 'SELECTED') {
         const isAlreadySent = updated.hiringEmailStatus === 'SENT';
-        let emailDelivered = false;
 
-        if (!isAlreadySent) {
-          try {
-            const emailHtml = getHiredSelectionTemplate(updated.fullName, updated.applicationNo);
-            const emailResult = await sendEmail({
+        const emailTask = !isAlreadySent
+          ? sendEmail({
               to: updated.email,
               subject: `Congratulations! Selected as Sales Executive (Field Sales) - Kamadhenu Honey Farms (${updated.applicationNo})`,
-              html: emailHtml,
-            });
+              html: getHiredSelectionTemplate(updated.fullName, updated.applicationNo),
+            })
+              .then(async (emailResult) => {
+                if (process.env.DATABASE_URL) {
+                  await (prisma as any).application
+                    .update({
+                      where: { id },
+                      data: {
+                        hiringEmailStatus: emailResult.success ? 'SENT' : 'FAILED',
+                        hiringEmailSentAt: emailResult.success ? new Date() : null,
+                      },
+                    })
+                    .catch(() => {});
+                }
+              })
+              .catch((mailErr) => console.error('Failed to send hiring confirmation email:', mailErr))
+          : Promise.resolve();
 
-            emailDelivered = emailResult.success;
-
-            if (process.env.DATABASE_URL) {
-              try {
-                await (prisma as any).application.update({
-                  where: { id },
-                  data: {
-                    hiringEmailStatus: emailDelivered ? 'SENT' : 'FAILED',
-                    hiringEmailSentAt: emailDelivered ? new Date() : null,
-                  },
-                });
-              } catch (e) {}
-            }
-          } catch (mailErr) {
-            console.error('Failed to send hiring confirmation email:', mailErr);
-          }
-        }
-
-        const waRes = await sendWhatsAppMessage({
+        const waTask = sendWhatsAppMessage({
           to: updated.whatsAppNumber || updated.mobileNumber,
           name: updated.fullName,
           type: 'HIRED',
-        });
-        updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED');
+        })
+          .then((waRes) => updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED'))
+          .catch(() => {});
 
+        await Promise.race([
+          Promise.allSettled([emailTask, waTask]),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
       } else if (status === 'REJECTED') {
-        const emailHtml = getPoliteRejectionTemplate(updated.fullName, updated.applicationNo);
-        await sendEmail({
+        const emailTask = sendEmail({
           to: updated.email,
           subject: `Update regarding your Sales Agent Application - Kamadhenu Honey Farms (${updated.applicationNo})`,
-          html: emailHtml,
-        });
+          html: getPoliteRejectionTemplate(updated.fullName, updated.applicationNo),
+        }).catch(() => {});
 
-        const waRes = await sendWhatsAppMessage({
+        const waTask = sendWhatsAppMessage({
           to: updated.whatsAppNumber || updated.mobileNumber,
           name: updated.fullName,
           type: 'REJECTED',
-        });
-        updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED');
+        })
+          .then((waRes) => updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED'))
+          .catch(() => {});
 
+        await Promise.race([
+          Promise.allSettled([emailTask, waTask]),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
       } else if (status === 'INTERVIEW_SCHEDULED') {
         const dateStr = interviewDate || 'To be confirmed';
         const timeStr = interviewTime || 'To be confirmed';
         const locStr = interviewLocation || interviewLink || 'Phone Interview Call';
 
-        const emailHtml = getInterviewScheduleTemplate(updated.fullName, updated.applicationNo, dateStr, timeStr, locStr);
-        await sendEmail({
+        const emailTask = sendEmail({
           to: updated.email,
           subject: `Phone Interview Invitation - Kamadhenu Honey Farms (${updated.applicationNo})`,
-          html: emailHtml,
-        });
+          html: getInterviewScheduleTemplate(updated.fullName, updated.applicationNo, dateStr, timeStr, locStr),
+        }).catch(() => {});
 
-        const waRes = await sendWhatsAppMessage({
+        const waTask = sendWhatsAppMessage({
           to: updated.whatsAppNumber || updated.mobileNumber,
           name: updated.fullName,
           type: 'INTERVIEW_SCHEDULED',
           details: { interviewDate: dateStr, interviewTime: timeStr, location: locStr },
-        });
-        updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED');
+        })
+          .then((waRes) => updateApplicationWhatsAppStatusStore(id, waRes.success ? 'SENT' : 'FAILED'))
+          .catch(() => {});
+
+        await Promise.race([
+          Promise.allSettled([emailTask, waTask]),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
       }
     }
 

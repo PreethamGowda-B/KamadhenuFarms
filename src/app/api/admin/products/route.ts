@@ -86,41 +86,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const results = [];
+    const results = await Promise.all(
+      itemsToUpdate.map(async (item) => {
+        const validStatuses = ['IN_STOCK', 'OUT_OF_STOCK', 'RESTOCKING_SOON'];
+        const stockStatus = validStatuses.includes(item.stockStatus) ? item.stockStatus : 'IN_STOCK';
+        const restockDays = Number(item.restockDays) || 3;
+        const restockNote = (item.restockNote || `Stock will be restocked within ${restockDays} days`).trim();
+        const badgeText = (item.badgeText || (stockStatus === 'RESTOCKING_SOON' ? `Restocking in ${restockDays} days` : 'In Stock')).trim();
+        const canPreorder = Boolean(item.canPreorder);
 
-    for (const item of itemsToUpdate) {
-      const validStatuses = ['IN_STOCK', 'OUT_OF_STOCK', 'RESTOCKING_SOON'];
-      const stockStatus = validStatuses.includes(item.stockStatus) ? item.stockStatus : 'IN_STOCK';
-      const restockDays = Number(item.restockDays) || 3;
-      const restockNote = (item.restockNote || `Stock will be restocked within ${restockDays} days`).trim();
-      const badgeText = (item.badgeText || (stockStatus === 'RESTOCKING_SOON' ? `Restocking in ${restockDays} days` : 'In Stock')).trim();
-      const canPreorder = Boolean(item.canPreorder);
+        const productName = PRODUCTS[item.id]?.name || item.id;
 
-      const productName = PRODUCTS[item.id]?.name || item.id;
-
-      const record = await prisma.productInventory.upsert({
-        where: { id: item.id },
-        update: {
-          name: productName,
-          stockStatus,
-          restockDays,
-          restockNote,
-          badgeText,
-          canPreorder,
-        },
-        create: {
-          id: item.id,
-          name: productName,
-          stockStatus,
-          restockDays,
-          restockNote,
-          badgeText,
-          canPreorder,
-        },
-      });
-
-      results.push(record);
-    }
+        return prisma.productInventory.upsert({
+          where: { id: item.id },
+          update: {
+            name: productName,
+            stockStatus,
+            restockDays,
+            restockNote,
+            badgeText,
+            canPreorder,
+          },
+          create: {
+            id: item.id,
+            name: productName,
+            stockStatus,
+            restockDays,
+            restockNote,
+            badgeText,
+            canPreorder,
+          },
+        });
+      })
+    );
 
     return NextResponse.json({
       success: true,

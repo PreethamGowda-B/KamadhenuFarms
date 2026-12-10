@@ -40,6 +40,7 @@ export async function sendWhatsAppMessage({ to, name, type, details }: WhatsAppP
           type: 'text',
           text: { body: messageText },
         }),
+        signal: AbortSignal.timeout(5000),
       });
 
       const resJson = await response.json();

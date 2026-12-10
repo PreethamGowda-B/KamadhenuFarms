@@ -173,8 +173,8 @@ function initKamadhenuApp() {
       highlights: ['Raw & Pure', 'Zero Sugar', 'Live Enzymes'],
       prices: {
         '250g': 250,
-        '500g': 399,
-        '1kg': 749
+        '500g': 449,
+        '1kg': 849
       },
       image: 'assets/raw_honey.jpg',
       images: [
@@ -210,9 +210,9 @@ function initKamadhenuApp() {
       ],
       highlights: ['Premium Nuts', 'High Protein', 'Immunity Boost'],
       prices: {
-        '250g': 399,
-        '500g': 599,
-        '1kg': 999
+        '250g': 449,
+        '500g': 699,
+        '1kg': 1199
       },
       image: 'assets/dry_fruits_honey_details.jpg',
       images: [
@@ -248,7 +248,7 @@ function initKamadhenuApp() {
       ],
       highlights: ['Jar-Built Comb', 'Untouched', '100% Edible'],
       prices: {
-        '500g': 599
+        '500g': 749
       },
       image: 'assets/ChatGPT Image Jun 13, 2026, 07_29_45 PM.png',
       images: [
@@ -286,7 +286,7 @@ function initKamadhenuApp() {
       ],
       highlights: ['Hive Fresh', 'Propolis Rich', 'Pure Wax Comb'],
       prices: {
-        '500g': 899
+        '500g': 1199
       },
       image: 'assets/ChatGPT Image Jun 13, 2026, 07_39_22 PM.png',
       images: [
@@ -929,29 +929,26 @@ function initKamadhenuApp() {
 
         let recId = 'p1';
         let recSize = '250g';
-        let recPrice = 250;
         let recName = 'Pure Raw Honey';
         let recImg = 'assets/raw_honey.jpg';
 
         if (hasP1 && !hasP2) {
           recId = 'p2';
           recSize = '250g';
-          recPrice = 399;
           recName = 'Dry Fruits Honey';
           recImg = 'assets/dry_fruits_honey_details.jpg';
         } else if (remaining <= 250) {
           recId = 'p1';
           recSize = '250g';
-          recPrice = 250;
           recName = 'Pure Raw Honey';
           recImg = 'assets/raw_honey.jpg';
         } else {
           recId = 'p1';
           recSize = '500g';
-          recPrice = 399;
           recName = 'Pure Raw Honey';
           recImg = 'assets/raw_honey.jpg';
         }
+        const recPrice = (productDatabase[recId]?.prices?.[recSize]) || 250;
 
         cartUpsellContainer.style.display = 'block';
         cartUpsellContainer.innerHTML = `
@@ -1979,8 +1976,8 @@ function initKamadhenuApp() {
       productCard.id = `product-${product.id}`;
       productCard.dataset.productId = product.id;
 
-      // Select ₹399 variant as default active size if available (Pure Honey 500g, Dry Fruits 250g)
-      const defaultSize = Object.entries(product.prices).find(([_, pr]) => pr === 399)?.[0] || Object.keys(product.prices)[0] || '500g';
+      // Select ₹449 variant as default active size if available (Pure Honey 500g, Dry Fruits 250g)
+      const defaultSize = Object.entries(product.prices).find(([_, pr]) => pr === 449)?.[0] || Object.keys(product.prices)[0] || '500g';
       const sizePrice = product.prices[defaultSize];
 
       const hasGallery = product.images && product.images.length > 0;
@@ -2076,25 +2073,42 @@ function initKamadhenuApp() {
         `;
       }
 
-      // Feature highlights bullets
+      // Expandable Artisanal Highlights (collapsed by default for compact cards)
       const featuresHtml = (product.features && product.features.length > 0) ? `
-        <div class="product-features-panel">
-          <div class="features-panel-heading">
-            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+        <div class="product-details-accordion">
+          <button
+            type="button"
+            class="product-details-toggle"
+            aria-expanded="false"
+            aria-controls="product-details-${product.id}"
+          >
+            <span class="product-details-toggle-label">Explore Product Details</span>
+            <svg class="product-details-chevron" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
             </svg>
-            <span>Artisanal Highlights</span>
+          </button>
+          <div id="product-details-${product.id}" class="product-details-collapse" hidden>
+            <div class="product-details-collapse-inner">
+              <div class="product-features-panel">
+                <div class="features-panel-heading">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                  </svg>
+                  <span>Artisanal Highlights</span>
+                </div>
+                <ul class="product-features-list">
+                  ${product.features.map(f => `
+                    <li>
+                      <svg class="feature-check-svg" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
+                      </svg>
+                      <span>${f}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            </div>
           </div>
-          <ul class="product-features-list">
-            ${product.features.map(f => `
-              <li>
-                <svg class="feature-check-svg" xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd" />
-                </svg>
-                <span>${f}</span>
-              </li>
-            `).join('')}
-          </ul>
         </div>
       ` : '';
 
@@ -2267,6 +2281,38 @@ function initKamadhenuApp() {
             switchImage(idx);
             if (cardIsVisible) startAutoSlide();
           });
+        });
+      }
+
+      // Independent per-card "Explore Product Details" expand/collapse
+      const detailsAccordion = productCard.querySelector('.product-details-accordion');
+      const detailsToggleBtn = productCard.querySelector('.product-details-toggle');
+      const detailsCollapseEl = productCard.querySelector('.product-details-collapse');
+      if (detailsAccordion && detailsToggleBtn && detailsCollapseEl) {
+        detailsToggleBtn.addEventListener('click', () => {
+          const isExpanded = detailsToggleBtn.getAttribute('aria-expanded') === 'true';
+          const nextExpanded = !isExpanded;
+          detailsToggleBtn.setAttribute('aria-expanded', String(nextExpanded));
+          if (nextExpanded) {
+            detailsCollapseEl.hidden = false;
+            requestAnimationFrame(() => {
+              detailsAccordion.classList.add('is-expanded');
+            });
+          } else {
+            detailsAccordion.classList.remove('is-expanded');
+            const onTransitionEnd = (ev) => {
+              if (ev.target === detailsCollapseEl && detailsToggleBtn.getAttribute('aria-expanded') === 'false') {
+                detailsCollapseEl.hidden = true;
+              }
+            };
+            detailsCollapseEl.addEventListener('transitionend', onTransitionEnd, { once: true });
+            // Fallback in case reduced motion disables CSS transitions
+            setTimeout(() => {
+              if (detailsToggleBtn.getAttribute('aria-expanded') === 'false') {
+                detailsCollapseEl.hidden = true;
+              }
+            }, 320);
+          }
         });
       }
 

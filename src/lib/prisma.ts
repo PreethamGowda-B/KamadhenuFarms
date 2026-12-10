@@ -27,7 +27,7 @@ function getSanitizedDatabaseUrl(): string | undefined {
       url += (url.includes('?') ? '&' : '?') + 'pgbouncer=true';
     }
     if (!url.includes('connection_limit=')) {
-      url += '&connection_limit=5&pool_timeout=20';
+      url += '&connection_limit=10&pool_timeout=10';
     }
   }
 

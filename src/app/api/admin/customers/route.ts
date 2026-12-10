@@ -33,31 +33,26 @@ export async function GET(req: NextRequest) {
       prisma.customer.count({ where }),
       prisma.customer.findMany({
         where,
-        include: {
+        select: {
+          id: true,
+          name: true,
+          mobile: true,
+          email: true,
+          createdAt: true,
           orders: {
             select: {
-              id: true,
               orderNumber: true,
               total: true,
-              paymentStatus: true,
               orderStatus: true,
               createdAt: true,
             },
             orderBy: { createdAt: 'desc' },
           },
-          addresses: {
+          _count: {
             select: {
-              id: true,
-              city: true,
-              state: true,
-              pincode: true,
-            },
-          },
-          referralRewards: {
-            select: {
-              id: true,
-              rewardCode: true,
-              isUsed: true,
+              orders: true,
+              addresses: true,
+              referralRewards: true,
             },
           },
         },
@@ -80,12 +75,12 @@ export async function GET(req: NextRequest) {
         mobile: c.mobile,
         email: c.email,
         createdAt: c.createdAt.toISOString(),
-        totalOrders: c.orders.length,
+        totalOrders: c._count.orders,
         lifetimeSpend: Math.round(lifetimeSpend),
         lastOrderDate: lastOrder ? lastOrder.createdAt.toISOString() : null,
         lastOrderNumber: lastOrder ? lastOrder.orderNumber : null,
-        addressesCount: c.addresses.length,
-        referralRewardsCount: c.referralRewards.length,
+        addressesCount: c._count.addresses,
+        referralRewardsCount: c._count.referralRewards,
       };
     });
 

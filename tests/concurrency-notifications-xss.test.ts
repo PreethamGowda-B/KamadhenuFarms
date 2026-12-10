@@ -152,7 +152,7 @@ describe('Dual-Customer Concurrency, Notification Isolation, Unassigned-Shop BOL
       }),
     });
 
-    // Customer B (Bangalore COD, odd total test: p2 1kg x1 = 999 -> subtotal >= 999 -> Karnataka free shipping = 0 -> finalTotal 999 -> 50% COD advance = ceil(499.5)=500, remaining = 499)
+    // Customer B (Bangalore COD, odd total test: p2 1kg x1 = 1199 -> subtotal >= 999 -> Karnataka free shipping = 0 -> finalTotal 1199 -> 50% COD advance = ceil(599.5)=600, remaining = 599)
     const reqB = new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/create-order', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
@@ -178,18 +178,18 @@ describe('Dual-Customer Concurrency, Notification Isolation, Unassigned-Shop BOL
 
     expect(bodyA.orderNumber).not.toBe(bodyB.orderNumber);
     expect(bodyA.orderId).not.toBe(bodyB.orderId);
-    expect(bodyA.subtotal).toBe(798);
+    expect(bodyA.subtotal).toBe(898);
     expect(bodyA.shippingFee).toBe(215);
-    expect(bodyA.finalTotal).toBe(1013);
-    expect(bodyA.advanceAmount).toBe(1013);
+    expect(bodyA.finalTotal).toBe(1113);
+    expect(bodyA.advanceAmount).toBe(1113);
     expect(bodyA.codRemainingAmount).toBe(0);
 
-    // Odd-rupee COD split: ceil(999 * 0.5) = 500, remaining = 499
-    expect(bodyB.subtotal).toBe(999);
+    // Odd-rupee COD split: ceil(1199 * 0.5) = 600, remaining = 599
+    expect(bodyB.subtotal).toBe(1199);
     expect(bodyB.shippingFee).toBe(0);
-    expect(bodyB.finalTotal).toBe(999);
-    expect(bodyB.advanceAmount).toBe(500);
-    expect(bodyB.codRemainingAmount).toBe(499);
+    expect(bodyB.finalTotal).toBe(1199);
+    expect(bodyB.advanceAmount).toBe(600);
+    expect(bodyB.codRemainingAmount).toBe(599);
 
     const dbA = persistedOrders.find((o) => o.orderNumber === bodyA.orderNumber);
     const dbB = persistedOrders.find((o) => o.orderNumber === bodyB.orderNumber);

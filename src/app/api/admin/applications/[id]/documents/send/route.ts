@@ -86,69 +86,74 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       isAuthActive: candidate.isAuthActive !== false,
     };
 
-    const emailAttachments: Array<{ filename: string; content: string; contentType: string }> = [];
-
-    // Ensure all 7 documents are generated & approved
-    for (const d of docTypesList) {
-      let docHtml = '';
-      if (process.env.DATABASE_URL) {
-        try {
-          const existing = await (prisma as any).onboardingDocument.findFirst({
-            where: { applicationId: id, docType: d.key },
-            orderBy: { version: 'desc' },
-          });
-
-          if (existing) {
-            try {
-              const parsed = JSON.parse(existing.contentSnapshot);
-              docHtml = parsed.html || parsed.contentHtml || '';
-            } catch (pErr) {}
-            
-            // Mark existing draft document as APPROVED & SENT
-            await (prisma as any).onboardingDocument.update({
-              where: { id: existing.id },
-              data: { status: 'SENT', sentAt: new Date() },
-            });
-          }
-
-          if (!docHtml) {
-            const documentNo = `DOC-${candidate.applicationNo}-${d.key.replace(/_/g, '').substring(0, 5)}-V1`;
-            const dSnapshot = { ...snapshotData, documentNo };
-            docHtml = generateDocumentHtml(d.key, dSnapshot);
-
-            await (prisma as any).onboardingDocument.create({
-              data: {
-                applicationId: id,
-                docType: d.key,
-                documentNo,
-                title: d.title,
-                version: 1,
-                status: 'SENT',
-                validFrom: validFromStr,
-                validUntil: validUntilStr,
-                contentSnapshot: JSON.stringify({ snapshotData: dSnapshot, html: docHtml }),
-                createdBy: session.email,
-                approvedBy: session.email,
-                approvedAt: new Date(),
-                sentAt: new Date(),
-              },
-            });
-          }
-        } catch (e) {
-          console.error(`Error processing docType ${d.key}:`, e);
-        }
+    // Index already-loaded onboardingDocuments by highest version per docType
+    const existingByDocType = new Map<string, any>();
+    for (const doc of candidate.onboardingDocuments || []) {
+      const prev = existingByDocType.get(doc.docType);
+      if (!prev || (doc.version || 0) > (prev.version || 0)) {
+        existingByDocType.set(doc.docType, doc);
       }
-
-      if (!docHtml) {
-        docHtml = generateDocumentHtml(d.key, snapshotData);
-      }
-
-      emailAttachments.push({
-        filename: d.filename,
-        content: docHtml,
-        contentType: 'text/html',
-      });
     }
+
+    // Ensure all 7 documents are generated & approved in parallel
+    const emailAttachments = await Promise.all(
+      docTypesList.map(async (d) => {
+        let docHtml = '';
+        if (process.env.DATABASE_URL) {
+          try {
+            const existing = existingByDocType.get(d.key);
+
+            if (existing) {
+              try {
+                const parsed = JSON.parse(existing.contentSnapshot);
+                docHtml = parsed.html || parsed.contentHtml || '';
+              } catch (pErr) {}
+
+              await (prisma as any).onboardingDocument.update({
+                where: { id: existing.id },
+                data: { status: 'SENT', sentAt: new Date() },
+              });
+            }
+
+            if (!docHtml) {
+              const documentNo = `DOC-${candidate.applicationNo}-${d.key.replace(/_/g, '').substring(0, 5)}-V1`;
+              const dSnapshot = { ...snapshotData, documentNo };
+              docHtml = generateDocumentHtml(d.key, dSnapshot);
+
+              await (prisma as any).onboardingDocument.create({
+                data: {
+                  applicationId: id,
+                  docType: d.key,
+                  documentNo,
+                  title: d.title,
+                  version: 1,
+                  status: 'SENT',
+                  validFrom: validFromStr,
+                  validUntil: validUntilStr,
+                  contentSnapshot: JSON.stringify({ snapshotData: dSnapshot, html: docHtml }),
+                  createdBy: session.email,
+                  approvedBy: session.email,
+                  approvedAt: new Date(),
+                  sentAt: new Date(),
+                },
+              });
+            }
+          } catch (e) {
+            console.error(`Error processing docType ${d.key}:`, e);
+          }
+        }
+
+        if (!docHtml) {
+          docHtml = generateDocumentHtml(d.key, snapshotData);
+        }
+
+        return {
+          filename: d.filename,
+          content: docHtml,
+          contentType: 'text/html',
+        };
+      })
+    );
 
     const emailHtml = `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #F8F5EF; padding: 30px; color: #2E2E2E;">

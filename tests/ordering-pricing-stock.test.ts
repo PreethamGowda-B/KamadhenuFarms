@@ -167,7 +167,7 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
       cf_order_id: 'cf_123',
     });
 
-    // p1 (Pure Raw Honey 1kg) = Rs 749 * 2 = Rs 1498. Total >= Rs 999 in Karnataka -> Free shipping (0).
+    // p1 (Pure Raw Honey 1kg) = Rs 849 * 2 = Rs 1698. Total >= Rs 999 in Karnataka -> Free shipping (0).
     const req = new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.14' },
@@ -181,15 +181,15 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
     const res = await createOrderPost(req);
     expect(res.status).toBe(200);
     const data = await res.json();
-    // Server must compute 1498 instead of tampered 1
-    expect(data.amount).toBe(1498);
-    expect(data.finalTotal).toBe(1498);
+    // Server must compute 1698 instead of tampered 1
+    expect(data.amount).toBe(1698);
+    expect(data.finalTotal).toBe(1698);
     expect(data.orderAccessToken).toBeTruthy();
 
-    // Cashfree order created for 1498
+    // Cashfree order created for 1698
     expect(createCashfreeOrderMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        orderAmount: 1498,
+        orderAmount: 1698,
         orderCurrency: 'INR',
       })
     );
@@ -319,7 +319,7 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
     });
     const weightRes = await validateDiscountOrReferralCode(
       'MIN2KG',
-      749,
+      849,
       [{ productId: 'p1', weightVariant: '1kg', quantity: 1 }]
     );
     expect(weightRes.valid).toBe(false);

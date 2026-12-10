@@ -55,7 +55,7 @@ export default function AdminOrdersPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 25, totalCount: 0, totalPages: 1 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const fetchOrders = async (silent = false) => {
+  const fetchOrders = async (silent = false, signal?: AbortSignal) => {
     try {
       if (!silent) {
         setLoading(true);
@@ -69,7 +69,7 @@ export default function AdminOrdersPage() {
         page: String(page),
         limit: '25',
       });
-      const res = await fetch(`/api/admin/orders?${params.toString()}`);
+      const res = await fetch(`/api/admin/orders?${params.toString()}`, { signal });
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
           window.location.href = '/admin/login?from=/admin/orders';
@@ -86,6 +86,7 @@ export default function AdminOrdersPage() {
         throw new Error(data.message || 'Failed to load orders');
       }
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.error('Failed to load orders', err);
       // Keep existing orders in memory so the list NEVER vanishes!
       setErrorMessage('Could not refresh orders in background. Showing last saved records.');
@@ -96,8 +97,16 @@ export default function AdminOrdersPage() {
   };
 
   useEffect(() => {
-    fetchOrders(false);
-  }, [statusFilter, page]);
+    const controller = new AbortController();
+    const delayMs = search ? 280 : 0;
+    const timer = setTimeout(() => {
+      fetchOrders(false, controller.signal);
+    }, delayMs);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [statusFilter, page, search]);
 
   // Background auto-refresh every 45s without wiping the screen
   useEffect(() => {

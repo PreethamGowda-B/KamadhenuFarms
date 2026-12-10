@@ -47,11 +47,12 @@ export default function AdminCustomersPage() {
   const [customerDetail, setCustomerDetail] = useState<any | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const fetchCustomers = async (query = search, targetPage = page) => {
+  const fetchCustomers = async (query = search, targetPage = page, signal?: AbortSignal) => {
     try {
       setLoading(true);
       const res = await fetch(
-        `/api/admin/customers?search=${encodeURIComponent(query)}&page=${targetPage}&limit=25`
+        `/api/admin/customers?search=${encodeURIComponent(query)}&page=${targetPage}&limit=25`,
+        { signal }
       );
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
@@ -64,7 +65,8 @@ export default function AdminCustomersPage() {
         setCustomers(data.customers || []);
         setPagination(data.pagination || { total: 0, totalPages: 1 });
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
       console.error('Error loading customers:', e);
     } finally {
       setLoading(false);
@@ -72,8 +74,16 @@ export default function AdminCustomersPage() {
   };
 
   useEffect(() => {
-    fetchCustomers(search, page);
-  }, [page]);
+    const controller = new AbortController();
+    const delayMs = search ? 280 : 0;
+    const timer = setTimeout(() => {
+      fetchCustomers(search, page, controller.signal);
+    }, delayMs);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [page, search]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +118,7 @@ export default function AdminCustomersPage() {
   const avgSpend = customers.length ? Math.round(totalRevenue / customers.length) : 0;
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

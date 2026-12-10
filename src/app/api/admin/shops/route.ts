@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Compute Summary Dashboard KPI metrics directly from database
+    // Compute Summary Dashboard KPI metrics & sales executives in parallel
     let activeShops = 0;
     let followUpsDue = 0;
     let overdue = 0;
@@ -111,12 +111,21 @@ export async function GET(req: NextRequest) {
     let kgSoldThisMonth = 0;
     let repeatCustomers = 0;
     let totalKgSold = 0;
+    let salesExecutives: any[] = [];
 
     if (process.env.DATABASE_URL) {
       try {
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-        const [allShopsCount, dueCount, overdueCount, monthOrders] = await Promise.all([
+        const [
+          allShopsCount,
+          dueCount,
+          overdueCount,
+          monthOrdersAgg,
+          repeatShops,
+          totalKgAggregate,
+          execRows,
+        ] = await Promise.all([
           (prisma as any).shop.count({ where: { status: { in: ['ACTIVE', 'ORDER_CONFIRMED', 'FOLLOW_UP_DUE', 'WAITING_FOR_RESPONSE'] } } }),
           (prisma as any).shop.count({
             where: {
@@ -128,9 +137,29 @@ export async function GET(req: NextRequest) {
               nextFollowUpDate: { lt: startOfToday },
             },
           }),
-          (prisma as any).shopOrder.findMany({
+          (prisma as any).shopOrder.aggregate({
             where: {
               orderDate: { gte: startOfMonth },
+            },
+            _count: { id: true },
+            _sum: { kg: true },
+          }),
+          (prisma as any).shop.count({
+            where: { totalOrders: { gte: 2 } },
+          }),
+          (prisma as any).shop.aggregate({
+            _sum: { totalKgPurchased: true },
+          }),
+          (prisma as any).application.findMany({
+            where: {
+              status: { in: ['HIRED', 'SELECTED'] },
+            },
+            select: {
+              id: true,
+              fullName: true,
+              mobileNumber: true,
+              city: true,
+              workingTerritory: true,
             },
           }),
         ]);
@@ -138,40 +167,14 @@ export async function GET(req: NextRequest) {
         activeShops = allShopsCount;
         followUpsDue = dueCount;
         overdue = overdueCount;
-        ordersThisMonth = monthOrders.length;
-        kgSoldThisMonth = monthOrders.reduce((sum: number, o: any) => sum + (o.kg || 0), 0);
-
-        const repeatShops = await (prisma as any).shop.count({
-          where: { totalOrders: { gte: 2 } },
-        });
+        ordersThisMonth = monthOrdersAgg._count?.id || 0;
+        kgSoldThisMonth = monthOrdersAgg._sum?.kg || 0;
         repeatCustomers = repeatShops;
-
-        const totalKgAggregate = await (prisma as any).shop.aggregate({
-          _sum: { totalKgPurchased: true },
-        });
         totalKgSold = totalKgAggregate._sum?.totalKgPurchased || 0;
+        salesExecutives = execRows || [];
       } catch (metricsErr) {
         console.error('Error computing shop metrics:', metricsErr);
       }
-    }
-
-    // Fetch Hired Sales Executives for dropdown filters
-    let salesExecutives: any[] = [];
-    if (process.env.DATABASE_URL) {
-      try {
-        salesExecutives = await (prisma as any).application.findMany({
-          where: {
-            status: { in: ['HIRED', 'SELECTED'] },
-          },
-          select: {
-            id: true,
-            fullName: true,
-            mobileNumber: true,
-            city: true,
-            workingTerritory: true,
-          },
-        });
-      } catch (execErr) {}
     }
 
     return NextResponse.json({

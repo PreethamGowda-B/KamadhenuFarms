@@ -24,101 +24,102 @@ export async function GET(req: NextRequest) {
       dateFilter = { gte: new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000) };
     }
 
-    // 1. Top Shops by Total Sales
-    const topShops = await prisma.shop.findMany({
-      take: 10,
-      orderBy: { totalPurchaseValue: 'desc' },
-      select: {
-        id: true,
-        shopCode: true,
-        shopName: true,
-        city: true,
-        area: true,
-        totalOrders: true,
-        totalKgPurchased: true,
-        totalPurchaseValue: true,
-        outstandingAmount: true,
-        salespersonSnapshotName: true,
-      },
-    });
-
-    // 2. Sales by Salesperson Aggregation
-    const salesBySalesperson = await prisma.shop.groupBy({
-      by: ['salespersonSnapshotName'],
-      _sum: {
-        totalPurchaseValue: true,
-        totalKgPurchased: true,
-        totalOrders: true,
-      },
-      _count: {
-        id: true,
-      },
-      orderBy: {
-        _sum: {
-          totalPurchaseValue: 'desc',
-        },
-      },
-    });
-
-    // 3. Sales by Product Items
-    const orderItems = await prisma.shopOrderItem.groupBy({
-      by: ['productName'],
-      _sum: {
-        quantity: true,
-        totalPrice: true,
-        kg: true,
-      },
-      orderBy: {
-        _sum: {
-          totalPrice: 'desc',
-        },
-      },
-    });
-
-    // 4. Shops by City / Region Distribution
-    const shopsByCity = await prisma.shop.groupBy({
-      by: ['city'],
-      _count: { id: true },
-      _sum: { totalPurchaseValue: true },
-      orderBy: { _count: { id: 'desc' } },
-      take: 8,
-    });
-
-    // 5. Inactive / At-Risk Shops (No orders for > 45 days)
     const fortyFiveDaysAgo = new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000);
-    const atRiskShops = await prisma.shop.findMany({
-      where: {
-        lastOrderDate: { lt: fortyFiveDaysAgo },
-        totalOrders: { gt: 0 },
-      },
-      take: 8,
-      orderBy: { lastOrderDate: 'asc' },
-      select: {
-        id: true,
-        shopCode: true,
-        shopName: true,
-        mobile: true,
-        city: true,
-        lastOrderDate: true,
-        totalPurchaseValue: true,
-        salespersonSnapshotName: true,
-      },
-    });
 
-    // 6. Overall Metrics
-    const totalShopsCount = await prisma.shop.count();
-    const repeatShopsCount = await prisma.shop.count({ where: { totalOrders: { gte: 2 } } });
+    const [
+      topShops,
+      salesBySalesperson,
+      orderItems,
+      shopsByCity,
+      atRiskShops,
+      totalShopsCount,
+      repeatShopsCount,
+      grandTotals,
+    ] = await Promise.all([
+      prisma.shop.findMany({
+        take: 10,
+        orderBy: { totalPurchaseValue: 'desc' },
+        select: {
+          id: true,
+          shopCode: true,
+          shopName: true,
+          city: true,
+          area: true,
+          totalOrders: true,
+          totalKgPurchased: true,
+          totalPurchaseValue: true,
+          outstandingAmount: true,
+          salespersonSnapshotName: true,
+        },
+      }),
+      prisma.shop.groupBy({
+        by: ['salespersonSnapshotName'],
+        _sum: {
+          totalPurchaseValue: true,
+          totalKgPurchased: true,
+          totalOrders: true,
+        },
+        _count: {
+          id: true,
+        },
+        orderBy: {
+          _sum: {
+            totalPurchaseValue: 'desc',
+          },
+        },
+      }),
+      prisma.shopOrderItem.groupBy({
+        by: ['productName'],
+        _sum: {
+          quantity: true,
+          totalPrice: true,
+          kg: true,
+        },
+        orderBy: {
+          _sum: {
+            totalPrice: 'desc',
+          },
+        },
+      }),
+      prisma.shop.groupBy({
+        by: ['city'],
+        _count: { id: true },
+        _sum: { totalPurchaseValue: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 8,
+      }),
+      prisma.shop.findMany({
+        where: {
+          lastOrderDate: { lt: fortyFiveDaysAgo },
+          totalOrders: { gt: 0 },
+        },
+        take: 8,
+        orderBy: { lastOrderDate: 'asc' },
+        select: {
+          id: true,
+          shopCode: true,
+          shopName: true,
+          mobile: true,
+          city: true,
+          lastOrderDate: true,
+          totalPurchaseValue: true,
+          salespersonSnapshotName: true,
+        },
+      }),
+      prisma.shop.count(),
+      prisma.shop.count({ where: { totalOrders: { gte: 2 } } }),
+      prisma.shop.aggregate({
+        _sum: {
+          totalPurchaseValue: true,
+          totalKgPurchased: true,
+          totalOrders: true,
+          outstandingAmount: true,
+          totalPaidAmount: true,
+        },
+      }),
+    ]);
+
     const reorderRate = totalShopsCount > 0 ? ((repeatShopsCount / totalShopsCount) * 100).toFixed(1) : '0';
-
-    const grandTotals = await prisma.shop.aggregate({
-      _sum: {
-        totalPurchaseValue: true,
-        totalKgPurchased: true,
-        totalOrders: true,
-        outstandingAmount: true,
-        totalPaidAmount: true,
-      },
-    });
 
     return NextResponse.json({
       success: true,

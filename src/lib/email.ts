@@ -20,6 +20,34 @@ function escapeEmailHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+let cachedTransporter: ReturnType<typeof nodemailer.createTransport> | null = null;
+let cachedTransportKey = '';
+
+function getEmailTransporter(
+  host: string,
+  port: number,
+  user: string,
+  pass: string
+): ReturnType<typeof nodemailer.createTransport> {
+  const key = `${host}:${port}:${user}`;
+  if (!cachedTransporter || cachedTransportKey !== key) {
+    cachedTransporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: false, // port 587 uses STARTTLS
+      requireTLS: true,
+      auth: { user, pass },
+      pool: true,
+      maxConnections: 3,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 8000,
+    });
+    cachedTransportKey = key;
+  }
+  return cachedTransporter;
+}
+
 export async function sendEmail({ to, subject, html, attachments }: EmailPayload): Promise<{ success: boolean; messageId?: string }> {
   const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const user = process.env.SMTP_USER;
@@ -27,13 +55,8 @@ export async function sendEmail({ to, subject, html, attachments }: EmailPayload
 
   if (host && user && pass) {
     try {
-      const transporter = nodemailer.createTransport({
-        host,
-        port: Number(process.env.SMTP_PORT) || 587,
-        secure: false, // port 587 uses STARTTLS
-        requireTLS: true,
-        auth: { user, pass },
-      });
+      const port = Number(process.env.SMTP_PORT) || 587;
+      const transporter = getEmailTransporter(host, port, user, pass);
 
       const info = await transporter.sendMail({
         from: `"Kamadhenu Honey Farms Recruitment" <${user}>`,
