@@ -9,10 +9,6 @@ export interface StaticCouponConfig {
 }
 
 export const STATIC_VALID_COUPONS: Record<string, StaticCouponConfig> = {
-  KAMADHENU10: { type: 'percent', value: 10 },
-  HONEY50: { type: 'fixed', value: 50 },
-  FREEPURE: { type: 'percent', value: 15 },
-  PREETHUGOWDA01: { type: 'percent', value: 10 },
   'KHF-OFF': { type: 'percent', value: 5, eligibleProductIds: ['p1', 'p2'], minEligibleKg: 1 },
 };
 
@@ -404,7 +400,7 @@ export async function validateDiscountOrReferralCode(
     discountType: 'fixed',
     discountValue: 0,
     calculatedDiscount: 0,
-    message: `Invalid referral code "${code}". Try "KAMADHENU10".`,
+    message: `Invalid coupon or referral code "${code}".`,
     source: 'STATIC_COUPON',
     totalWeightKg,
   };

@@ -396,10 +396,6 @@ function initKamadhenuApp() {
 
   // Coupons Database (single source of truth for static client-side preview)
   const validCoupons = {
-    'KAMADHENU10': { type: 'percent', value: 10 },
-    'HONEY50': { type: 'fixed', value: 50 },
-    'FREEPURE': { type: 'percent', value: 15 },
-    'PREETHUGOWDA01': { type: 'percent', value: 10 },
     'KHF-OFF': { type: 'percent', value: 5, eligibleProductIds: ['p1', 'p2'], minEligibleKg: 1 }
   };
 
@@ -1242,7 +1238,7 @@ function initKamadhenuApp() {
           renderCart();
           renderCheckoutSummary();
         } else {
-          couponFeedback.textContent = data.message || 'Invalid coupon or referral code. Try "KAMADHENU10".';
+          couponFeedback.textContent = data.message || 'Invalid coupon or referral code.';
           couponFeedback.classList.add('error');
         }
       } catch (err) {
