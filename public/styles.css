@@ -248,7 +248,9 @@ section {
 }
 
 .badge-luxury {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 16px;
   border-radius: 50px;
   background-color: var(--soft-beige);
@@ -258,7 +260,7 @@ section {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   border: 1px solid var(--primary-gold);
-  margin-bottom: 1.5rem;
+  margin-bottom: 0;
   animation: float 4s ease-in-out infinite;
 }
 
