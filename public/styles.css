@@ -11133,7 +11133,8 @@ body.overflow-hidden {
 }
 
 .mobile-hero-art,
-.mobile-hero-provenance {
+.mobile-hero-provenance,
+.mobile-shop-hint {
   display: none;
 }
 
@@ -11407,10 +11408,37 @@ body.overflow-hidden {
   }
 
   .hero-buttons .btn-glass {
+    position: relative;
     color: #fffbed !important;
     border-color: rgba(255, 247, 220, 0.88) !important;
     background: rgba(18, 40, 7, 0.3) !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .hero-buttons .btn-glass .mobile-shop-hint {
+    display: block;
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    color: rgba(255, 242, 193, 0.86);
+    font-size: 0.57rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    text-transform: uppercase;
+    transition: opacity 280ms ease, transform 280ms ease, visibility 280ms ease;
+  }
+
+  .hero-buttons .btn-glass .mobile-shop-hint.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 5px);
+  }
+
+  .hero-buttons .btn-glass > span {
+    transform: translateY(-5px);
   }
 
   .hero::after {
