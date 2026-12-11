@@ -36,13 +36,13 @@ export default function RootHomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/styles.css?v=20261211_v93" />
+      <link rel="stylesheet" href="/styles.css?v=20261211_v94" />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
       <FloatingFarmReel />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=20261211_v93" defer />
+      <script src="/script.js?v=20261211_v94" defer />
     </>
   );
 }

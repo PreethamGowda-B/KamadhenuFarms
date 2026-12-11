@@ -11132,6 +11132,11 @@ body.overflow-hidden {
   display: none;
 }
 
+.mobile-hero-art,
+.mobile-hero-provenance {
+  display: none;
+}
+
 @media (max-width: 768px) {
   #mainHeader {
     height: 98px !important;
@@ -11177,12 +11182,37 @@ body.overflow-hidden {
     padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
     color: #fffdf6;
     background-color: #152704 !important;
-    background-image:
-      linear-gradient(90deg, rgba(7, 24, 3, 0.94) 0%, rgba(13, 38, 5, 0.83) 43%, rgba(8, 24, 2, 0.24) 100%),
-      linear-gradient(0deg, rgba(7, 22, 2, 0.76) 0%, transparent 38%),
-      url('/assets/hero_honey.jpg') !important;
-    background-size: cover !important;
-    background-position: 57% center !important;
+    background-image: none !important;
+  }
+
+  .mobile-hero-art {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: #193107;
+  }
+
+  .mobile-hero-art img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: 50% 20%;
+    transform: scale(1.15);
+    transform-origin: center 28%;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(8, 33, 5, 0.82) 0%, rgba(10, 42, 6, 0.68) 39%, rgba(10, 38, 4, 0.22) 70%, rgba(8, 30, 3, 0.08) 100%),
+      linear-gradient(0deg, rgba(7, 28, 3, 0.5) 0%, transparent 34%);
   }
 
   .hero-grid {
@@ -11215,26 +11245,6 @@ body.overflow-hidden {
   }
 
   .hero-label {
-    margin: 0 0 10px !important;
-    justify-content: flex-start !important;
-  }
-
-  .hero-label .badge-luxury {
-    min-height: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    color: #fff4cb;
-    font-family: Georgia, serif;
-    font-size: 1rem;
-    font-style: italic;
-    font-weight: 400;
-    letter-spacing: 0.02em;
-    text-transform: none;
-  }
-
-  .hero-label .badge-luxury svg {
     display: none;
   }
 
@@ -11347,6 +11357,30 @@ body.overflow-hidden {
     gap: 11px !important;
   }
 
+  .mobile-hero-provenance {
+    order: 6;
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    margin-top: 17px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 222, 120, 0.68);
+    border-radius: 999px;
+    color: #fff1bc;
+    background: rgba(20, 48, 8, 0.48);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    font-size: 0.67rem;
+    font-weight: 800;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+  }
+
+  .mobile-hero-provenance span:first-child {
+    font-size: 0.93rem;
+    line-height: 1;
+  }
+
   .hero-buttons .btn {
     min-height: 51px;
     width: 100%;
@@ -11382,7 +11416,7 @@ body.overflow-hidden {
   .hero::after {
     content: '';
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     right: -4%;
     bottom: -22px;
     left: -4%;
@@ -11414,5 +11448,11 @@ body.overflow-hidden {
   .mobile-hero-assurance-icon {
     width: 27px;
     height: 27px;
+  }
+
+  .mobile-hero-provenance {
+    margin-top: 13px;
+    padding: 7px 10px;
+    font-size: 0.62rem;
   }
 }
