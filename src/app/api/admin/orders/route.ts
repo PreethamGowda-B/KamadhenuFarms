@@ -61,7 +61,8 @@ export async function GET(req: NextRequest) {
 
     // Check 20s KPI cache first so we can run cold KPI aggregation IN PARALLEL with orders + count
     const now = Date.now();
-    const needsFreshMetrics = !cachedMetrics || now - cachedMetricsTimestamp > METRICS_CACHE_TTL_MS;
+    const forceFreshMetrics = searchParams.get('fresh') === '1';
+    const needsFreshMetrics = forceFreshMetrics || !cachedMetrics || now - cachedMetricsTimestamp > METRICS_CACHE_TTL_MS;
 
     const nowDate = new Date();
     const startOfToday = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());

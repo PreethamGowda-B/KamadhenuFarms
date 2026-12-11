@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Calendar,
   Bell,
+  Trash2,
 } from 'lucide-react';
 
 export default function AdminOrdersPage() {
@@ -54,8 +55,9 @@ export default function AdminOrdersPage() {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, totalCount: 0, totalPages: 1 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
 
-  const fetchOrders = async (silent = false, signal?: AbortSignal) => {
+  const fetchOrders = async (silent = false, signal?: AbortSignal, freshMetrics = false) => {
     try {
       if (!silent) {
         setLoading(true);
@@ -69,6 +71,7 @@ export default function AdminOrdersPage() {
         page: String(page),
         limit: '25',
       });
+      if (freshMetrics) params.set('fresh', '1');
       const res = await fetch(`/api/admin/orders?${params.toString()}`, { signal });
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
@@ -122,6 +125,32 @@ export default function AdminOrdersPage() {
     e.preventDefault();
     setPage(1);
     fetchOrders(false);
+  };
+
+  const handleDeleteOrder = async (ord: any) => {
+    const confirmed = window.confirm(
+      `Permanently delete order ${ord.orderNumber}?\n\nThis removes the order, its payments, shipment, items, and related notification records. The customer and saved address will be kept. This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingOrderId(ord.id);
+      setErrorMessage(null);
+      const res = await fetch(`/api/admin/orders/${ord.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to delete order');
+      }
+
+      setOrders((current) => current.filter((item) => item.id !== ord.id));
+      await fetchOrders(false, undefined, true);
+    } catch (err: any) {
+      console.error('Failed to delete order', err);
+      setErrorMessage(err.message || 'Could not delete the order. Please try again.');
+    } finally {
+      setDeletingOrderId(null);
+    }
   };
 
   const getOrderStatusBadge = (status: string) => {
@@ -503,13 +532,25 @@ export default function AdminOrdersPage() {
                           })}
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <Link
-                            href={`/admin/orders/${ord.id}`}
-                            className="inline-flex items-center gap-1 bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-900 px-2.5 py-1.5 rounded-lg font-bold text-xs transition"
-                          >
-                            <span>Fulfill</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </Link>
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              href={`/admin/orders/${ord.id}`}
+                              className="inline-flex items-center gap-1 bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-900 px-2.5 py-1.5 rounded-lg font-bold text-xs transition"
+                            >
+                              <span>Fulfill</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOrder(ord)}
+                              disabled={deletingOrderId === ord.id}
+                              className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition hover:bg-rose-100 hover:text-rose-900 disabled:cursor-not-allowed disabled:opacity-60"
+                              title={`Delete order ${ord.orderNumber}`}
+                              aria-label={`Delete order ${ord.orderNumber}`}
+                            >
+                              <Trash2 className={`h-3.5 w-3.5 ${deletingOrderId === ord.id ? 'animate-pulse' : ''}`} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

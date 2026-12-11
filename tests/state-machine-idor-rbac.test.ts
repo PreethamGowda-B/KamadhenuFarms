@@ -8,6 +8,7 @@ const { prismaMock } = vi.hoisted(() => ({
       findUnique: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
+      delete: vi.fn(),
     },
     shipment: {
       create: vi.fn(),
@@ -17,6 +18,15 @@ const { prismaMock } = vi.hoisted(() => ({
     },
     auditLog: {
       create: vi.fn(),
+    },
+    notificationDeliveryLog: {
+      deleteMany: vi.fn(),
+    },
+    referralReward: {
+      deleteMany: vi.fn(),
+    },
+    adminNotification: {
+      deleteMany: vi.fn(),
     },
     application: {
       findFirst: vi.fn(),
@@ -65,7 +75,7 @@ import {
   requiresConfirmedPaymentForOrderStatus,
   sanitizeTrackingUrl,
 } from '@/lib/orderStateMachine';
-import { PATCH as adminOrderPatch } from '@/app/api/admin/orders/[id]/route';
+import { DELETE as adminOrderDelete, PATCH as adminOrderPatch } from '@/app/api/admin/orders/[id]/route';
 import { POST as adminShipmentPost } from '@/app/api/admin/orders/[id]/shipment/route';
 import { GET as invoiceGet } from '@/app/api/orders/invoice/route';
 import { GET as trackGet } from '@/app/api/orders/track/route';
@@ -82,6 +92,46 @@ describe('Order State Machine, IDOR Guards, Admin RBAC & Upload Validation', () 
       if (typeof arg === 'function') return arg(prismaMock);
       return Promise.all(arg);
     });
+  });
+
+  it('permanently deletes an admin-selected test order and its standalone related records', async () => {
+    const adminToken = signJwt({ email: 'admin@kamadhenuhoneyfarms.in', role: 'ADMIN' }, 3600);
+    prismaMock.order.findUnique.mockResolvedValueOnce({
+      id: 'ord_test_1',
+      orderNumber: 'KHF-TEST-001',
+      paymentStatus: 'PAYMENT_PENDING',
+      orderStatus: 'NEW',
+    });
+    prismaMock.order.delete.mockResolvedValueOnce({ id: 'ord_test_1' });
+
+    const response = await adminOrderDelete(
+      new NextRequest('https://admin.kamadhenuhoneyfarms.in/api/admin/orders/ord_test_1', {
+        method: 'DELETE',
+        headers: { cookie: `${ADMIN_COOKIE_NAME}=${adminToken}` },
+      }),
+      { params: Promise.resolve({ id: 'ord_test_1' }) }
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ success: true });
+    expect(prismaMock.notificationDeliveryLog.deleteMany).toHaveBeenCalledWith({
+      where: { orderId: 'ord_test_1' },
+    });
+    expect(prismaMock.referralReward.deleteMany).toHaveBeenCalledWith({
+      where: { sourceOrderId: 'ord_test_1' },
+    });
+    expect(prismaMock.adminNotification.deleteMany).toHaveBeenCalledWith({
+      where: { link: '/admin/orders/ord_test_1' },
+    });
+    expect(prismaMock.order.delete).toHaveBeenCalledWith({ where: { id: 'ord_test_1' } });
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'DELETE_ECOMMERCE_ORDER',
+          adminEmail: 'admin@kamadhenuhoneyfarms.in',
+        }),
+      })
+    );
   });
 
   it('enforces valid order lifecycle transitions, payment gate & tracking URL sanitization', () => {

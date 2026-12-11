@@ -250,3 +250,73 @@ export async function PATCH(
     );
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const admin = getAdminSessionFromRequest(req);
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, message: '403 Unauthorized: Admin session required' },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+    const order = await prisma.order.findUnique({
+      where: { id },
+      select: { id: true, orderNumber: true, paymentStatus: true, orderStatus: true },
+    });
+
+    if (!order) {
+      return NextResponse.json(
+        { success: false, message: 'Order not found' },
+        { status: 404 }
+      );
+    }
+
+    const ipAddress = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || req.headers.get('x-real-ip')?.trim()
+      || undefined;
+
+    await prisma.$transaction(async (tx) => {
+      // These models keep a plain order ID rather than a Prisma relation, so
+      // remove their test-order records explicitly before deleting the order.
+      await tx.notificationDeliveryLog.deleteMany({ where: { orderId: id } });
+      await tx.referralReward.deleteMany({ where: { sourceOrderId: id } });
+      await tx.adminNotification.deleteMany({ where: { link: `/admin/orders/${id}` } });
+
+      // OrderItem, Payment, Shipment, and ReferralUsage are removed by their
+      // database-level cascade rules. Customers and saved addresses are retained.
+      await tx.order.delete({ where: { id } });
+
+      await tx.auditLog.create({
+        data: {
+          adminEmail: admin.email,
+          action: 'DELETE_ECOMMERCE_ORDER',
+          details: JSON.stringify({
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            paymentStatus: order.paymentStatus,
+            orderStatus: order.orderStatus,
+            reason: 'Deleted by administrator from the online orders list',
+          }),
+          ipAddress,
+        },
+      });
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Order ${order.orderNumber} was permanently deleted.`,
+    });
+  } catch (error: any) {
+    console.error('Admin order delete error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Failed to delete order' },
+      { status: 500 }
+    );
+  }
+}
