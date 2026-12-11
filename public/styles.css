@@ -11199,9 +11199,9 @@ body.overflow-hidden {
     height: 100%;
     display: block;
     object-fit: cover;
-    object-position: 50% 20%;
-    transform: scale(1.15);
-    transform-origin: center 28%;
+    object-position: 50% 18%;
+    transform: scale(1.08);
+    transform-origin: center 22%;
   }
 
   .hero::before {
