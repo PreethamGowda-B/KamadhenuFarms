@@ -11359,7 +11359,7 @@ body.overflow-hidden {
   }
 
   .mobile-hero-provenance {
-    order: 6;
+    order: 7;
     display: inline-flex;
     align-items: center;
     align-self: flex-start;
@@ -11408,37 +11408,39 @@ body.overflow-hidden {
   }
 
   .hero-buttons .btn-glass {
-    position: relative;
     color: #fffbed !important;
     border-color: rgba(255, 247, 220, 0.88) !important;
     background: rgba(18, 40, 7, 0.3) !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   }
 
-  .hero-buttons .btn-glass .mobile-shop-hint {
-    display: block;
-    position: absolute;
-    bottom: 5px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: max-content;
+  .mobile-shop-hint {
+    order: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin: 10px 0 0;
+    font-family: var(--font-body);
     color: rgba(255, 242, 193, 0.86);
-    font-size: 0.57rem;
+    font-size: 0.63rem;
     font-weight: 700;
     letter-spacing: 0.06em;
-    line-height: 1;
+    line-height: 1.2;
     text-transform: uppercase;
     transition: opacity 280ms ease, transform 280ms ease, visibility 280ms ease;
   }
 
-  .hero-buttons .btn-glass .mobile-shop-hint.is-hidden {
-    opacity: 0;
-    visibility: hidden;
-    transform: translate(-50%, 5px);
+  .mobile-shop-hint span {
+    color: #ffd45c;
+    font-size: 1rem;
+    line-height: 0.8;
   }
 
-  .hero-buttons .btn-glass > span {
-    transform: translateY(-5px);
+  .mobile-shop-hint.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(5px);
   }
 
   .hero::after {
@@ -11479,6 +11481,7 @@ body.overflow-hidden {
   }
 
   .mobile-hero-provenance {
+    order: 7;
     margin-top: 13px;
     padding: 7px 10px;
     font-size: 0.62rem;
