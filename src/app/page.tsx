@@ -36,25 +36,13 @@ export default function RootHomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/styles.css?v=20261211_v96" />
+      <link rel="stylesheet" href="/styles.css?v=20261211_v97" />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
       <FloatingFarmReel />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=20261211_v96" defer />
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            window.addEventListener('load', function () {
-              var hint = document.getElementById('mobileShopHint');
-              if (hint && window.matchMedia('(max-width: 768px)').matches) {
-                window.setTimeout(function () { hint.classList.add('is-hidden'); }, 5000);
-              }
-            }, { once: true });
-          `,
-        }}
-      />
+      <script src="/script.js?v=20261211_v97" defer />
     </>
   );
 }

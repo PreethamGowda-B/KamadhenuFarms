@@ -11428,7 +11428,8 @@ body.overflow-hidden {
     letter-spacing: 0.06em;
     line-height: 1.2;
     text-transform: uppercase;
-    transition: opacity 280ms ease, transform 280ms ease, visibility 280ms ease;
+    text-shadow: 0 0 9px rgba(255, 198, 51, 0.48);
+    animation: mobileShopHintPulse 1.75s ease-in-out infinite;
   }
 
   .mobile-shop-hint span {
@@ -11437,10 +11438,23 @@ body.overflow-hidden {
     line-height: 0.8;
   }
 
-  .mobile-shop-hint.is-hidden {
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(5px);
+  .hero-buttons .btn-glass .mobile-shop-label {
+    color: #fffdf4;
+    font-size: 1.08rem;
+    text-shadow: 0 0 10px rgba(255, 205, 69, 0.52);
+  }
+
+  @keyframes mobileShopHintPulse {
+    0%, 100% {
+      opacity: 0.72;
+      transform: translateY(0);
+      text-shadow: 0 0 5px rgba(255, 198, 51, 0.24);
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+      text-shadow: 0 0 14px rgba(255, 211, 83, 0.86), 0 0 24px rgba(255, 181, 34, 0.34);
+    }
   }
 
   .hero::after {
