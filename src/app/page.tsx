@@ -36,7 +36,7 @@ export default function RootHomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/styles.css?v=20261216_perf3" />
+      <link rel="stylesheet" href="/styles.css?v=20261216_perf4" />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}

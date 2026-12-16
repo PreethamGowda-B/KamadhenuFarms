@@ -5055,18 +5055,6 @@ body:not(.loaded) {
     margin-bottom: 10px !important;
     flex-wrap: wrap !important;
     justify-content: center !important;
-    background: rgba(24, 16, 8, 0.72) !important;
-    color: #fff6e0 !important;
-    padding: 4px 12px !important;
-    border-radius: 999px !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
-  }
-  .hero-features,
-  .hero-trust-badges {
-    background: rgba(24, 16, 8, 0.62);
-    border-radius: 12px;
-    padding: 6px 10px;
-    color: #fff7e6;
   }
   .gold-foil-text {
     font-size: clamp(2.4rem, 8.8vw, 3.2rem) !important;
