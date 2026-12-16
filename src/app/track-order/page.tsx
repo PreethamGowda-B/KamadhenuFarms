@@ -264,7 +264,12 @@ function TrackOrderContent() {
   };
 
   const displayOrderNum = orderData?.orderNumber || orderNumber;
-  const isPaid = orderData?.paymentStatus === 'PAID' || orderData?.paymentStatus === 'COD_ADVANCE_PAID' || orderData?.paymentStatus === 'FULLY_PAID';
+  const isFullyPaid = orderData?.paymentStatus === 'PAID' || orderData?.paymentStatus === 'FULLY_PAID';
+  const isCodAdvanceOnly = orderData?.paymentStatus === 'COD_ADVANCE_PAID' || orderData?.paymentStatus === 'COD_BALANCE_PENDING';
+  const isPaid = isFullyPaid || isCodAdvanceOnly;
+  const isCodSplitOrder = orderData?.paymentMethod === 'COD' || orderData?.paymentMethod === 'cod' || isCodAdvanceOnly || (orderData?.codRemainingAmount ?? 0) > 0;
+  const advancePaidVal = orderData?.advancePaidAmount || Math.ceil(Number(orderData?.total || 0) * 0.5);
+  const remainingDueVal = isFullyPaid ? 0 : (orderData?.codRemainingAmount ?? Math.max(0, Number(orderData?.total || 0) - advancePaidVal));
   const customerName = orderData?.customer?.name || orderData?.customerName || 'Valued Customer';
   const formattedDate = orderData?.createdAt
     ? new Date(orderData.createdAt).toLocaleDateString('en-IN', {
@@ -416,12 +421,16 @@ function TrackOrderContent() {
               <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-1.5">
                 <span
                   className={`text-xs font-bold px-3 py-1 rounded-full ${
-                    isPaid
+                    isFullyPaid
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                       : 'bg-amber-100 text-amber-900 border border-amber-200'
                   }`}
                 >
-                  Payment: {orderData.paymentStatus}
+                  {isCodAdvanceOnly
+                    ? `Payment: 50% Advance Paid (₹${remainingDueVal} Due via UPI After Dispatch)`
+                    : isFullyPaid
+                    ? 'Payment: FULLY_PAID (100% Verified)'
+                    : `Payment: ${orderData.paymentStatus}`}
                 </span>
                 <span className="text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200 px-3 py-1 rounded-full">
                   Status: {orderData.orderStatus}
@@ -835,8 +844,12 @@ function TrackOrderContent() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block mb-1">
                 Payment Details:
               </span>
-              <div className="text-emerald-700 font-bold text-xs">
-                {isPaid ? 'PAID & CAPTURED (100% VERIFIED)' : orderData?.paymentStatus}
+              <div className={`font-bold text-xs ${isFullyPaid ? 'text-emerald-700' : 'text-amber-800'}`}>
+                {isFullyPaid
+                  ? 'PAID & CAPTURED (100% VERIFIED)'
+                  : isCodAdvanceOnly
+                  ? `50% ADVANCE PAID (₹${advancePaidVal}) • ₹${remainingDueVal} DUE VIA UPI AFTER DISPATCH`
+                  : orderData?.paymentStatus}
               </div>
               {orderData?.payment?.paymentId && (
                 <div className="text-stone-500 font-mono text-[11px]">
@@ -844,8 +857,16 @@ function TrackOrderContent() {
                 </div>
               )}
               <div className="text-stone-500 text-xs">
-                Mode: Cashfree Official PG (UPI/Netbanking)
+                Mode:{' '}
+                {isCodSplitOrder
+                  ? '50% Advance (Cashfree) + 50% Direct UPI After Dispatch'
+                  : 'Cashfree Official PG (UPI/Netbanking)'}
               </div>
+              {isCodAdvanceOnly && (
+                <div className="text-amber-900 font-semibold text-[11px]">
+                  Pay remaining 50% directly to Kamadhenu Honey Farms via UPI after dispatch. Do not pay the courier delivery person.
+                </div>
+              )}
             </div>
           </div>
 
@@ -902,12 +923,31 @@ function TrackOrderContent() {
                   <span className="font-mono">-₹{orderData.discount}</span>
                 </div>
               ) : null}
-              <div className="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-stone-300">
-                <span>Total Paid:</span>
-                <span className="font-mono text-amber-950 font-extrabold">
-                  ₹{Number(orderData?.total || 0).toLocaleString('en-IN')}
-                </span>
-              </div>
+              {isCodSplitOrder ? (
+                <>
+                  <div className="flex justify-between text-sm font-bold text-stone-900 pt-2 border-t border-stone-300">
+                    <span>Total Order Value:</span>
+                    <span className="font-mono text-amber-950 font-extrabold">
+                      ₹{Number(orderData?.total || 0).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>50% Advance Paid (Cashfree):</span>
+                    <span className="font-mono">-₹{Number(advancePaidVal).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-bold text-amber-900 pt-1 border-t border-dashed border-stone-300">
+                    <span>{isFullyPaid ? 'Remaining 50% (Paid via UPI):' : 'Due via UPI After Dispatch:'}</span>
+                    <span className="font-mono">₹{Number(remainingDueVal).toLocaleString('en-IN')}</span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-stone-300">
+                  <span>Total Paid:</span>
+                  <span className="font-mono text-amber-950 font-extrabold">
+                    ₹{Number(orderData?.total || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

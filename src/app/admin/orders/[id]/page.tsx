@@ -35,6 +35,9 @@ export default function AdminOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [shipmentModalOpen, setShipmentModalOpen] = useState(false);
+  const [upiBalanceModalOpen, setUpiBalanceModalOpen] = useState(false);
+  const [upiReference, setUpiReference] = useState('');
+  const [bankVerified, setBankVerified] = useState(false);
 
   const [shipmentForm, setShipmentForm] = useState({
     courierProvider: 'Delhivery',
@@ -90,6 +93,10 @@ export default function AdminOrderDetailPage() {
   };
 
   const handleUpdatePaymentStatus = async (newPaymentStatus: string) => {
+    if (newPaymentStatus === 'FULLY_PAID') {
+      alert('Cannot set FULLY_PAID directly. Use "Record 50% UPI Balance Paid" after dispatch.');
+      return;
+    }
     if (!confirm(`Are you sure you want to update payment status to "${newPaymentStatus}"?`)) return;
 
     try {
@@ -112,26 +119,44 @@ export default function AdminOrderDetailPage() {
     }
   };
 
-  const handleCollectCodBalance = async () => {
+  const handleCollectCodBalance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanUtr = upiReference.trim().replace(/\s+/g, '').toUpperCase();
+    if (!cleanUtr || !/^[A-Z0-9_-]{6,40}$/.test(cleanUtr)) {
+      alert('Please enter a valid UPI UTR / reference number (6-40 alphanumeric characters).');
+      return;
+    }
+    if (!bankVerified) {
+      alert('Please confirm that you have independently verified the UPI payment in the Kamadhenu Honey Farms bank/UPI account.');
+      return;
+    }
+
     const remaining = order.codRemainingAmount || Math.max(0, order.total - (order.advancePaidAmount || Math.ceil(order.total * 0.5)));
-    if (!confirm(`Confirm collection of remaining COD balance ₹${remaining} from customer? This will mark payment as FULLY_PAID and optionally set order to DELIVERED.`)) return;
 
     try {
       setActionLoading(true);
       const res = await fetch(`/api/admin/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'COLLECT_COD_BALANCE', markDelivered: true }),
+        body: JSON.stringify({
+          action: 'COLLECT_COD_BALANCE',
+          markDelivered: false,
+          upiReference: cleanUtr,
+          bankVerified: true,
+        }),
       });
       const data = await res.json();
       if (data.success) {
         setOrder(data.order);
-        alert(`COD balance ₹${remaining} collected and recorded. Order is now FULLY_PAID.`);
+        setUpiBalanceModalOpen(false);
+        setUpiReference('');
+        setBankVerified(false);
+        alert(`50% UPI balance ₹${remaining} (UTR: ${cleanUtr}) recorded. Order is now FULLY_PAID.`);
       } else {
-        alert(data.message || 'Failed to collect COD balance');
+        alert(data.message || 'Failed to record 50% UPI balance payment');
       }
     } catch (err) {
-      alert('Error collecting COD balance');
+      alert('Error recording 50% UPI balance payment');
     } finally {
       setActionLoading(false);
     }
@@ -186,6 +211,17 @@ export default function AdminOrderDetailPage() {
 
   const latestShipment = order.shipments?.[0] || null;
   const latestPayment = order.payments?.[0] || null;
+  const upiBalancePayment = (order.payments || []).find(
+    (p: any) => p.provider === 'DIRECT_UPI' || p.paymentMethod === 'UPI_AFTER_DISPATCH'
+  ) || null;
+  const hasTrackingInfo = (order.shipments || []).some(
+    (s: any) => Boolean(s.trackingNumber && String(s.trackingNumber).trim().length > 0)
+  );
+  const canRecordUpiBalance =
+    (order.paymentMethod === 'COD' || order.paymentMethod === 'cod') &&
+    (order.paymentStatus === 'COD_ADVANCE_PAID' || order.paymentStatus === 'COD_BALANCE_PENDING') &&
+    ['SHIPPED', 'DELIVERED'].includes(order.orderStatus) &&
+    hasTrackingInfo;
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] text-[#2C2416] pb-12">
@@ -277,19 +313,29 @@ export default function AdminOrderDetailPage() {
               </button>
             )}
 
-            {/* COD Balance Collection Button */}
+            {/* 50% UPI Balance Collection Button (only after SHIPPED with tracking info) */}
+            {canRecordUpiBalance && (
+              <button
+                disabled={actionLoading}
+                onClick={() => {
+                  setUpiReference('');
+                  setBankVerified(false);
+                  setUpiBalanceModalOpen(true);
+                }}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  Record 50% UPI Balance Paid (₹{order.codRemainingAmount || Math.max(0, order.total - (order.advancePaidAmount || Math.ceil(order.total * 0.5)))})
+                </span>
+              </button>
+            )}
             {(order.paymentMethod === 'COD' || order.paymentMethod === 'cod') &&
-              (order.paymentStatus === 'COD_ADVANCE_PAID' || order.paymentStatus === 'COD_BALANCE_PENDING') && (
-                <button
-                  disabled={actionLoading}
-                  onClick={handleCollectCodBalance}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm animate-pulse"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>
-                    Mark COD Balance Collected (₹{order.codRemainingAmount || Math.max(0, order.total - (order.advancePaidAmount || Math.ceil(order.total * 0.5)))})
-                  </span>
-                </button>
+              (order.paymentStatus === 'COD_ADVANCE_PAID' || order.paymentStatus === 'COD_BALANCE_PENDING') &&
+              !canRecordUpiBalance && (
+                <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
+                  Dispatch with tracking to record 50% UPI balance
+                </span>
               )}
 
             {/* Direct Order Status Selector */}
@@ -550,11 +596,11 @@ export default function AdminOrderDetailPage() {
                   onChange={(e) => handleUpdatePaymentStatus(e.target.value)}
                   className="w-full bg-stone-50 border border-stone-300 rounded-xl px-2.5 py-1.5 font-bold text-xs focus:outline-none"
                 >
-                  <option value="PAID">PAID</option>
-                  <option value="COD_ADVANCE_PAID">COD_ADVANCE_PAID (50% Received)</option>
-                  <option value="COD_BALANCE_PENDING">COD_BALANCE_PENDING (Doorstep Due)</option>
-                  <option value="FULLY_PAID">FULLY_PAID (COD Settled)</option>
-                  <option value="PAYMENT_PENDING">PAYMENT_PENDING</option>
+                  <option value="PAID" disabled={order.paymentStatus !== 'PAID'}>PAID</option>
+                  <option value="COD_ADVANCE_PAID" disabled={order.paymentStatus !== 'COD_ADVANCE_PAID'}>COD_ADVANCE_PAID (50% Received)</option>
+                  <option value="COD_BALANCE_PENDING" disabled={order.paymentStatus !== 'COD_ADVANCE_PAID' && order.paymentStatus !== 'COD_BALANCE_PENDING'}>COD_BALANCE_PENDING (50% Due After Dispatch)</option>
+                  <option value="FULLY_PAID" disabled={order.paymentStatus !== 'FULLY_PAID'}>FULLY_PAID (Use UPI Balance Action)</option>
+                  <option value="PAYMENT_PENDING" disabled={order.paymentStatus !== 'PAYMENT_PENDING'}>PAYMENT_PENDING</option>
                   <option value="FAILED">FAILED</option>
                   <option value="REFUND_PENDING">REFUND_PENDING</option>
                   <option value="REFUNDED">REFUNDED</option>
@@ -565,7 +611,7 @@ export default function AdminOrderDetailPage() {
                 <span className="text-stone-500 block">Payment Method</span>
                 <strong className="text-stone-900">
                   {order.paymentMethod === 'COD' || order.paymentMethod === 'cod'
-                    ? 'Bangalore Cash on Delivery (50% Advance)'
+                    ? '50% Advance + 50% After Dispatch (Bangalore Only)'
                     : latestPayment?.paymentMethod || (order.cashfreePaymentId ? 'Cashfree Online (UPI/Cards)' : 'Online Payment (Cashfree)')}
                 </strong>
               </div>
@@ -574,13 +620,13 @@ export default function AdminOrderDetailPage() {
                 <>
                   <div className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/70 space-y-1">
                     <div className="flex justify-between">
-                      <span className="text-stone-600">50% Advance Online:</span>
+                      <span className="text-stone-600">50% Advance (Cashfree):</span>
                       <strong className="text-emerald-800 font-mono">
                         ₹{order.advancePaidAmount || Math.ceil(order.total * 0.5)}
                       </strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-stone-600">COD Balance Due:</span>
+                      <span className="text-stone-600">Remaining 50% (UPI After Dispatch):</span>
                       <strong className="text-amber-900 font-mono">
                         ₹{order.codRemainingAmount || (order.total - (order.advancePaidAmount || Math.ceil(order.total * 0.5)))}
                       </strong>
@@ -588,9 +634,23 @@ export default function AdminOrderDetailPage() {
                     <div className="flex justify-between text-[11px] pt-1 border-t border-amber-200/50">
                       <span className="text-stone-500">Settlement:</span>
                       <span className="font-bold text-stone-800">
-                        {order.paymentStatus === 'FULLY_PAID' ? 'Closed / Fully Collected' : 'Pending on Delivery'}
+                        {order.paymentStatus === 'FULLY_PAID' ? 'Fully Paid (UPI Verified)' : '50% Due via UPI After Dispatch'}
                       </span>
                     </div>
+                    {upiBalancePayment?.cashfreePaymentId && (
+                      <div className="flex justify-between text-[11px] pt-1 border-t border-amber-200/50">
+                        <span className="text-stone-500">UPI UTR / Ref:</span>
+                        <span className="font-mono font-bold text-emerald-800 select-all">
+                          {upiBalancePayment.cashfreePaymentId}
+                        </span>
+                      </div>
+                    )}
+                    {order.codBalanceCollectedBy && (
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-stone-500">Verified By:</span>
+                        <span className="font-semibold text-stone-700">{order.codBalanceCollectedBy}</span>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -698,6 +758,68 @@ export default function AdminOrderDetailPage() {
                   className="bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold px-4 py-2 rounded-xl transition shadow-sm"
                 >
                   Dispatch & Mark SHIPPED
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Record 50% UPI Balance Modal */}
+      {upiBalanceModalOpen && (
+        <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+            <h3 className="text-base font-serif font-bold text-stone-900 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-700" />
+              <span>Record 50% UPI Balance Paid</span>
+            </h3>
+            <p className="text-xs text-stone-600 leading-relaxed">
+              Order <strong>{order.orderNumber}</strong> has remaining balance{' '}
+              <strong className="font-mono text-amber-900">
+                ₹{order.codRemainingAmount || Math.max(0, order.total - (order.advancePaidAmount || Math.ceil(order.total * 0.5)))}
+              </strong>.
+              Recording this will set payment status to <strong>FULLY_PAID</strong> without changing the current shipment status (<strong>{order.orderStatus}</strong>).
+            </p>
+
+            <form onSubmit={handleCollectCodBalance} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-stone-700 block mb-1">UPI UTR / Transaction Reference *</label>
+                <input
+                  type="text"
+                  value={upiReference}
+                  onChange={(e) => setUpiReference(e.target.value)}
+                  placeholder="e.g. 432198765432"
+                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  required
+                />
+              </div>
+
+              <label className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bankVerified}
+                  onChange={(e) => setBankVerified(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span className="text-[11px] text-amber-950 font-medium leading-snug">
+                  I confirm that I have independently verified this UPI credit in the Kamadhenu Honey Farms bank/UPI account (not solely from a customer screenshot).
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setUpiBalanceModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-stone-600 hover:bg-stone-100 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl transition shadow-sm"
+                >
+                  Confirm &amp; Mark FULLY_PAID
                 </button>
               </div>
             </form>

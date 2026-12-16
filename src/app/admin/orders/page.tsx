@@ -179,10 +179,10 @@ export default function AdminOrdersPage() {
         return (
           <div className="space-y-0.5">
             <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border bg-amber-100 text-amber-900 border-amber-300">
-              COD: 50% Adv Paid
+              50% Adv Paid
             </span>
             <span className="block text-[10px] font-semibold text-stone-600">
-              Paid: ₹{ord.advancePaidAmount || Math.ceil(ord.total * 0.5)} • Due: <strong className="text-amber-900">₹{ord.codRemainingAmount || (ord.total - (ord.advancePaidAmount || Math.ceil(ord.total * 0.5)))}</strong>
+              Paid: ₹{ord.advancePaidAmount || Math.ceil(ord.total * 0.5)} • After Dispatch: <strong className="text-amber-900">₹{ord.codRemainingAmount || (ord.total - (ord.advancePaidAmount || Math.ceil(ord.total * 0.5)))}</strong>
             </span>
           </div>
         );
@@ -191,7 +191,7 @@ export default function AdminOrdersPage() {
         return (
           <div className="space-y-0.5">
             <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border bg-emerald-100 text-emerald-900 border-emerald-300">
-              COD: Fully Collected
+              50%+50%: Fully Paid
             </span>
             <span className="block text-[10px] text-emerald-700">₹{ord.total} Settled</span>
           </div>
@@ -200,7 +200,7 @@ export default function AdminOrdersPage() {
       if (status === 'COD_ADVANCE_PENDING') {
         return (
           <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md border bg-yellow-100 text-yellow-800 border-yellow-300">
-            COD Advance Pending
+            50% Advance Pending
           </span>
         );
       }
@@ -381,12 +381,12 @@ export default function AdminOrdersPage() {
           </div>
 
           <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-300 shadow-sm">
-            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">COD Orders</span>
+            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">50% + 50% Orders</span>
             <span className="text-2xl font-serif font-bold text-amber-950">{metrics.codOrdersCount || 0}</span>
           </div>
 
           <div className="bg-orange-50/60 rounded-2xl p-4 border border-orange-300 shadow-sm">
-            <span className="text-[11px] font-bold text-orange-800 uppercase tracking-wider block">COD Balance Due</span>
+            <span className="text-[11px] font-bold text-orange-800 uppercase tracking-wider block">50% UPI Balance Due</span>
             <span className="text-2xl font-serif font-bold text-orange-950">{metrics.codBalancePendingCount || 0}</span>
           </div>
         </div>
@@ -412,8 +412,8 @@ export default function AdminOrdersPage() {
                 { key: 'ALL', label: 'All' },
                 { key: 'NEW', label: 'New' },
                 { key: 'PAID', label: 'Paid' },
-                { key: 'COD', label: 'COD Orders' },
-                { key: 'BALANCE_PENDING', label: 'COD Due' },
+                { key: 'COD', label: '50% + 50% Orders' },
+                { key: 'BALANCE_PENDING', label: '50% UPI Due' },
                 { key: 'FULLY_PAID', label: 'Fully Paid' },
                 { key: 'PROCESSING', label: 'Processing' },
                 { key: 'PACKED', label: 'Packed' },

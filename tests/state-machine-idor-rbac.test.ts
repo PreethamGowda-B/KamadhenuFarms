@@ -14,6 +14,7 @@ const { prismaMock } = vi.hoisted(() => ({
       create: vi.fn(),
     },
     payment: {
+      findFirst: vi.fn(),
       create: vi.fn(),
     },
     auditLog: {
@@ -202,17 +203,20 @@ describe('Order State Machine, IDOR Guards, Admin RBAC & Upload Validation', () 
     prismaMock.order.findUnique.mockResolvedValueOnce({
       id: 'ord_cod_ok',
       orderNumber: 'KHF-ORD-CODOK',
+      paymentMethod: 'COD',
       orderStatus: 'SHIPPED',
       paymentStatus: 'COD_ADVANCE_PAID',
       codRemainingAmount: 425,
+      shipments: [{ trackingNumber: 'DEL123456' }],
     });
+    prismaMock.payment.findFirst.mockResolvedValueOnce(null);
     prismaMock.order.updateMany.mockResolvedValueOnce({ count: 1 });
     prismaMock.payment.create.mockResolvedValueOnce({ id: 'pay_cod_bal' });
     prismaMock.order.update.mockResolvedValueOnce({
       id: 'ord_cod_ok',
       orderNumber: 'KHF-ORD-CODOK',
       customerId: 'cust_cod',
-      orderStatus: 'DELIVERED',
+      orderStatus: 'SHIPPED',
       paymentStatus: 'FULLY_PAID',
       total: 850,
     });
@@ -225,7 +229,12 @@ describe('Order State Machine, IDOR Guards, Admin RBAC & Upload Validation', () 
           cookie: `${ADMIN_COOKIE_NAME}=${adminToken}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ action: 'COLLECT_COD_BALANCE', markDelivered: true }),
+        body: JSON.stringify({
+          action: 'COLLECT_COD_BALANCE',
+          markDelivered: false,
+          upiReference: 'UTR12345678',
+          bankVerified: true,
+        }),
       }),
       { params: Promise.resolve({ id: 'ord_cod_ok' }) }
     );

@@ -496,7 +496,9 @@ function ConfirmationContent() {
             <Sparkles className="w-4 h-4 text-amber-600" />
             <span>
               {isCodOrder
-                ? 'Bangalore Cash on Delivery • 50% Advance Received'
+                ? order?.paymentStatus === 'FULLY_PAID'
+                  ? '50% Advance + 50% After Dispatch • Fully Paid'
+                  : '50% Advance + 50% After Dispatch • Advance Received'
                 : 'Payment Verified • Order Placed Successfully'}
             </span>
           </div>
@@ -506,7 +508,9 @@ function ConfirmationContent() {
           </h1>
           <p className="text-stone-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
             {isCodOrder
-              ? `Your 50% advance payment of ₹${advancePaid} has been verified and confirmed. Our apiary team in Taverekere, Bangalore has received your order. The remaining balance of ₹${codRemaining} will be collected in cash or UPI upon doorstep delivery.`
+              ? order?.paymentStatus === 'FULLY_PAID'
+                ? `Your full order payment of ₹${displayTotal} (50% Cashfree advance + 50% direct UPI balance) has been verified.`
+                : `Your 50% advance payment of ₹${advancePaid} has been verified and confirmed. Once we dispatch your order and share tracking details, please pay the remaining ₹${codRemaining} directly to Kamadhenu Honey Farms via UPI. Do not pay the courier delivery person.`
               : 'Your payment has been captured and confirmed. Our apiary team in Taverekere, Bangalore has received your order and is preparing your pure honey for cushioned dispatch.'}
           </p>
 
@@ -529,12 +533,16 @@ function ConfirmationContent() {
             </div>
             <div className="p-2">
               <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider block">
-                {isCodOrder ? 'Balance on Delivery' : 'Payment Status'}
+                {isCodOrder ? 'Balance After Dispatch' : 'Payment Status'}
               </span>
               {isCodOrder ? (
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-md mt-0.5">
                   <CreditCard className="w-3.5 h-3.5 text-amber-700" />
-                  <span>₹{codRemaining} on Doorstep</span>
+                  <span>
+                    {order?.paymentStatus === 'FULLY_PAID'
+                      ? '₹0 (Paid via UPI)'
+                      : `₹${codRemaining} via UPI (Do not pay courier)`}
+                  </span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md mt-0.5">
@@ -771,7 +779,7 @@ function ConfirmationContent() {
                 <span>
                   Payment Mode:{' '}
                   {isCodOrder
-                    ? 'Bangalore Cash on Delivery (50% Advance Online)'
+                    ? '50% Advance + 50% After Dispatch (Bangalore Only)'
                     : 'Cashfree Secure Checkout (UPI/Cards/Netbanking)'}
                 </span>
               </div>
@@ -783,13 +791,17 @@ function ConfirmationContent() {
               <div className="text-stone-500 text-xs">
                 Payment Verification:{' '}
                 <strong className="text-emerald-700">
-                  {isCodOrder ? `50% ADVANCE PAID (₹${advancePaid})` : 'PAID & CAPTURED'}
+                  {isCodOrder
+                    ? order?.paymentStatus === 'FULLY_PAID'
+                      ? `100% FULLY PAID (₹${displayTotal})`
+                      : `50% ADVANCE PAID (₹${advancePaid})`
+                    : 'PAID & CAPTURED'}
                 </strong>
               </div>
-              {isCodOrder && (
+              {isCodOrder && order?.paymentStatus !== 'FULLY_PAID' && (
                 <div className="text-amber-900 font-medium text-xs">
-                  Doorstep COD Balance:{' '}
-                  <strong className="text-amber-950">₹{codRemaining} (Due on delivery)</strong>
+                  Remaining 50% Balance:{' '}
+                  <strong className="text-amber-950">₹{codRemaining} via UPI after dispatch (Do not pay courier)</strong>
                 </div>
               )}
             </div>
@@ -893,12 +905,18 @@ function ConfirmationContent() {
                     <span className="font-mono text-base">₹{displayTotal}</span>
                   </div>
                   <div className="flex justify-between items-center text-sm font-semibold text-emerald-700">
-                    <span>50% Advance Paid Online:</span>
+                    <span>50% Advance Paid (Cashfree):</span>
                     <span className="font-mono text-base">-₹{advancePaid}</span>
                   </div>
                   <div className="pt-2 border-t border-dashed border-stone-300 flex justify-between items-center text-base sm:text-lg font-bold text-amber-950">
-                    <span>Payable on Delivery:</span>
-                    <span className="text-amber-900 font-mono text-xl">₹{codRemaining}</span>
+                    <span>
+                      {order?.paymentStatus === 'FULLY_PAID'
+                        ? 'Remaining 50% (Paid via UPI):'
+                        : 'Due via UPI After Dispatch (Do not pay courier):'}
+                    </span>
+                    <span className="text-amber-900 font-mono text-xl">
+                      {order?.paymentStatus === 'FULLY_PAID' ? '₹0' : `₹${codRemaining}`}
+                    </span>
                   </div>
                 </>
               ) : (

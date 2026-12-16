@@ -2475,7 +2475,7 @@ ${productDesc}
 ✨ *Highlights:*
 ${points}
 
-🚚 Doorstep Delivery Across India • COD Available
+🚚 Doorstep Delivery Across India • 50% Advance + 50% After Dispatch (Bangalore)
 👉 *Order here:* ${shareUrl}`;
 
     if (navigator.share) {
@@ -2585,7 +2585,7 @@ ${points}
         if (isBangalore) {
           highlightHtml = `
             <div>⚡ <strong>Express Bengaluru Delivery to ${escapeHtml(pin)}:</strong> Expected arrival within <strong>24–48 hours</strong> via ${escapeHtml(data.courierName || 'Bangalore Express Courier')}.</div>
-            <div style="margin-top:4px; font-size:0.8rem; color:#2e7d32;">💵 <strong>Cash on Delivery (COD) &amp; Online Payment</strong> both supported at your doorstep.</div>
+            <div style="margin-top:4px; font-size:0.8rem; color:#2e7d32;">💵 <strong>50% Advance + 50% After Dispatch (UPI)</strong> &amp; Full Online Payment both supported for Bangalore.</div>
           `;
           badgeNotice = `🚚 Est. 24–48 hrs to ${escapeHtml(pin)} (Bangalore)`;
         } else if (isKarnataka) {
@@ -3329,7 +3329,7 @@ ${points}
       if (checkoutSubmitBtnText) {
         checkoutSubmitBtnText.textContent = isPaymentRetryMode
           ? `Retry Payment • ₹${advanceAmount} Advance`
-          : `Pay 50% Advance via Cashfree ₹${advanceAmount} (₹${remainingAmount} on Delivery)`;
+          : `Pay 50% Advance via Cashfree ₹${advanceAmount} (₹${remainingAmount} via UPI After Dispatch)`;
       }
       if (mobileStickyPayBtnText) {
         mobileStickyPayBtnText.textContent = isPaymentRetryMode
@@ -3461,10 +3461,10 @@ ${points}
         return;
       }
 
-      // Strict Bangalore verification for Cash on Delivery
+      // Strict Bangalore verification for 50% Advance + 50% After Dispatch
       if (paymentMethod === 'cod' && !isBangalorePin(cleanPin, city)) {
         isCheckoutSubmitting = false;
-        showCheckoutError('Cash on Delivery is currently available only within Bangalore. Please select Pay Online or enter a Bangalore delivery address.');
+        showCheckoutError('50% Advance + 50% After Dispatch is currently available only within Bangalore. Please select Pay Online or enter a Bangalore delivery address.');
         return;
       }
 
