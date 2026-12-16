@@ -20,6 +20,25 @@ export function FloatingFarmReel() {
   const [isMuted, setIsMuted] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isBlockedByModal, setIsBlockedByModal] = useState(false);
+  const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
+
+  // Defer video network download until after window load / LCP so initial mobile load stays fast
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const startAfterLoad = () => {
+      timer = setTimeout(() => setShouldLoadVideo(true), 2500);
+    };
+    if (document.readyState === 'complete') {
+      startAfterLoad();
+    } else {
+      window.addEventListener('load', startAfterLoad, { once: true });
+    }
+    return () => {
+      window.removeEventListener('load', startAfterLoad);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // Sync with body overflow-hidden when cart, checkout, or gallery lightbox opens
   useEffect(() => {
@@ -120,7 +139,7 @@ export function FloatingFarmReel() {
                 : { opacity: 0, x: 48, scale: 0.86 }
             }
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed right-2.5 bottom-[76px] sm:bottom-[84px] md:right-[30px] md:bottom-[104px] z-[965] select-none"
+            className="fixed right-2 bottom-[86px] sm:right-2.5 sm:bottom-[96px] md:right-[30px] md:bottom-[104px] z-[965] select-none"
           >
             <div
               onClick={handleExpand}
@@ -133,18 +152,29 @@ export function FloatingFarmReel() {
                 }
               }}
               aria-label="Watch Kamadhenu Honey Farms reel in full view"
-              className="group relative w-[98px] sm:w-[116px] md:w-[152px] lg:w-[164px] aspect-[9/16] rounded-2xl overflow-hidden bg-[#160c04] border border-[#d8a64f]/55 shadow-[0_14px_38px_rgba(20,10,2,0.42)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] hover:border-[#f5bd45]"
+              className="group relative w-[68px] sm:w-[100px] md:w-[140px] lg:w-[152px] aspect-[9/16] rounded-2xl overflow-hidden bg-[#160c04] border border-[#d8a64f]/55 shadow-[0_14px_38px_rgba(20,10,2,0.42)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] hover:border-[#f5bd45]"
             >
-              <video
-                ref={miniVideoRef}
-                src={REEL_VIDEO_SRC}
-                autoPlay
-                muted={isMuted}
-                loop
-                playsInline
-                preload="auto"
-                className="w-full h-full object-cover pointer-events-none"
-              />
+              {shouldLoadVideo ? (
+                <video
+                  ref={miniVideoRef}
+                  src={REEL_VIDEO_SRC}
+                  poster="/assets/hero_honey.jpg"
+                  autoPlay
+                  muted={isMuted}
+                  loop
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-cover pointer-events-none"
+                />
+              ) : (
+                <img
+                  src="/assets/hero_honey.jpg"
+                  alt="Kamadhenu Honey Farms Reel"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover pointer-events-none"
+                />
+              )}
 
               {/* Subtle top & bottom protective gradients */}
               <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
