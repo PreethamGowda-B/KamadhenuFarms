@@ -28,6 +28,10 @@ process.env.NEXT_PUBLIC_APP_URL = 'https://www.kamadhenuhoneyfarms.in';
 
 import { ADMIN_COOKIE_NAME, signJwt } from '@/lib/auth';
 import {
+  allocateNextOrderNumber,
+  formatSequentialOrderNumber,
+} from '@/lib/orderNumber';
+import {
   buildLabelQrUrl,
   computeOrderPaymentSummary,
   deriveLabelQrToken,
@@ -336,5 +340,25 @@ describe('Shipping Label PDF Generator & Secure QR Lookup', () => {
       })
     );
     expect(manualRes.status).toBe(200);
+  });
+
+  it('allocates short sequential order IDs starting at 10 (KHF-ORD-YYYY-10, 11)', async () => {
+    expect(formatSequentialOrderNumber(1, new Date('2026-12-22T00:00:00Z'))).toBe('KHF-ORD-2026-01');
+    expect(formatSequentialOrderNumber(10, new Date('2026-12-22T00:00:00Z'))).toBe('KHF-ORD-2026-10');
+
+    const mockTx: any = {
+      order: { count: vi.fn().mockResolvedValue(9) },
+      ecommerceOrderSequence: {
+        findUnique: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ lastSeq: 10 }),
+        upsert: vi.fn().mockResolvedValueOnce({ lastSeq: 10 }),
+        update: vi.fn().mockResolvedValueOnce({ lastSeq: 11 }),
+      },
+    };
+
+    const first = await allocateNextOrderNumber(mockTx);
+    const second = await allocateNextOrderNumber(mockTx);
+    const year = new Date().getUTCFullYear();
+    expect(first).toBe(`KHF-ORD-${year}-10`);
+    expect(second).toBe(`KHF-ORD-${year}-11`);
   });
 });

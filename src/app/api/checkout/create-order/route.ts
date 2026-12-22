@@ -4,7 +4,7 @@ import { createCashfreeOrder, getCashfreeConfig } from '@/lib/cashfree';
 import { calculateShippingCharge } from '@/lib/shipping';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 import { isBangaloreDelivery } from '@/lib/location';
-import { generateNextOrderNumber } from '@/lib/orderNumber';
+import { allocateNextOrderNumber } from '@/lib/orderNumber';
 import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
 import { checkRateLimitDistributed, getClientIp } from '@/lib/auth';
 import {
@@ -243,14 +243,14 @@ export async function POST(req: NextRequest) {
     const advanceAmount = isCod ? Math.ceil(finalTotal * 0.5) : finalTotal;
     const codRemainingAmount = isCod ? finalTotal - advanceAmount : 0;
 
-    // 5. Generate Cryptographic Non-Enumerable Order Number
-    const orderNumber = generateNextOrderNumber();
+    // 5. Prepare Customer & Transaction
     const cleanCustomerName = name.trim().slice(0, 120);
     const existingSession = await getCustomerSessionFromRequest(req);
 
-    // 6. Verify Stock Atomically & Create Customer/Address/Pending Order in Transaction
+    // 6. Verify Stock Atomically, Allocate Sequential Order Number & Create Order in Transaction
     let isBrandNewCustomer = false;
     const dbOrder = await prisma.$transaction(async (tx) => {
+      const orderNumber = await allocateNextOrderNumber(tx);
       const dbInventoryRows = await tx.productInventory.findMany({
         where: { id: { in: requestedProductIds } },
       });
@@ -356,6 +356,7 @@ export async function POST(req: NextRequest) {
     });
 
     createdOrderId = dbOrder.id;
+    const orderNumber = dbOrder.orderNumber;
 
     let appBaseUrl = (
       process.env.NEXT_PUBLIC_APP_URL ||

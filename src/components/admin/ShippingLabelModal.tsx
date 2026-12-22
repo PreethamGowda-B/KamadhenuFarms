@@ -32,6 +32,7 @@ export default function ShippingLabelModal({
   const [revoking, setRevoking] = useState(false);
   const [error, setError] = useState('');
   const [tokenReady, setTokenReady] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(true);
   const [cacheBust, setCacheBust] = useState(0);
 
   const ensureToken = async () => {
@@ -48,6 +49,7 @@ export default function ShippingLabelModal({
         return;
       }
       setTokenReady(true);
+      setPdfLoading(true);
       setCacheBust(Date.now());
     } catch {
       setError('Network error preparing shipping label QR token.');
@@ -105,6 +107,7 @@ export default function ShippingLabelModal({
         return;
       }
       setTokenReady(true);
+      setPdfLoading(true);
       setCacheBust(Date.now());
     } catch {
       setError('Network error while revoking QR token.');
@@ -147,7 +150,12 @@ export default function ShippingLabelModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setFormat('4x6')}
+              onClick={() => {
+                if (format !== '4x6') {
+                  setPdfLoading(true);
+                  setFormat('4x6');
+                }
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                 format === '4x6'
                   ? 'bg-stone-900 text-white border-stone-900'
@@ -158,7 +166,12 @@ export default function ShippingLabelModal({
             </button>
             <button
               type="button"
-              onClick={() => setFormat('a4')}
+              onClick={() => {
+                if (format !== 'a4') {
+                  setPdfLoading(true);
+                  setFormat('a4');
+                }
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                 format === 'a4'
                   ? 'bg-stone-900 text-white border-stone-900'
@@ -233,12 +246,21 @@ export default function ShippingLabelModal({
               <span>Preparing secure QR token &amp; PDF preview...</span>
             </div>
           ) : (
-            <iframe
-              key={pdfUrl}
-              src={pdfUrl}
-              title={`Shipping Label Preview ${orderNumber}`}
-              className="w-full h-[58vh] rounded-xl border border-stone-300 bg-white shadow-sm"
-            />
+            <div className="relative w-full h-[58vh]">
+              {pdfLoading && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 rounded-xl text-xs text-stone-600 gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-amber-700" />
+                  <span>Rendering {format.toUpperCase()} PDF label...</span>
+                </div>
+              )}
+              <iframe
+                key={pdfUrl}
+                src={pdfUrl}
+                onLoad={() => setPdfLoading(false)}
+                title={`Shipping Label Preview ${orderNumber}`}
+                className="w-full h-full rounded-xl border border-stone-300 bg-white shadow-sm"
+              />
+            </div>
           )}
         </div>
       </div>

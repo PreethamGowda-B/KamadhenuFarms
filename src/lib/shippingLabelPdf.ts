@@ -82,7 +82,10 @@ function wrapTextLines(
   return lines;
 }
 
+let cachedLogoBytes: Uint8Array | null | undefined = undefined;
+
 function loadLogoBytes(): Uint8Array | null {
+  if (cachedLogoBytes !== undefined) return cachedLogoBytes;
   const candidates = [
     path.join(process.cwd(), 'public', 'icon.png'),
     path.join(process.cwd(), 'public', 'apple-icon.png'),
@@ -91,12 +94,14 @@ function loadLogoBytes(): Uint8Array | null {
   for (const filePath of candidates) {
     try {
       if (fs.existsSync(filePath)) {
-        return new Uint8Array(fs.readFileSync(filePath));
+        cachedLogoBytes = new Uint8Array(fs.readFileSync(filePath));
+        return cachedLogoBytes;
       }
     } catch {
       // ignore
     }
   }
+  cachedLogoBytes = null;
   return null;
 }
 
@@ -109,16 +114,41 @@ export async function generateShippingLabelPdf(params: {
   const sender = getBusinessSenderInfo();
   const paymentSummary = computeOrderPaymentSummary(order);
 
-  const pdfDoc = await PDFDocument.create();
+  const isA4 = format === 'a4';
+
+  // Generate PDF doc, fonts, QR PNG, & Code 128 Barcode PNG in parallel for speed
+  const [pdfDoc, qrPngBuffer, barcodeBuffer] = await Promise.all([
+    PDFDocument.create(),
+    QRCode.toBuffer(qrUrl, {
+      type: 'png',
+      width: isA4 ? 220 : 160,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#000000', light: '#FFFFFF' },
+    }),
+    bwipjs.toBuffer({
+      bcid: 'code128',
+      text: String(order.orderNumber || 'KHF-ORDER'),
+      scale: 2,
+      height: 10,
+      includetext: false,
+      backgroundcolor: 'FFFFFF',
+      barcolor: '000000',
+    }),
+  ]);
+
   pdfDoc.setTitle(`Shipping Label - ${order.orderNumber}`);
   pdfDoc.setCreator('Kamadhenu Honey Farms');
 
-  const isA4 = format === 'a4';
   const [pageW, pageH] = isA4 ? PageSizes.A4 : [288, 432]; // 4x6 in = 288x432 pt
   const page = pdfDoc.addPage([pageW, pageH]);
 
-  const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const [fontRegular, fontBold, qrImage, barcodeImage] = await Promise.all([
+    pdfDoc.embedFont(StandardFonts.Helvetica),
+    pdfDoc.embedFont(StandardFonts.HelveticaBold),
+    pdfDoc.embedPng(qrPngBuffer),
+    pdfDoc.embedPng(barcodeBuffer),
+  ]);
 
   const black = rgb(0.06, 0.06, 0.06);
   const muted = rgb(0.32, 0.32, 0.32);
@@ -141,27 +171,6 @@ export async function generateShippingLabelPdf(params: {
     borderWidth: isA4 ? 1.8 : 1.4,
     color: white,
   });
-
-  // Generate QR PNG + Scannable Code 128 Barcode PNG
-  const qrPngBuffer = await QRCode.toBuffer(qrUrl, {
-    type: 'png',
-    width: isA4 ? 260 : 180,
-    margin: 1,
-    errorCorrectionLevel: 'M',
-    color: { dark: '#000000', light: '#FFFFFF' },
-  });
-  const qrImage = await pdfDoc.embedPng(qrPngBuffer);
-
-  const barcodeBuffer = await bwipjs.toBuffer({
-    bcid: 'code128',
-    text: String(order.orderNumber || 'KHF-ORDER'),
-    scale: 2,
-    height: 10,
-    includetext: false,
-    backgroundcolor: 'FFFFFF',
-    barcolor: '000000',
-  });
-  const barcodeImage = await pdfDoc.embedPng(barcodeBuffer);
 
   const logoBytes = loadLogoBytes();
   const logoImage = logoBytes ? await pdfDoc.embedPng(logoBytes).catch(() => null) : null;
@@ -304,9 +313,39 @@ export async function generateShippingLabelPdf(params: {
     color: black,
   });
 
-  // 3. QR CODE + ORDER METADATA + BARCODE BAND
-  const qrSize = isA4 ? 126 : 86;
-  const qrSectionH = isA4 ? 156 : 106;
+  // 3. QR CODE + ORDER METADATA + BARCODE BAND (strictly bounded to prevent divider overlap)
+  const qrSize = isA4 ? 120 : 84;
+  const items = Array.isArray(order.items) ? order.items : [];
+  const totalWeightKg = items.reduce(
+    (sum: number, item: any) =>
+      sum + (Number(item.weightKg) || 0.5) * (Number(item.quantity) || 1),
+    0
+  );
+  const weightText = `${totalWeightKg.toFixed(2)} kg`;
+  const totalQty = items.reduce((s: number, i: any) => s + (Number(i.quantity) || 1), 0);
+  const latestShipment = (order.shipments && order.shipments[0]) || null;
+
+  const dividerX = boxX + boxW - pad - qrSize - pad;
+  const leftColW = dividerX - (boxX + pad) - (isA4 ? 8 : 5);
+
+  const orderIdFontSize = isA4 ? 10.8 : 7.8;
+  const metaFontSize = isA4 ? 9 : 6.4;
+  const orderIdLines = wrapTextLines(`ORDER ID: ${order.orderNumber}`, fontBold, orderIdFontSize, leftColW);
+  const weightLines = wrapTextLines(`WEIGHT: ${weightText}  •  ITEMS: ${totalQty}`, fontRegular, metaFontSize, leftColW);
+  const courierText = `COURIER: ${latestShipment?.courierProvider || 'Standard Courier'}${
+    latestShipment?.trackingNumber ? ` (${latestShipment.trackingNumber})` : ''
+  }`;
+  const courierLines = wrapTextLines(courierText, fontRegular, metaFontSize, leftColW).slice(0, 2);
+
+  const qrSectionH = Math.max(
+    isA4 ? 166 : 114,
+    (isA4 ? 26 : 18) +
+      orderIdLines.length * (isA4 ? 14 : 10) +
+      weightLines.length * (isA4 ? 13 : 9) +
+      courierLines.length * (isA4 ? 12 : 8.5) +
+      (isA4 ? 64 : 42)
+  );
+
   y -= qrSectionH;
   page.drawLine({
     start: { x: boxX, y },
@@ -315,11 +354,10 @@ export async function generateShippingLabelPdf(params: {
     color: black,
   });
 
-  const leftColW = boxW - qrSize - pad * 3;
   // Vertical divider before QR
   page.drawLine({
-    start: { x: boxX + pad + leftColW + pad / 2, y },
-    end: { x: boxX + pad + leftColW + pad / 2, y: y + qrSectionH },
+    start: { x: dividerX, y },
+    end: { x: dividerX, y: y + qrSectionH },
     thickness: 1,
     color: black,
   });
@@ -333,65 +371,58 @@ export async function generateShippingLabelPdf(params: {
   const capW = fontBold.widthOfTextAtSize(scanCaption, capSize);
   page.drawText(scanCaption, {
     x: qrX + (qrSize - capW) / 2,
-    y: y + (isA4 ? 7 : 4),
+    y: y + (isA4 ? 8 : 4.5),
     size: capSize,
     font: fontBold,
     color: black,
   });
 
-  // Draw Order ID, Weight, Date, & Code 128 Barcode on left
-  const items = Array.isArray(order.items) ? order.items : [];
-  const totalWeightKg = items.reduce(
-    (sum: number, item: any) =>
-      sum + (Number(item.weightKg) || 0.5) * (Number(item.quantity) || 1),
-    0
-  );
-  const weightText = `${totalWeightKg.toFixed(2)} kg`;
-  const latestShipment = (order.shipments && order.shipments[0]) || null;
-
+  // Draw wrapped Order ID, Weight, Courier & Code 128 Barcode strictly within leftColW
   let metaY = y + qrSectionH - (isA4 ? 18 : 13);
-  page.drawText(`ORDER ID: ${order.orderNumber}`, {
-    x: boxX + pad,
-    y: metaY,
-    size: isA4 ? 12 : 8.5,
-    font: fontBold,
-    color: black,
-  });
-  metaY -= isA4 ? 16 : 11;
-  page.drawText(`PACKAGE WEIGHT: ${weightText}   •   ITEMS: ${items.reduce((s: number, i: any) => s + (Number(i.quantity) || 1), 0)}`, {
-    x: boxX + pad,
-    y: metaY,
-    size: isA4 ? 9.5 : 6.8,
-    font: fontRegular,
-    color: black,
-  });
-  metaY -= isA4 ? 14 : 10;
-  page.drawText(
-    `COURIER: ${latestShipment?.courierProvider || 'Standard Courier'}${
-      latestShipment?.trackingNumber ? ` (${latestShipment.trackingNumber})` : ''
-    }`,
-    {
+  for (const ol of orderIdLines) {
+    page.drawText(ol, {
       x: boxX + pad,
       y: metaY,
-      size: isA4 ? 9 : 6.4,
+      size: orderIdFontSize,
+      font: fontBold,
+      color: black,
+    });
+    metaY -= isA4 ? 14 : 10;
+  }
+  for (const wl of weightLines) {
+    page.drawText(wl, {
+      x: boxX + pad,
+      y: metaY,
+      size: metaFontSize,
+      font: fontRegular,
+      color: black,
+    });
+    metaY -= isA4 ? 13 : 9;
+  }
+  for (const cl of courierLines) {
+    page.drawText(cl, {
+      x: boxX + pad,
+      y: metaY,
+      size: metaFontSize,
       font: fontRegular,
       color: muted,
-    }
-  );
+    });
+    metaY -= isA4 ? 12 : 8.5;
+  }
 
   // Real Code 128 Barcode
-  const bcW = Math.min(leftColW, isA4 ? 260 : 152);
-  const bcH = isA4 ? 42 : 28;
+  const bcW = Math.min(leftColW, isA4 ? 250 : 146);
+  const bcH = isA4 ? 38 : 25;
   page.drawImage(barcodeImage, {
     x: boxX + pad,
-    y: y + (isA4 ? 22 : 14),
+    y: y + (isA4 ? 20 : 13),
     width: bcW,
     height: bcH,
   });
-  page.drawText(order.orderNumber, {
+  page.drawText(String(order.orderNumber), {
     x: boxX + pad,
-    y: y + (isA4 ? 10 : 5.5),
-    size: isA4 ? 8 : 5.8,
+    y: y + (isA4 ? 9 : 5),
+    size: isA4 ? 8 : 5.6,
     font: fontRegular,
     color: black,
   });
