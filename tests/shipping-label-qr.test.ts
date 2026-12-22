@@ -131,6 +131,38 @@ describe('Shipping Label PDF Generator & Secure QR Lookup', () => {
     const thermalSize = thermalDoc.getPage(0).getSize();
     expect(thermalSize.width).toBe(288);
     expect(thermalSize.height).toBe(432);
+
+    // Normal order with short address & 6 products
+    const shortOrder = {
+      ...SAMPLE_ORDER,
+      orderNumber: 'KHF-ORD-2026-10',
+      paymentMethod: 'CASHFREE',
+      paymentStatus: 'PAID',
+      shippingAddress: {
+        recipientName: 'Ananya Rao',
+        mobileNumber: '9988776655',
+        addressLine1: '12 MG Road',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        pincode: '560001',
+      },
+      items: [
+        { productNameSnapshot: 'Pure Raw Honey', weightVariant: '1kg', quantity: 1, weightKg: 1.3 },
+        { productNameSnapshot: 'Dry Fruits Honey', weightVariant: '500g', quantity: 2, weightKg: 0.65 },
+        { productNameSnapshot: 'Comb Honey in Glass Jar', weightVariant: '250g', quantity: 1, weightKg: 0.35 },
+        { productNameSnapshot: 'Honey Cake', weightVariant: '250g', quantity: 3, weightKg: 0.35 },
+        { productNameSnapshot: 'Wild Forest Honey', weightVariant: '500g', quantity: 1, weightKg: 0.65 },
+        { productNameSnapshot: 'Tulsi Infused Honey', weightVariant: '250g', quantity: 2, weightKg: 0.35 },
+      ],
+    };
+    const multiA4 = await PDFDocument.load(
+      await generateShippingLabelPdf({ order: shortOrder, qrUrl, format: 'a4' })
+    );
+    const multi4x6 = await PDFDocument.load(
+      await generateShippingLabelPdf({ order: shortOrder, qrUrl, format: '4x6' })
+    );
+    expect(multiA4.getPageCount()).toBe(1);
+    expect(multi4x6.getPageCount()).toBe(1);
   });
 
   it('computes payment summary from actual PAID Payment rows without double-counting', () => {

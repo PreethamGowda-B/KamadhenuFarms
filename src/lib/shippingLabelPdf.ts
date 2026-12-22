@@ -28,7 +28,7 @@ export function getBusinessSenderInfo(): BusinessSenderInfo {
     name: process.env.BUSINESS_SENDER_NAME?.trim() || 'Kamadhenu Honey Farms',
     address:
       process.env.BUSINESS_SENDER_ADDRESS?.trim() ||
-      'Cholanayakanahalli, Magadi Main Road, Taverekere, Bangalore Urban, KA - 562130',
+      'Cholanayakanahalli, Magadi Main Road, Taverekere, Bangalore Urban, Karnataka - 562130',
     contactNumber: formattedPhone,
   };
 }
@@ -116,13 +116,13 @@ export async function generateShippingLabelPdf(params: {
 
   const isA4 = format === 'a4';
 
-  // Generate PDF doc, fonts, QR PNG, & Code 128 Barcode PNG in parallel for speed
+  // Generate PDF doc, fonts, QR PNG (with quiet-zone margin), & Code 128 Barcode PNG in parallel
   const [pdfDoc, qrPngBuffer, barcodeBuffer] = await Promise.all([
     PDFDocument.create(),
     QRCode.toBuffer(qrUrl, {
       type: 'png',
-      width: isA4 ? 220 : 160,
-      margin: 1,
+      width: isA4 ? 240 : 170,
+      margin: 2,
       errorCorrectionLevel: 'M',
       color: { dark: '#000000', light: '#FFFFFF' },
     }),
@@ -130,7 +130,7 @@ export async function generateShippingLabelPdf(params: {
       bcid: 'code128',
       text: String(order.orderNumber || 'KHF-ORDER'),
       scale: 2,
-      height: 10,
+      height: 11,
       includetext: false,
       backgroundcolor: 'FFFFFF',
       barcolor: '000000',
@@ -158,39 +158,21 @@ export async function generateShippingLabelPdf(params: {
   const boxX = margin;
   const boxW = pageW - margin * 2;
   const boxTop = pageH - margin;
-  const boxBottom = margin;
-  const boxH = boxTop - boxBottom;
-
-  // Outer B&W Shipping Label Frame
-  page.drawRectangle({
-    x: boxX,
-    y: boxBottom,
-    width: boxW,
-    height: boxH,
-    borderColor: black,
-    borderWidth: isA4 ? 1.8 : 1.4,
-    color: white,
-  });
+  const minBoxBottom = margin;
 
   const logoBytes = loadLogoBytes();
   const logoImage = logoBytes ? await pdfDoc.embedPng(logoBytes).catch(() => null) : null;
 
-  const pad = isA4 ? 14 : 9;
+  const pad = isA4 ? 16 : 9;
   let y = boxTop;
 
-  // 1. HEADER BAND (Brand + Order ID + Payment Mode Badge)
+  // 1. HEADER BAND (Brand + Order Payment Badge)
   const headerH = isA4 ? 62 : 44;
   y -= headerH;
-  page.drawLine({
-    start: { x: boxX, y },
-    end: { x: boxX + boxW, y },
-    thickness: isA4 ? 1.5 : 1.2,
-    color: black,
-  });
 
   let brandX = boxX + pad;
   if (logoImage) {
-    const logoSize = isA4 ? 36 : 26;
+    const logoSize = isA4 ? 38 : 26;
     page.drawImage(logoImage, {
       x: brandX,
       y: y + (headerH - logoSize) / 2,
@@ -241,37 +223,63 @@ export async function generateShippingLabelPdf(params: {
     color: white,
   });
 
-  // 2. SHIP TO SECTION (Prominent Customer Name, Multiline Address, City/State/PIN, Mobile)
+  // 2. SHIP TO SECTION (Prominent Customer Name, Clean Multi-line Address, Deduplicated City/PIN, Mobile)
   const recipientName =
     order.shippingAddress?.recipientName || order.customer?.name || 'Customer';
   const recipientMobile =
     order.shippingAddress?.mobileNumber || order.customer?.mobile || '';
-  const addrParts = [
+
+  const city = String(order.shippingAddress?.city || '').trim();
+  const state = String(order.shippingAddress?.state || '').trim();
+  const pincode = String(order.shippingAddress?.pincode || '').trim();
+  const cityStatePin = [
+    [city, state].filter(Boolean).join(', '),
+    pincode,
+  ]
+    .filter(Boolean)
+    .join(' - ');
+
+  // Build neat multi-line address without repeating bare city/state/pincode
+  const rawSegments = [
     order.shippingAddress?.addressLine1,
     order.shippingAddress?.addressLine2,
     order.shippingAddress?.area,
     order.shippingAddress?.landmark ? `Landmark: ${order.shippingAddress.landmark}` : '',
   ]
-    .filter(Boolean)
-    .join(', ');
-  const cityStatePin = `${order.shippingAddress?.city || ''}, ${
-    order.shippingAddress?.state || ''
-  } - ${order.shippingAddress?.pincode || ''}`;
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
 
-  const nameFontSize = isA4 ? 16 : 11.5;
-  const addrFontSize = isA4 ? 11.5 : 8.2;
+  const seenSegs = new Set<string>();
+  const dedupedSegments: string[] = [];
+  for (const seg of rawSegments) {
+    const norm = seg.toLowerCase();
+    const isJustCityOrPin =
+      (city && norm === city.toLowerCase()) ||
+      (pincode && norm === pincode.toLowerCase()) ||
+      (cityStatePin && norm === cityStatePin.toLowerCase());
+    if (!isJustCityOrPin && !seenSegs.has(norm)) {
+      seenSegs.add(norm);
+      dedupedSegments.push(seg);
+    }
+  }
+
+  const nameFontSize = isA4 ? 17.5 : 12.5;
+  const addrFontSize = isA4 ? 12 : 8.6;
   const nameLines = wrapTextLines(recipientName, fontBold, nameFontSize, boxW - pad * 2);
-  const addrLines = wrapTextLines(addrParts, fontRegular, addrFontSize, boxW - pad * 2);
+  const addrLines: string[] = [];
+  for (const seg of dedupedSegments) {
+    addrLines.push(...wrapTextLines(seg, fontRegular, addrFontSize, boxW - pad * 2));
+  }
   const cityLines = wrapTextLines(cityStatePin, fontBold, addrFontSize, boxW - pad * 2);
 
-  const lineGapName = isA4 ? 19 : 13.5;
-  const lineGapAddr = isA4 ? 15 : 10.5;
+  const lineGapName = isA4 ? 21 : 14.5;
+  const lineGapAddr = isA4 ? 16 : 11;
   const shipToContentH =
-    (isA4 ? 22 : 14) +
+    (isA4 ? 24 : 15) +
     nameLines.length * lineGapName +
     addrLines.length * lineGapAddr +
     cityLines.length * lineGapAddr +
-    (isA4 ? 26 : 18);
+    (isA4 ? 28 : 19);
 
   y -= shipToContentH;
   page.drawLine({
@@ -281,15 +289,15 @@ export async function generateShippingLabelPdf(params: {
     color: black,
   });
 
-  let cursorY = y + shipToContentH - (isA4 ? 16 : 11);
+  let cursorY = y + shipToContentH - (isA4 ? 17 : 11.5);
   page.drawText('SHIP TO:', {
     x: boxX + pad,
     y: cursorY,
-    size: isA4 ? 9 : 6.8,
+    size: isA4 ? 9.5 : 7,
     font: fontBold,
     color: muted,
   });
-  cursorY -= isA4 ? 18 : 13;
+  cursorY -= isA4 ? 20 : 13.5;
 
   for (const nl of nameLines) {
     page.drawText(nl, { x: boxX + pad, y: cursorY, size: nameFontSize, font: fontBold, color: black });
@@ -304,17 +312,18 @@ export async function generateShippingLabelPdf(params: {
     cursorY -= lineGapAddr;
   }
 
-  cursorY -= isA4 ? 3 : 1;
+  cursorY -= isA4 ? 4 : 1.5;
   page.drawText(`MOBILE: ${recipientMobile ? `+91 ${recipientMobile}` : 'N/A'}`, {
     x: boxX + pad,
     y: cursorY,
-    size: isA4 ? 12 : 8.8,
+    size: isA4 ? 12.5 : 9,
     font: fontBold,
     color: black,
   });
 
   // 3. QR CODE + ORDER METADATA + BARCODE BAND (strictly bounded to prevent divider overlap)
-  const qrSize = isA4 ? 120 : 84;
+  const qrSize = isA4 ? 116 : 80;
+  const qrPad = isA4 ? 14 : 9;
   const items = Array.isArray(order.items) ? order.items : [];
   const totalWeightKg = items.reduce(
     (sum: number, item: any) =>
@@ -325,11 +334,11 @@ export async function generateShippingLabelPdf(params: {
   const totalQty = items.reduce((s: number, i: any) => s + (Number(i.quantity) || 1), 0);
   const latestShipment = (order.shipments && order.shipments[0]) || null;
 
-  const dividerX = boxX + boxW - pad - qrSize - pad;
+  const dividerX = boxX + boxW - qrPad - qrSize - qrPad;
   const leftColW = dividerX - (boxX + pad) - (isA4 ? 8 : 5);
 
-  const orderIdFontSize = isA4 ? 10.8 : 7.8;
-  const metaFontSize = isA4 ? 9 : 6.4;
+  const orderIdFontSize = isA4 ? 13 : 9;
+  const metaFontSize = isA4 ? 9.5 : 6.6;
   const orderIdLines = wrapTextLines(`ORDER ID: ${order.orderNumber}`, fontBold, orderIdFontSize, leftColW);
   const weightLines = wrapTextLines(`WEIGHT: ${weightText}  •  ITEMS: ${totalQty}`, fontRegular, metaFontSize, leftColW);
   const courierText = `COURIER: ${latestShipment?.courierProvider || 'Standard Courier'}${
@@ -338,12 +347,12 @@ export async function generateShippingLabelPdf(params: {
   const courierLines = wrapTextLines(courierText, fontRegular, metaFontSize, leftColW).slice(0, 2);
 
   const qrSectionH = Math.max(
-    isA4 ? 166 : 114,
-    (isA4 ? 26 : 18) +
-      orderIdLines.length * (isA4 ? 14 : 10) +
-      weightLines.length * (isA4 ? 13 : 9) +
-      courierLines.length * (isA4 ? 12 : 8.5) +
-      (isA4 ? 64 : 42)
+    isA4 ? 174 : 118,
+    (isA4 ? 28 : 18) +
+      orderIdLines.length * (isA4 ? 16 : 11) +
+      weightLines.length * (isA4 ? 14 : 9.5) +
+      courierLines.length * (isA4 ? 13 : 9) +
+      (isA4 ? 66 : 44)
   );
 
   y -= qrSectionH;
@@ -362,15 +371,15 @@ export async function generateShippingLabelPdf(params: {
     color: black,
   });
 
-  // Draw QR on right
-  const qrX = boxX + boxW - pad - qrSize;
-  const qrY = y + (qrSectionH - qrSize) / 2 + (isA4 ? 6 : 4);
+  // Draw QR on right with quiet white space around it
+  const qrX = dividerX + (boxX + boxW - dividerX - qrSize) / 2;
+  const qrY = y + (qrSectionH - qrSize) / 2 + (isA4 ? 7 : 5);
   page.drawImage(qrImage, { x: qrX, y: qrY, width: qrSize, height: qrSize });
-  const scanCaption = 'SCAN FOR ORDER STATUS';
-  const capSize = isA4 ? 7 : 5.2;
+  const scanCaption = 'SCAN TO VIEW ORDER DETAILS';
+  const capSize = isA4 ? 6.6 : 4.6;
   const capW = fontBold.widthOfTextAtSize(scanCaption, capSize);
   page.drawText(scanCaption, {
-    x: qrX + (qrSize - capW) / 2,
+    x: dividerX + (boxX + boxW - dividerX - capW) / 2,
     y: y + (isA4 ? 8 : 4.5),
     size: capSize,
     font: fontBold,
@@ -378,7 +387,7 @@ export async function generateShippingLabelPdf(params: {
   });
 
   // Draw wrapped Order ID, Weight, Courier & Code 128 Barcode strictly within leftColW
-  let metaY = y + qrSectionH - (isA4 ? 18 : 13);
+  let metaY = y + qrSectionH - (isA4 ? 20 : 13.5);
   for (const ol of orderIdLines) {
     page.drawText(ol, {
       x: boxX + pad,
@@ -387,7 +396,7 @@ export async function generateShippingLabelPdf(params: {
       font: fontBold,
       color: black,
     });
-    metaY -= isA4 ? 14 : 10;
+    metaY -= isA4 ? 16 : 11;
   }
   for (const wl of weightLines) {
     page.drawText(wl, {
@@ -397,7 +406,7 @@ export async function generateShippingLabelPdf(params: {
       font: fontRegular,
       color: black,
     });
-    metaY -= isA4 ? 13 : 9;
+    metaY -= isA4 ? 14 : 9.5;
   }
   for (const cl of courierLines) {
     page.drawText(cl, {
@@ -407,7 +416,7 @@ export async function generateShippingLabelPdf(params: {
       font: fontRegular,
       color: muted,
     });
-    metaY -= isA4 ? 12 : 8.5;
+    metaY -= isA4 ? 13 : 9;
   }
 
   // Real Code 128 Barcode
@@ -449,18 +458,52 @@ export async function generateShippingLabelPdf(params: {
     }
   }
 
-  // 5. FROM SECTION (Bottom reserved height, computed before Products)
-  const fromFontSize = isA4 ? 9 : 6.5;
-  const fromAddrLines = wrapTextLines(
-    `${sender.name}, ${sender.address} | Contact: ${sender.contactNumber}`,
-    fontRegular,
-    fromFontSize,
-    boxW - pad * 2
-  );
-  const fromH = (isA4 ? 26 : 18) + fromAddrLines.length * (isA4 ? 12 : 8.5);
+  // 5. FROM SECTION & 6. PACKAGE CONTENTS (balanced height without giant empty void on A4)
+  const fromFontSize = isA4 ? 9.5 : 6.5;
+  const fromNameLines = wrapTextLines(sender.name, fontBold, fromFontSize, boxW - pad * 2);
+  const fromAddrLines = wrapTextLines(sender.address, fontRegular, fromFontSize, boxW - pad * 2);
+  const fromContactLines = wrapTextLines(`Contact: ${sender.contactNumber}`, fontRegular, fromFontSize, boxW - pad * 2);
+  const fromLineGap = isA4 ? 12.5 : 8.5;
+  const fromH =
+    (isA4 ? 26 : 17) +
+    (fromNameLines.length + fromAddrLines.length + fromContactLines.length) * fromLineGap;
+
+  const prodFontSize = isA4 ? 10.5 : 7.4;
+  const prodLineGap = isA4 ? 15 : 10;
+  const wrappedProductLines: Array<{ text: string; isOverflow?: boolean }> = [];
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    const lineStr = `${idx + 1}. ${it.productNameSnapshot || 'Honey'} (${it.weightVariant || 'Std'})  ×  ${it.quantity || 1}`;
+    for (const wl of wrapTextLines(lineStr, fontRegular, prodFontSize, boxW - pad * 2)) {
+      wrappedProductLines.push({ text: wl });
+    }
+  }
+
+  const maxAvailProdH = Math.max(40, y - minBoxBottom - fromH);
+  const neededProdH = (isA4 ? 38 : 26) + Math.max(1, wrappedProductLines.length) * prodLineGap;
+  const productsH = isA4
+    ? Math.min(maxAvailProdH, Math.max(88, neededProdH))
+    : maxAvailProdH;
+
   const productsTopY = y;
-  const productsBottomY = boxBottom + fromH;
-  const productsAvailH = Math.max(40, productsTopY - productsBottomY);
+  const productsBottomY = productsTopY - productsH;
+  const actualBoxBottom = isA4 ? productsBottomY - fromH : minBoxBottom;
+
+  // Draw outer border & header divider now that final box height is known
+  page.drawRectangle({
+    x: boxX,
+    y: actualBoxBottom,
+    width: boxW,
+    height: boxTop - actualBoxBottom,
+    borderColor: black,
+    borderWidth: isA4 ? 1.8 : 1.4,
+  });
+  page.drawLine({
+    start: { x: boxX, y: boxTop - headerH },
+    end: { x: boxX + boxW, y: boxTop - headerH },
+    thickness: isA4 ? 1.5 : 1.2,
+    color: black,
+  });
 
   // Draw FROM divider
   page.drawLine({
@@ -470,54 +513,41 @@ export async function generateShippingLabelPdf(params: {
     color: black,
   });
 
-  // 6. PRODUCT & QUANTITY DETAILS
-  let prodY = productsTopY - (isA4 ? 16 : 11);
+  // Render PACKAGE CONTENTS
+  let prodY = productsTopY - (isA4 ? 18 : 11);
   page.drawText('PACKAGE CONTENTS:', {
     x: boxX + pad,
     y: prodY,
-    size: isA4 ? 9 : 6.8,
+    size: isA4 ? 9.5 : 7,
     font: fontBold,
     color: muted,
   });
-  prodY -= isA4 ? 15 : 10;
+  prodY -= isA4 ? 16 : 11;
 
-  const prodFontSize = isA4 ? 9.8 : 7;
-  const prodLineGap = isA4 ? 13 : 9.2;
-  const maxProdLines = Math.floor((productsAvailH - (isA4 ? 28 : 18)) / prodLineGap);
-  let renderedLines = 0;
-
-  for (let idx = 0; idx < items.length; idx++) {
-    const it = items[idx];
-    const lineStr = `${idx + 1}. ${it.productNameSnapshot || 'Honey'} (${it.weightVariant || 'Std'})  ×  ${it.quantity || 1}`;
-    const wrapped = wrapTextLines(lineStr, fontRegular, prodFontSize, boxW - pad * 2);
-    for (const wl of wrapped) {
-      if (renderedLines >= maxProdLines - 1 && idx < items.length - 1) {
-        page.drawText(`+ ${items.length - idx} more item(s)...`, {
-          x: boxX + pad,
-          y: prodY,
-          size: prodFontSize,
-          font: fontBold,
-          color: muted,
-        });
-        renderedLines = maxProdLines;
-        break;
-      }
-      if (renderedLines >= maxProdLines) break;
-      page.drawText(wl, {
+  const maxProdLines = Math.max(1, Math.floor((productsH - (isA4 ? 30 : 20)) / prodLineGap));
+  for (let i = 0; i < Math.min(wrappedProductLines.length, maxProdLines); i++) {
+    if (i === maxProdLines - 1 && wrappedProductLines.length > maxProdLines) {
+      page.drawText(`+ ${wrappedProductLines.length - i} more line(s)...`, {
         x: boxX + pad,
         y: prodY,
         size: prodFontSize,
-        font: fontRegular,
-        color: black,
+        font: fontBold,
+        color: muted,
       });
-      prodY -= prodLineGap;
-      renderedLines++;
+      break;
     }
-    if (renderedLines >= maxProdLines) break;
+    page.drawText(wrappedProductLines[i].text, {
+      x: boxX + pad,
+      y: prodY,
+      size: prodFontSize,
+      font: fontRegular,
+      color: black,
+    });
+    prodY -= prodLineGap;
   }
 
-  // Render FROM section at bottom
-  let fromY = productsBottomY - (isA4 ? 15 : 11);
+  // Render FROM section cleanly on 3+ lines
+  let fromY = productsBottomY - (isA4 ? 16 : 11);
   page.drawText('FROM (RETURN ADDRESS):', {
     x: boxX + pad,
     y: fromY,
@@ -525,16 +555,18 @@ export async function generateShippingLabelPdf(params: {
     font: fontBold,
     color: muted,
   });
-  fromY -= isA4 ? 13 : 9;
-  for (const fl of fromAddrLines) {
-    page.drawText(fl, {
-      x: boxX + pad,
-      y: fromY,
-      size: fromFontSize,
-      font: fontRegular,
-      color: black,
-    });
-    fromY -= isA4 ? 12 : 8.5;
+  fromY -= isA4 ? 14 : 9.5;
+  for (const nl of fromNameLines) {
+    page.drawText(nl, { x: boxX + pad, y: fromY, size: fromFontSize, font: fontBold, color: black });
+    fromY -= fromLineGap;
+  }
+  for (const al of fromAddrLines) {
+    page.drawText(al, { x: boxX + pad, y: fromY, size: fromFontSize, font: fontRegular, color: black });
+    fromY -= fromLineGap;
+  }
+  for (const cl of fromContactLines) {
+    page.drawText(cl, { x: boxX + pad, y: fromY, size: fromFontSize, font: fontRegular, color: black });
+    fromY -= fromLineGap;
   }
 
   return pdfDoc.save();
