@@ -26,7 +26,11 @@ import {
   Calendar,
   Bell,
   Trash2,
+  QrCode,
+  Tag,
 } from 'lucide-react';
+import ShippingLabelModal from '@/components/admin/ShippingLabelModal';
+import AdminQrScannerModal from '@/components/admin/AdminQrScannerModal';
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -56,6 +60,8 @@ export default function AdminOrdersPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 25, totalCount: 0, totalPages: 1 });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [labelOrder, setLabelOrder] = useState<{ id: string; orderNumber: string } | null>(null);
 
   const fetchOrders = async (silent = false, signal?: AbortSignal, freshMetrics = false) => {
     try {
@@ -263,6 +269,15 @@ export default function AdminOrdersPage() {
               <span>Careers</span>
             </Link>
             <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="bg-stone-900 hover:bg-stone-800 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition shadow-sm"
+              title="Scan Shipping Label QR Code"
+            >
+              <QrCode className="w-3.5 h-3.5 text-amber-400" />
+              <span>Scan QR Code</span>
+            </button>
+            <button
               onClick={() => fetchOrders(false)}
               disabled={isRefreshing}
               className="bg-amber-500 hover:bg-amber-400 text-amber-950 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition shadow-sm disabled:opacity-75"
@@ -281,6 +296,15 @@ export default function AdminOrdersPage() {
         {errorMessage && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900 flex items-center justify-between shadow-sm">
             <span>⚠️ {errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="bg-stone-900 hover:bg-stone-800 text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition shadow-sm"
+              title="Scan Shipping Label QR Code"
+            >
+              <QrCode className="w-3.5 h-3.5 text-amber-400" />
+              <span>Scan QR Code</span>
+            </button>
             <button
               onClick={() => fetchOrders(false)}
               className="text-amber-800 font-bold underline hover:text-amber-950 ml-4"
@@ -542,6 +566,15 @@ export default function AdminOrdersPage() {
                             </Link>
                             <button
                               type="button"
+                              onClick={() => setLabelOrder({ id: ord.id, orderNumber: ord.orderNumber })}
+                              className="inline-flex items-center justify-center rounded-lg border border-amber-200 bg-amber-50 p-1.5 text-amber-800 transition hover:bg-amber-100 hover:text-amber-950"
+                              title={`Generate Shipping Label for ${ord.orderNumber}`}
+                              aria-label={`Generate Shipping Label for ${ord.orderNumber}`}
+                            >
+                              <Tag className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleDeleteOrder(ord)}
                               disabled={deletingOrderId === ord.id}
                               className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 transition hover:bg-rose-100 hover:text-rose-900 disabled:cursor-not-allowed disabled:opacity-60"
@@ -609,6 +642,21 @@ export default function AdminOrdersPage() {
           )}
         </div>
       </main>
+
+      <AdminQrScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+      />
+
+      {labelOrder && (
+        <ShippingLabelModal
+          isOpen={Boolean(labelOrder)}
+          orderId={labelOrder.id}
+          orderNumber={labelOrder.orderNumber}
+          onClose={() => setLabelOrder(null)}
+          showOpenOrderLink
+        />
+      )}
     </div>
   );
 }

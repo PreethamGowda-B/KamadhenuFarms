@@ -566,6 +566,7 @@ model Order {
   payments           Payment[]
   shipments          Shipment[]
   referralUsages     ReferralUsage[]
+  labelTokens        OrderLabelToken[]
   
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
@@ -637,6 +638,23 @@ model Shipment {
 
   @@index([orderId])
   @@index([trackingNumber])
+}
+
+model OrderLabelToken {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  activeOrderId String?   @unique // Guarantees at most one active QR token per order under concurrency
+  tokenHash     String    @unique // SHA-256 hex digest of raw HMAC token
+  tokenNonce    String    // Random 16-byte hex nonce for deterministic regeneration
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  revokedBy     String?
+  createdBy     String
+  createdAt     DateTime  @default(now())
+
+  @@index([orderId, isActive])
 }
 
 model EcommerceOrderSequence {

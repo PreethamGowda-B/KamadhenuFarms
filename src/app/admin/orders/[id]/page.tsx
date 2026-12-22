@@ -24,7 +24,9 @@ import {
   Printer,
   ChevronRight,
   Gift,
+  QrCode,
 } from 'lucide-react';
+import ShippingLabelModal from '@/components/admin/ShippingLabelModal';
 
 export default function AdminOrderDetailPage() {
   const router = useRouter();
@@ -35,6 +37,7 @@ export default function AdminOrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [shipmentModalOpen, setShipmentModalOpen] = useState(false);
+  const [labelModalOpen, setLabelModalOpen] = useState(false);
   const [upiBalanceModalOpen, setUpiBalanceModalOpen] = useState(false);
   const [upiReference, setUpiReference] = useState('');
   const [bankVerified, setBankVerified] = useState(false);
@@ -260,6 +263,15 @@ export default function AdminOrderDetailPage() {
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print Invoice</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLabelModalOpen(true)}
+              className="bg-stone-900 hover:bg-stone-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
+            >
+              <QrCode className="w-3.5 h-3.5 text-amber-400" />
+              <span>Generate Shipping Label</span>
             </button>
 
             {/* Quick Step Buttons */}
@@ -826,6 +838,13 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
       )}
+
+      <ShippingLabelModal
+        isOpen={labelModalOpen}
+        orderId={order.id}
+        orderNumber={order.orderNumber}
+        onClose={() => setLabelModalOpen(false)}
+      />
     </div>
   );
 }
