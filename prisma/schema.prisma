@@ -792,4 +792,124 @@ model NotificationDeliveryLog {
   @@index([sentAt])
 }
 
+enum InvoiceDocumentType {
+  DRAFT
+  ESTIMATE
+  TAX_INVOICE
+  CREDIT_NOTE
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  CANCELLED
+  VOID
+}
+
+enum InvoicePaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  REFUNDED
+}
+
+model BusinessSettings {
+  id                Int      @id @default(1)
+  businessName      String   @default("KAMADHENU HONEY FARMS")
+  brandName         String   @default("KMD Farms")
+  address           String   @default("Cholanayakanahalli, Magadi Main Road, Taverekere, Bangalore Urban, Karnataka - 562130")
+  website           String   @default("https://kamadhenuhoneyfarms.in")
+  phone             String   @default("+91 9980114675")
+  fssaiNumber       String?
+  gstin             String?
+  gstEnabled        Boolean  @default(false)
+  defaultGstRate    Float    @default(0)
+  businessEmail     String?
+  upiId             String?
+  bankName          String?
+  bankAccountName   String?
+  bankAccountNumber String?
+  bankIfsc          String?
+  updatedBy         String?
+  updatedAt         DateTime @updatedAt
+}
+
+model InvoiceSequence {
+  financialYear String   @id
+  lastSeq       Int      @default(0)
+  updatedAt     DateTime @updatedAt
+}
+
+model Invoice {
+  id                String               @id @default(cuid())
+  invoiceNumber     String               @unique
+  documentType      InvoiceDocumentType  @default(DRAFT)
+  status            InvoiceStatus        @default(DRAFT)
+  paymentStatus     InvoicePaymentStatus @default(UNPAID)
+  invoiceDate       DateTime             @default(now())
+  issuedAt          DateTime?
+  paidAt            DateTime?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  parentInvoiceId   String?
+
+  customerName      String
+  customerMobile    String
+  customerEmail     String?
+  billingAddress    String
+  deliveryAddress   String?
+  customerCity      String
+  customerState     String
+  customerPincode   String
+  customerGstin     String?
+
+  subtotal          Float
+  discount          Float                @default(0)
+  deliveryCharges   Float                @default(0)
+  taxMode           String               @default("NONE") // NONE | EXCLUSIVE | INCLUSIVE
+  gstRate           Float                @default(0)
+  cgstAmount        Float                @default(0)
+  sgstAmount        Float                @default(0)
+  igstAmount        Float                @default(0)
+  totalTaxAmount    Float                @default(0)
+  totalAmount       Float
+  amountInWords     String
+
+  sellerFssai       String?
+  sellerGstin       String?
+  sellerEmail       String?
+  sellerUpiId       String?
+  sellerBankDetails String?
+
+  notes             String?
+  terms             String?
+  createdBy         String
+  updatedBy         String?
+  items             InvoiceItem[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([invoiceDate])
+  @@index([status])
+  @@index([documentType])
+  @@index([paymentStatus])
+  @@index([customerName])
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productName String
+  description String?
+  quantity    Float
+  unit        String  @default("kg")
+  unitPrice   Float
+  lineTotal   Float
+  sortOrder   Int     @default(0)
+
+  @@index([invoiceId])
+}
+
 

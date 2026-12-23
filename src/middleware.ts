@@ -272,6 +272,9 @@ export async function middleware(req: NextRequest) {
       if (pathname === '/orders') {
         return NextResponse.rewrite(new URL('/admin/orders', req.url));
       }
+      if (pathname === '/invoices') {
+        return NextResponse.rewrite(new URL('/admin/invoices', req.url));
+      }
       if (pathname.startsWith('/orders/')) {
         const id = sanitizeRewriteSegment(pathname.replace('/orders/', ''));
         if (!id) return NextResponse.redirect(new URL('/orders', req.url));

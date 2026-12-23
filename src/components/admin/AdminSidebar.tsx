@@ -17,6 +17,7 @@ import {
   X,
   ShieldCheck,
   ChevronRight,
+  FileText,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -71,6 +72,14 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       icon: ShoppingBag,
       active: pathname.startsWith('/admin/orders') || pathname.startsWith('/orders'),
       badge: 'Live',
+    },
+    {
+      label: 'Invoices',
+      sub: 'Instant GST & Retail Billing',
+      href: '/admin/invoices',
+      icon: FileText,
+      active: pathname.startsWith('/admin/invoices') || pathname.startsWith('/invoices'),
+      badge: 'PDF',
     },
     {
       label: 'Customer Directory',

@@ -1,0 +1,306 @@
+import { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
+
+const { prismaMock } = vi.hoisted(() => ({
+  prismaMock: {
+    businessSettings: {
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+    },
+    invoiceSequence: {
+      upsert: vi.fn(),
+    },
+    invoice: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    invoiceItem: {
+      deleteMany: vi.fn(),
+    },
+    auditLog: {
+      create: vi.fn(),
+    },
+    $transaction: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
+
+process.env.JWT_SECRET = 'test-jwt-secret-key-for-kamadhenu-unit-tests-2026';
+
+import { ADMIN_COOKIE_NAME, signJwt } from '@/lib/auth';
+import {
+  allocateNextInvoiceNumber,
+  amountToIndianWords,
+  calculateInvoiceTotals,
+  formatInvoiceNumber,
+  getIndianFinancialYear,
+} from '@/lib/invoiceMath';
+import { generateInstantInvoicePdf } from '@/lib/instantInvoicePdf';
+import { POST as createInvoicePost, GET as listInvoicesGet } from '@/app/api/admin/invoices/route';
+import { PATCH as patchInvoice } from '@/app/api/admin/invoices/[id]/route';
+import { GET as getInvoicePdf } from '@/app/api/admin/invoices/[id]/pdf/route';
+
+function makeAdminHeaders() {
+  const token = signJwt({ email: 'admin@kamadhenuhoneyfarms.in', role: 'ADMIN' });
+  return {
+    cookie: `${ADMIN_COOKIE_NAME}=${token}`,
+    'content-type': 'application/json',
+  };
+}
+
+describe('KMD Farms Instant Invoice Generator', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(async (cb: any) => cb(prismaMock));
+    prismaMock.auditLog.create.mockResolvedValue({ id: 'aud_inv_1' });
+  });
+
+  it('calculates bulk 14 kg x Rs.449 = Rs.6,286, multiple rows, discount, delivery, and amount in words', () => {
+    const bulk = calculateInvoiceTotals({
+      items: [
+        {
+          productName: 'Pure Raw Honey',
+          description: '14 kg bulk harvest',
+          quantity: 14,
+          unit: 'kg',
+          unitPrice: 449,
+        },
+      ],
+      gstEnabled: false,
+    });
+    expect(bulk.subtotal).toBe(6286);
+    expect(bulk.totalAmount).toBe(6286);
+    expect(bulk.totalTaxAmount).toBe(0);
+    expect(bulk.amountInWords).toBe('Rupees Six Thousand Two Hundred Eighty Six Only');
+
+    const multi = calculateInvoiceTotals({
+      items: [
+        { productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 449 },
+        { productName: 'Dry Fruits Honey', quantity: 2, unit: 'boxes', unitPrice: 699 },
+      ],
+      discount: 184,
+      deliveryCharges: 100,
+      gstEnabled: false,
+    });
+    expect(multi.subtotal).toBe(7684);
+    expect(multi.totalAmount).toBe(7600);
+    expect(amountToIndianWords(125400.5)).toBe(
+      'Rupees One Lakh Twenty Five Thousand Four Hundred and Fifty Paise Only'
+    );
+  });
+
+  it('computes GST-exclusive, GST-inclusive, intra-state CGST/SGST, and inter-state IGST accurately', () => {
+    const intraExcl = calculateInvoiceTotals({
+      items: [{ productName: 'Pure Raw Honey', quantity: 10, unit: 'kg', unitPrice: 400 }],
+      taxMode: 'EXCLUSIVE',
+      gstRate: 5,
+      gstEnabled: true,
+      customerState: 'Karnataka',
+    });
+    expect(intraExcl.totalTaxAmount).toBe(200);
+    expect(intraExcl.cgstAmount).toBe(100);
+    expect(intraExcl.sgstAmount).toBe(100);
+    expect(intraExcl.igstAmount).toBe(0);
+    expect(intraExcl.totalAmount).toBe(4200);
+
+    const interIncl = calculateInvoiceTotals({
+      items: [{ productName: 'Honeycomb Jar', quantity: 1, unit: 'pieces', unitPrice: 1050 }],
+      taxMode: 'INCLUSIVE',
+      gstRate: 5,
+      gstEnabled: true,
+      customerState: 'Maharashtra',
+    });
+    expect(interIncl.totalAmount).toBe(1050);
+    expect(interIncl.totalTaxAmount).toBe(50);
+    expect(interIncl.igstAmount).toBe(50);
+    expect(interIncl.cgstAmount).toBe(0);
+  });
+
+  it('allocates sequential FY invoice numbers without duplicates', async () => {
+    expect(getIndianFinancialYear(new Date('2026-12-23T00:00:00Z'))).toBe('2026-27');
+    expect(getIndianFinancialYear(new Date('2027-02-15T00:00:00Z'))).toBe('2026-27');
+    expect(formatInvoiceNumber('2026-27', 1)).toBe('KMD/2026-27/001');
+    expect(formatInvoiceNumber('2026-27', 2, 'CREDIT_NOTE')).toBe('KMD/CN/2026-27/002');
+
+    const txMock = {
+      invoiceSequence: {
+        upsert: vi
+          .fn()
+          .mockResolvedValueOnce({ lastSeq: 1 })
+          .mockResolvedValueOnce({ lastSeq: 2 }),
+      },
+    };
+    expect(await allocateNextInvoiceNumber(txMock, 'TAX_INVOICE', new Date('2026-12-23T00:00:00Z'))).toBe(
+      'KMD/2026-27/001'
+    );
+    expect(await allocateNextInvoiceNumber(txMock, 'TAX_INVOICE', new Date('2026-12-23T00:00:00Z'))).toBe(
+      'KMD/2026-27/002'
+    );
+  });
+
+  it('enforces admin RBAC, mandatory FSSAI & customer validation, and blocks silent edits of issued invoices', async () => {
+    // 1. Unauthenticated access rejected
+    const unauthRes = await listInvoicesGet(
+      new NextRequest('http://localhost:3000/api/admin/invoices')
+    );
+    expect(unauthRes.status).toBe(403);
+
+    // 2. Missing FSSAI blocks final TAX_INVOICE
+    prismaMock.businessSettings.findUnique.mockResolvedValueOnce({
+      id: 1,
+      fssaiNumber: null,
+      gstEnabled: false,
+    });
+    const noFssaiRes = await createInvoicePost(
+      new NextRequest('http://localhost:3000/api/admin/invoices', {
+        method: 'POST',
+        headers: makeAdminHeaders(),
+        body: JSON.stringify({
+          documentType: 'TAX_INVOICE',
+          customerName: 'Ramesh',
+          customerMobile: '9876543210',
+          billingAddress: 'MG Road',
+          customerCity: 'Bengaluru',
+          customerState: 'Karnataka',
+          customerPincode: '560001',
+          items: [{ productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 449 }],
+        }),
+      })
+    );
+    expect(noFssaiRes.status).toBe(400);
+
+    // 3. Draft allowed even without FSSAI or complete customer fields
+    prismaMock.businessSettings.findUnique.mockResolvedValueOnce({ id: 1, fssaiNumber: null });
+    prismaMock.invoice.create.mockResolvedValueOnce({
+      id: 'inv_draft_1',
+      invoiceNumber: 'DRAFT-1234',
+      documentType: 'DRAFT',
+      totalAmount: 6286,
+      items: [],
+    });
+    const draftRes = await createInvoicePost(
+      new NextRequest('http://localhost:3000/api/admin/invoices', {
+        method: 'POST',
+        headers: makeAdminHeaders(),
+        body: JSON.stringify({
+          documentType: 'DRAFT',
+          customerName: 'Incomplete Draft',
+          items: [{ productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 449 }],
+        }),
+      })
+    );
+    expect(draftRes.status).toBe(201);
+
+    // 4. Missing customer info rejected for TAX_INVOICE when FSSAI is present
+    prismaMock.businessSettings.findUnique.mockResolvedValueOnce({
+      id: 1,
+      fssaiNumber: '11223344556677',
+      gstEnabled: false,
+    });
+    const missingCustRes = await createInvoicePost(
+      new NextRequest('http://localhost:3000/api/admin/invoices', {
+        method: 'POST',
+        headers: makeAdminHeaders(),
+        body: JSON.stringify({
+          documentType: 'TAX_INVOICE',
+          customerName: '',
+          items: [{ productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 449 }],
+        }),
+      })
+    );
+    expect(missingCustRes.status).toBe(400);
+
+    // 5. Finalized TAX_INVOICE cannot be silently edited
+    prismaMock.invoice.findUnique.mockResolvedValueOnce({
+      id: 'inv_tax_1',
+      invoiceNumber: 'KMD/2026-27/001',
+      documentType: 'TAX_INVOICE',
+      status: 'ISSUED',
+      items: [],
+    });
+    const editIssuedRes = await patchInvoice(
+      new NextRequest('http://localhost:3000/api/admin/invoices/inv_tax_1', {
+        method: 'PATCH',
+        headers: makeAdminHeaders(),
+        body: JSON.stringify({ action: 'EDIT', discount: 500 }),
+      }),
+      { params: Promise.resolve({ id: 'inv_tax_1' }) }
+    );
+    expect(editIssuedRes.status).toBe(400);
+  });
+
+  it('generates valid A4 PDF invoice and serves it via GET /api/admin/invoices/[id]/pdf', async () => {
+    const sampleInvoice = {
+      id: 'inv_pdf_1',
+      invoiceNumber: 'KMD/2026-27/001',
+      documentType: 'TAX_INVOICE',
+      status: 'PAID',
+      paymentStatus: 'PAID',
+      invoiceDate: new Date('2026-12-23T00:00:00Z'),
+      customerName: 'Bulk Mart Bengaluru',
+      customerMobile: '9876543210',
+      customerEmail: 'accounts@bulkmart.in',
+      billingAddress: '45 Industrial Area, Peenya',
+      deliveryAddress: null,
+      customerCity: 'Bengaluru',
+      customerState: 'Karnataka',
+      customerPincode: '560058',
+      customerGstin: '29ABCDE1234F1Z5',
+      subtotal: 6286,
+      discount: 0,
+      deliveryCharges: 0,
+      taxMode: 'NONE',
+      gstRate: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+      totalTaxAmount: 0,
+      totalAmount: 6286,
+      amountInWords: 'Rupees Six Thousand Two Hundred Eighty Six Only',
+      sellerFssai: '11223344556677',
+      sellerUpiId: 'kamadhenu@upi',
+      items: [
+        {
+          productName: 'Pure Raw Honey',
+          description: '14 kg bulk order',
+          quantity: 14,
+          unit: 'kg',
+          unitPrice: 449,
+          lineTotal: 6286,
+        },
+      ],
+    };
+
+    const pdfBytes = await generateInstantInvoicePdf({
+      invoice: sampleInvoice,
+      settings: {
+        businessName: 'KAMADHENU HONEY FARMS',
+        brandName: 'KMD Farms',
+        fssaiNumber: '11223344556677',
+      },
+    });
+    const doc = await PDFDocument.load(pdfBytes);
+    const size = doc.getPage(0).getSize();
+    expect(Math.round(size.width)).toBe(595);
+    expect(Math.round(size.height)).toBe(842);
+
+    prismaMock.invoice.findUnique.mockResolvedValueOnce(sampleInvoice);
+    prismaMock.businessSettings.findUnique.mockResolvedValueOnce({
+      fssaiNumber: '11223344556677',
+    });
+    const pdfRes = await getInvoicePdf(
+      new NextRequest('http://localhost:3000/api/admin/invoices/inv_pdf_1/pdf?download=1', {
+        headers: makeAdminHeaders(),
+      }),
+      { params: Promise.resolve({ id: 'inv_pdf_1' }) }
+    );
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers.get('content-type')).toBe('application/pdf');
+    expect(pdfRes.headers.get('content-disposition')).toContain('KMD-2026-27-001.pdf');
+  });
+});
