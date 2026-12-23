@@ -92,6 +92,20 @@ describe('KMD Farms Instant Invoice Generator', () => {
     expect(amountToIndianWords(125400.5)).toBe(
       'Rupees One Lakh Twenty Five Thousand Four Hundred and Fifty Paise Only'
     );
+
+    const gramCalc = calculateInvoiceTotals({
+      items: [
+        { productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 499 },
+        { productName: 'Honey Cake', quantity: 500, unit: 'gram', unitPrice: 449 },
+        { productName: 'Dry Fruits Honey', quantity: 250, unit: 'gram', unitPrice: 700 },
+      ],
+      gstEnabled: false,
+    });
+    expect(gramCalc.items[0].lineTotal).toBe(6986);
+    expect(gramCalc.items[1].lineTotal).toBe(224.5);
+    expect(gramCalc.items[2].lineTotal).toBe(175);
+    expect(gramCalc.subtotal).toBe(7385.5);
+    expect(gramCalc.totalAmount).toBe(7385.5);
   });
 
   it('computes GST-exclusive, GST-inclusive, intra-state CGST/SGST, and inter-state IGST accurately', () => {

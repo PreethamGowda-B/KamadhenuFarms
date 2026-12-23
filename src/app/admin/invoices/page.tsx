@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   amountToIndianWords,
+  calculateInvoiceItemLineTotal,
   calculateInvoiceTotals,
   INVOICE_PRODUCT_OPTIONS,
   INVOICE_UNIT_OPTIONS,
@@ -158,7 +159,7 @@ export default function AdminInvoicesPage() {
       });
     } catch {
       const subtotal = items.reduce(
-        (s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+        (s, it) => s + calculateInvoiceItemLineTotal(it.quantity, it.unit, it.unitPrice),
         0
       );
       const totalAmount = Math.max(0, subtotal - (Number(discount) || 0) + (Number(deliveryCharges) || 0));
@@ -607,7 +608,9 @@ export default function AdminInvoicesPage() {
                           </select>
                         </div>
                         <div className="sm:col-span-3">
-                          <label className="font-bold text-stone-700 block mb-1">Rate (₹ / unit)</label>
+                          <label className="font-bold text-stone-700 block mb-1">
+                            Rate (₹ / {item.unit === 'gram' || item.unit === 'kg' ? 'kg' : item.unit === 'pieces' ? 'piece' : item.unit === 'boxes' ? 'box' : 'unit'})
+                          </label>
                           <input
                             type="number"
                             step="0.01"
@@ -648,7 +651,7 @@ export default function AdminInvoicesPage() {
                           className="flex-1 bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-[11px]"
                         />
                         <div className="text-right font-mono font-bold text-amber-950 shrink-0">
-                          Line Total: ₹{((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)).toLocaleString('en-IN')}
+                          Line Total: ₹{calculateInvoiceItemLineTotal(item.quantity, item.unit, item.unitPrice).toLocaleString('en-IN')}
                         </div>
                       </div>
                     </div>

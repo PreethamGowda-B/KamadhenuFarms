@@ -47,6 +47,21 @@ export function round2(n: number): number {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Computes line total for an invoice item.
+ * When unit is 'gram', quantity is in grams while unitPrice is per kg (1000g).
+ */
+export function calculateInvoiceItemLineTotal(
+  quantity: number,
+  unit: string,
+  unitPrice: number
+): number {
+  const q = Number(quantity) || 0;
+  const p = Number(unitPrice) || 0;
+  const effectiveQty = unit === 'gram' ? q / 1000 : q;
+  return round2(effectiveQty * p);
+}
+
 const ONES = [
   '',
   'One',
@@ -163,7 +178,7 @@ export function calculateInvoiceTotals(params: {
       throw new Error(`Invalid unit "${unit}" for "${productName}".`);
     }
 
-    const lineTotal = round2(quantity * unitPrice);
+    const lineTotal = calculateInvoiceItemLineTotal(quantity, unit, unitPrice);
     return {
       productName,
       description: raw.description ? String(raw.description).trim() || null : null,

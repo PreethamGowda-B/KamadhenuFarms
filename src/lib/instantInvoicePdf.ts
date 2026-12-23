@@ -532,7 +532,7 @@ export async function generateInstantInvoicePdf(params: {
       font: fontRegular,
       color: muted,
     });
-    const rateStr = formatInr(it.unitPrice);
+    const rateStr = it.unit === 'gram' ? `${formatInr(it.unitPrice)}/kg` : formatInr(it.unitPrice);
     page.drawText(rateStr, {
       x: cols.rateRight - fontRegular.widthOfTextAtSize(rateStr, 9),
       y: y - 16,
