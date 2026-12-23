@@ -210,24 +210,30 @@ export async function PATCH(
       });
     }
 
-    // EDIT or FINALIZE: Strictly forbidden once a final TAX_INVOICE or CREDIT_NOTE is issued
-    if (existing.documentType === 'TAX_INVOICE' || existing.documentType === 'CREDIT_NOTE') {
+    // Block editing cancelled/voided invoices or credit notes; allow authorized admin edits on active invoices/drafts with audit trail
+    if (
+      existing.documentType === 'CREDIT_NOTE' ||
+      existing.status === 'CANCELLED' ||
+      existing.status === 'VOID'
+    ) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            'Finalized Tax Invoices cannot be modified. Cancel/void or issue a Credit Note instead.',
+          message: 'Cancelled, voided, or credit-note invoices cannot be edited.',
         },
         { status: 400 }
       );
     }
 
-    const targetDocType =
-      String(body.documentType || existing.documentType).toUpperCase() === 'TAX_INVOICE'
-        ? 'TAX_INVOICE'
-        : String(body.documentType || existing.documentType).toUpperCase() === 'ESTIMATE'
-        ? 'ESTIMATE'
-        : 'DRAFT';
+    const isAlreadyIssuedTaxInvoice = existing.documentType === 'TAX_INVOICE';
+    const requestedType = String(body.documentType || existing.documentType).toUpperCase();
+    const targetDocType = isAlreadyIssuedTaxInvoice
+      ? 'TAX_INVOICE'
+      : requestedType === 'TAX_INVOICE'
+      ? 'TAX_INVOICE'
+      : requestedType === 'ESTIMATE'
+      ? 'ESTIMATE'
+      : 'DRAFT';
 
     const settings = await prisma.businessSettings.findUnique({ where: { id: 1 } });
     const resolvedFssai = settings ? settings.fssaiNumber?.trim() : '21226010001201';
@@ -279,7 +285,7 @@ export async function PATCH(
 
     const updated = await prisma.$transaction(async (tx) => {
       const nextNumber =
-        targetDocType === 'TAX_INVOICE'
+        targetDocType === 'TAX_INVOICE' && !isAlreadyIssuedTaxInvoice
           ? await allocateNextInvoiceNumber(tx, 'TAX_INVOICE')
           : existing.invoiceNumber;
 
@@ -290,8 +296,16 @@ export async function PATCH(
         data: {
           invoiceNumber: nextNumber,
           documentType: targetDocType as any,
-          status: targetDocType === 'TAX_INVOICE' ? 'ISSUED' : 'DRAFT',
-          issuedAt: targetDocType === 'TAX_INVOICE' ? new Date() : null,
+          status: isAlreadyIssuedTaxInvoice
+            ? existing.status
+            : targetDocType === 'TAX_INVOICE'
+            ? 'ISSUED'
+            : 'DRAFT',
+          issuedAt: isAlreadyIssuedTaxInvoice
+            ? existing.issuedAt
+            : targetDocType === 'TAX_INVOICE'
+            ? new Date()
+            : null,
           customerName,
           customerMobile,
           customerEmail:
@@ -331,6 +345,12 @@ export async function PATCH(
           sellerGstin: settings?.gstin || existing.sellerGstin,
           sellerEmail: settings?.businessEmail || existing.sellerEmail,
           sellerUpiId: settings?.upiId || existing.sellerUpiId,
+          notes:
+            body.notes !== undefined
+              ? body.notes
+                ? String(body.notes).trim()
+                : null
+              : existing.notes,
           updatedBy: admin.email,
           items: {
             create: calc.items,
@@ -342,10 +362,15 @@ export async function PATCH(
       await tx.auditLog.create({
         data: {
           adminEmail: admin.email,
-          action: targetDocType === 'TAX_INVOICE' ? 'ISSUE_DRAFT_INVOICE' : 'UPDATE_DRAFT_INVOICE',
+          action: isAlreadyIssuedTaxInvoice
+            ? 'UPDATE_ISSUED_INVOICE'
+            : targetDocType === 'TAX_INVOICE'
+            ? 'ISSUE_DRAFT_INVOICE'
+            : 'UPDATE_DRAFT_INVOICE',
           details: JSON.stringify({
             invoiceId: id,
             invoiceNumber: inv.invoiceNumber,
+            previousTotal: existing.totalAmount,
             totalAmount: inv.totalAmount,
           }),
         },

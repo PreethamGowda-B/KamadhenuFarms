@@ -215,12 +215,38 @@ describe('KMD Farms Instant Invoice Generator', () => {
     );
     expect(missingCustRes.status).toBe(400);
 
-    // 5. Finalized TAX_INVOICE cannot be silently edited
+    // 5. Active issued TAX_INVOICE can be edited by admin (preserving invoiceNumber + AuditLog), while CANCELLED/VOID cannot
+    prismaMock.businessSettings.findUnique.mockResolvedValueOnce({
+      id: 1,
+      fssaiNumber: '21226010001201',
+      gstEnabled: false,
+    });
     prismaMock.invoice.findUnique.mockResolvedValueOnce({
       id: 'inv_tax_1',
       invoiceNumber: 'KMD/2026-27/001',
       documentType: 'TAX_INVOICE',
       status: 'ISSUED',
+      customerName: 'Ramesh',
+      customerMobile: '9876543210',
+      billingAddress: 'MG Road',
+      customerCity: 'Bengaluru',
+      customerState: 'Karnataka',
+      customerPincode: '560001',
+      subtotal: 6286,
+      discount: 0,
+      deliveryCharges: 0,
+      taxMode: 'NONE',
+      gstRate: 0,
+      totalAmount: 6286,
+      items: [{ productName: 'Pure Raw Honey', quantity: 14, unit: 'kg', unitPrice: 449 }],
+    });
+    prismaMock.invoiceItem.deleteMany.mockResolvedValueOnce({ count: 1 });
+    prismaMock.invoice.update.mockResolvedValueOnce({
+      id: 'inv_tax_1',
+      invoiceNumber: 'KMD/2026-27/001',
+      documentType: 'TAX_INVOICE',
+      status: 'ISSUED',
+      totalAmount: 5786,
       items: [],
     });
     const editIssuedRes = await patchInvoice(
@@ -231,7 +257,28 @@ describe('KMD Farms Instant Invoice Generator', () => {
       }),
       { params: Promise.resolve({ id: 'inv_tax_1' }) }
     );
-    expect(editIssuedRes.status).toBe(400);
+    expect(editIssuedRes.status).toBe(200);
+    expect(prismaMock.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'UPDATE_ISSUED_INVOICE' }),
+    });
+
+    // Cancelled invoice cannot be edited
+    prismaMock.invoice.findUnique.mockResolvedValueOnce({
+      id: 'inv_tax_canc',
+      invoiceNumber: 'KMD/2026-27/002',
+      documentType: 'TAX_INVOICE',
+      status: 'CANCELLED',
+      items: [],
+    });
+    const editCancelledRes = await patchInvoice(
+      new NextRequest('http://localhost:3000/api/admin/invoices/inv_tax_canc', {
+        method: 'PATCH',
+        headers: makeAdminHeaders(),
+        body: JSON.stringify({ action: 'EDIT', discount: 100 }),
+      }),
+      { params: Promise.resolve({ id: 'inv_tax_canc' }) }
+    );
+    expect(editCancelledRes.status).toBe(400);
   });
 
   it('generates valid A4 PDF invoice and serves it via GET /api/admin/invoices/[id]/pdf', async () => {
@@ -302,5 +349,52 @@ describe('KMD Farms Instant Invoice Generator', () => {
     expect(pdfRes.status).toBe(200);
     expect(pdfRes.headers.get('content-type')).toBe('application/pdf');
     expect(pdfRes.headers.get('content-disposition')).toContain('KMD-2026-27-001.pdf');
+
+    // Scenario 2 & 3: Multiple products + long customer address + discount & delivery
+    const multiLongPdf = await PDFDocument.load(
+      await generateInstantInvoicePdf({
+        invoice: {
+          ...sampleInvoice,
+          invoiceNumber: 'KMD/2026-27/002',
+          billingAddress:
+            'No. 88/14, 4th Floor, Sri Venkateshwara Commercial Complex, Opposite Old Post Office Road, Magadi Main Road',
+          deliveryAddress:
+            'Godown #3, Kaveri Industrial Estate, Near Peenya 2nd Stage Metro Station, Outer Ring Road',
+          discount: 250,
+          deliveryCharges: 150,
+          items: [
+            { productName: 'Pure Raw Honey', description: 'Raw forest batch', quantity: 10, unit: 'kg', unitPrice: 449, lineTotal: 4490 },
+            { productName: 'Dry Fruits Honey', description: 'Almonds, cashews & walnuts', quantity: 4, unit: 'boxes', unitPrice: 699, lineTotal: 2796 },
+            { productName: 'Honeycomb Jar', description: 'Natural comb in glass jar', quantity: 6, unit: 'pieces', unitPrice: 749, lineTotal: 4494 },
+            { productName: 'Honey Cake', description: 'Fresh hive honeycomb', quantity: 2, unit: 'pieces', unitPrice: 1199, lineTotal: 2398 },
+          ],
+        },
+        settings: { businessName: 'KAMADHENU HONEY FARMS', brandName: 'KMD Farms', fssaiNumber: '21226010001201' },
+      })
+    );
+    expect(multiLongPdf.getPageCount()).toBe(1);
+
+    // Scenario 4: Large bulk order with 18 rows -> continues smoothly to page 2
+    const bulkRows = Array.from({ length: 18 }, (_, idx) => ({
+      productName: `Pure Raw Honey Batch #${idx + 1}`,
+      description: 'Export-grade unpasteurized harvest lot',
+      quantity: 5,
+      unit: 'kg',
+      unitPrice: 449,
+      lineTotal: 2245,
+    }));
+    const multiPagePdf = await PDFDocument.load(
+      await generateInstantInvoicePdf({
+        invoice: {
+          ...sampleInvoice,
+          invoiceNumber: 'KMD/2026-27/003',
+          subtotal: 40410,
+          totalAmount: 40410,
+          items: bulkRows,
+        },
+        settings: { businessName: 'KAMADHENU HONEY FARMS', brandName: 'KMD Farms', fssaiNumber: '21226010001201' },
+      })
+    );
+    expect(multiPagePdf.getPageCount()).toBeGreaterThanOrEqual(2);
   });
 });

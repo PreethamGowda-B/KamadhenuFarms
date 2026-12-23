@@ -60,6 +60,7 @@ export default function AdminInvoicesPage() {
 
   // Invoice Form State
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
+  const [editingInvoiceType, setEditingInvoiceType] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerMobile, setCustomerMobile] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -177,6 +178,7 @@ export default function AdminInvoicesPage() {
 
   const resetForm = () => {
     setEditingInvoiceId(null);
+    setEditingInvoiceType(null);
     setCustomerName('');
     setCustomerMobile('');
     setCustomerEmail('');
@@ -255,6 +257,7 @@ export default function AdminInvoicesPage() {
 
   const handleLoadDraftForEdit = (inv: any) => {
     setEditingInvoiceId(inv.id);
+    setEditingInvoiceType(inv.documentType || null);
     setCustomerName(inv.customerName || '');
     setCustomerMobile(inv.customerMobile || '');
     setCustomerEmail(inv.customerEmail || '');
@@ -771,40 +774,53 @@ export default function AdminInvoicesPage() {
                 )}
 
                 <div className="space-y-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleSubmitInvoice('TAX_INVOICE', 'PAID')}
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-4 rounded-xl transition disabled:opacity-60"
-                  >
-                    Issue Final Tax Invoice (Paid)
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleSubmitInvoice('TAX_INVOICE', 'UNPAID')}
-                    className="w-full bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold py-2.5 px-4 rounded-xl transition disabled:opacity-60"
-                  >
-                    Issue Final Tax Invoice (Unpaid)
-                  </button>
-                  <div className="grid grid-cols-2 gap-2">
+                  {editingInvoiceId && editingInvoiceType === 'TAX_INVOICE' ? (
                     <button
                       type="button"
                       disabled={submitting}
-                      onClick={() => handleSubmitInvoice('ESTIMATE', 'UNPAID')}
-                      className="bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold py-2 px-3 rounded-xl transition"
+                      onClick={() => handleSubmitInvoice('TAX_INVOICE', 'UNPAID')}
+                      className="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 px-4 rounded-xl transition disabled:opacity-60"
                     >
-                      Save Estimate
+                      Save Changes to Invoice
                     </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handleSubmitInvoice('DRAFT', 'UNPAID')}
-                      className="bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold py-2 px-3 rounded-xl transition"
-                    >
-                      Save Draft
-                    </button>
-                  </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleSubmitInvoice('TAX_INVOICE', 'PAID')}
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 px-4 rounded-xl transition disabled:opacity-60"
+                      >
+                        Issue Final Tax Invoice (Paid)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleSubmitInvoice('TAX_INVOICE', 'UNPAID')}
+                        className="w-full bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold py-2.5 px-4 rounded-xl transition disabled:opacity-60"
+                      >
+                        Issue Final Tax Invoice (Unpaid)
+                      </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleSubmitInvoice('ESTIMATE', 'UNPAID')}
+                          className="bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold py-2 px-3 rounded-xl transition"
+                        >
+                          Save Estimate
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleSubmitInvoice('DRAFT', 'UNPAID')}
+                          className="bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold py-2 px-3 rounded-xl transition"
+                        >
+                          Save Draft
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -935,16 +951,18 @@ export default function AdminInvoicesPage() {
                             >
                               <Download className="w-3 h-3" />
                             </a>
-                            {(inv.documentType === 'DRAFT' || inv.documentType === 'ESTIMATE') && (
-                              <button
-                                type="button"
-                                onClick={() => handleLoadDraftForEdit(inv)}
-                                className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold flex items-center gap-1"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                            )}
+                            {inv.documentType !== 'CREDIT_NOTE' &&
+                              inv.status !== 'CANCELLED' &&
+                              inv.status !== 'VOID' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleLoadDraftForEdit(inv)}
+                                  className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold flex items-center gap-1"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
                             {inv.documentType === 'TAX_INVOICE' &&
                               inv.status === 'ISSUED' &&
                               inv.paymentStatus !== 'PAID' && (
