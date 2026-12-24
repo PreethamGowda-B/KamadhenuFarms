@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ShoppingBag,
+  MessageCircle,
   Package,
   Gift,
   Store,
@@ -57,6 +58,13 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
   };
 
   const navItems = [
+    {
+      label: 'KMD AI',
+      sub: 'WhatsApp assistant pilot',
+      href: '/admin/kmd-ai',
+      icon: MessageCircle,
+      active: pathname.startsWith('/admin/kmd-ai'),
+    },
     {
       label: 'Products & Stock',
       sub: 'Inventory & Restock Timing',
