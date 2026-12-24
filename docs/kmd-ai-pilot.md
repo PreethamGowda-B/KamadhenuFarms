@@ -24,3 +24,5 @@ The module is opt-in and **test-number-only**, not yet a production bot. It only
 Before live rollout: verify platform policy and account coexistence, implement robust durable queue and delivery receipt reconciliation, retention/deletion and customer privacy requirements, human handoff and alerting, per-customer abuse limits, verified pricing responses and cost monitoring. The pilot does not create order/payment links or act on customer accounts. Provider bills are not guaranteed zero.
 
 <!-- Preview redeployment requested after webhook verification-token rotation. No application code changes. -->
+
+<!-- Preview redeployment requested after separate webhook and bypass secret rotation. No secrets or application code changes. -->
