@@ -1,11 +1,20 @@
 import { prisma } from '@/lib/prisma';
 import { getAllActiveProducts } from '@/lib/products';
 import { inWindow, monthKey, pilotAllowed, redact, SHOP_URL, type Incoming } from './policy';
+import { e164, sendYCloud } from './ycloud';
+
+export type Provider = 'meta' | 'ycloud';
+export function activeProvider(): Provider | null {
+  const provider = process.env.KMD_AI_PROVIDER ?? 'meta';
+  return provider === 'meta' || provider === 'ycloud' ? provider : null;
+}
 
 export function configured() {
-  return !!(process.env.KMD_AI_ACCESS_TOKEN && process.env.KMD_AI_APP_SECRET &&
-    process.env.KMD_AI_VERIFY_TOKEN && process.env.KMD_AI_PHONE_ID &&
-    /^v\d+\.\d+$/.test(process.env.KMD_AI_GRAPH_VERSION ?? '') &&
+  const provider = activeProvider();
+  const messaging = provider === 'meta' ? !!(process.env.KMD_AI_ACCESS_TOKEN && process.env.KMD_AI_APP_SECRET &&
+    process.env.KMD_AI_VERIFY_TOKEN && process.env.KMD_AI_PHONE_ID && /^v\d+\.\d+$/.test(process.env.KMD_AI_GRAPH_VERSION ?? '')) :
+    provider === 'ycloud' && !!(process.env.KMD_AI_YCLOUD_API_KEY && process.env.KMD_AI_YCLOUD_WEBHOOK_SECRET && e164(process.env.KMD_AI_YCLOUD_PHONE));
+  return !!(messaging &&
     process.env.KMD_AI_GEMINI_KEY && /^gemini-[a-zA-Z0-9.-]+$/.test(process.env.KMD_AI_GEMINI_MODEL ?? '') &&
     process.env.KMD_AI_TEST_NUMBERS?.split(',').some(n => /^\d{7,15}$/.test(n.trim())));
 }
@@ -49,7 +58,8 @@ async function generate(phone: string, question: string, knowledge: string, rece
   return redact(reply);
 }
 
-export async function processMessage(id: string) {
+export async function processMessage(id: string, provider: Provider = 'meta') {
+  if (activeProvider() !== provider || (id.startsWith('ycloud:') !== (provider === 'ycloud'))) return;
   const item = await prisma.kmdAiMessage.findUnique({ where: { id } });
   if (!item || item.status !== 'RECEIVED') return;
   const claim = await prisma.kmdAiMessage.updateMany({ where: { id, status: 'RECEIVED' }, data: { status: 'PROCESSING' } });
@@ -65,10 +75,15 @@ export async function processMessage(id: string) {
     // Re-check opt-in, pause and the response window immediately before sending.
     const current = await settings();
     const currentChat = await prisma.kmdAiConversation.findUnique({ where: { phone: item.phone } });
-    if (!current.enabled || !currentChat || currentChat.paused || !inWindow(item.receivedAt) || !pilotAllowed(item.phone)) {
+    if (activeProvider() !== provider || process.env.KMD_AI_ENABLE !== 'true' || !current.enabled || !currentChat || currentChat.paused || !inWindow(item.receivedAt) || !pilotAllowed(item.phone)) {
       await mark('SKIPPED'); return;
     }
     await prisma.kmdAiMessage.update({ where: { id }, data: { reply, status: 'SENDING' } });
+    if (provider === 'ycloud') {
+      const outcome = await sendYCloud(process.env.KMD_AI_YCLOUD_PHONE!, item.phone, reply, process.env.KMD_AI_YCLOUD_API_KEY!);
+      await prisma.kmdAiMessage.update({ where: { id }, data: outcome });
+      return;
+    }
     const res = await fetch('https://graph.facebook.com/' + process.env.KMD_AI_GRAPH_VERSION + '/' + process.env.KMD_AI_PHONE_ID + '/messages', {
       method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + process.env.KMD_AI_ACCESS_TOKEN },
       body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: item.phone,
@@ -84,4 +99,17 @@ export async function processMessage(id: string) {
     const current = await prisma.kmdAiMessage.findUnique({ where: { id }, select: { status: true } });
     await mark(current?.status === 'SENDING' ? 'SEND_UNKNOWN' : 'FAILED');
   }
+}
+
+// Only correlate signed receipts for messages already accepted by this pilot.
+export async function updateYCloudDelivery(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  const event = value as Record<string, unknown>;
+  if (event.type !== 'whatsapp.message.updated' || event.apiVersion !== 'v2' || !event.whatsappMessage || typeof event.whatsappMessage !== 'object') return;
+  const m = event.whatsappMessage as Record<string, unknown>;
+  const to = e164(m.to);
+  if (!to || m.from !== process.env.KMD_AI_YCLOUD_PHONE || !pilotAllowed(to.slice(1)) || typeof m.id !== 'string' || !m.id) return;
+  const status = m.status === 'failed' || m.status === 'expired' ? 'SEND_FAILED' : ['sent', 'delivered', 'read'].includes(String(m.status)) ? 'SENT' : null;
+  if (!status) return;
+  await prisma.kmdAiMessage.updateMany({ where: { id: { startsWith: 'ycloud:' }, sentId: m.id, phone: to.slice(1), status: 'ACCEPTED' }, data: { status } });
 }
