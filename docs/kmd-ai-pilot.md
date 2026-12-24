@@ -22,3 +22,5 @@ The module is opt-in and **test-number-only**, not yet a production bot. It only
 8. Disable in admin and remove env opt-in to stop the pilot. Already in-flight requests may complete. Use manual WhatsApp response if compatible with your number setup.
 
 Before live rollout: verify platform policy and account coexistence, implement robust durable queue and delivery receipt reconciliation, retention/deletion and customer privacy requirements, human handoff and alerting, per-customer abuse limits, verified pricing responses and cost monitoring. The pilot does not create order/payment links or act on customer accounts. Provider bills are not guaranteed zero.
+
+<!-- Preview redeployment requested after webhook verification-token rotation. No application code changes. -->
