@@ -913,3 +913,38 @@ model InvoiceItem {
 }
 
 
+
+// KMD AI pilot. Isolated from customer, order and payment tables.
+model KmdAiSettings {
+  id          String  @id @default("default")
+  enabled     Boolean @default(false)
+  knowledge   String  @default("")
+  monthlyLimit Int    @default(100)
+  updatedAt   DateTime @updatedAt
+}
+
+model KmdAiConversation {
+  phone       String @id
+  paused      Boolean @default(false)
+  updatedAt   DateTime @updatedAt
+  messages    KmdAiMessage[]
+}
+
+model KmdAiMessage {
+  id          String @id
+  phone       String
+  conversation KmdAiConversation @relation(fields: [phone], references: [phone], onDelete: Cascade)
+  text        String
+  receivedAt  DateTime
+  status      String @default("RECEIVED")
+  reply       String?
+  sentId      String?
+  createdAt   DateTime @default(now())
+  @@index([phone, receivedAt])
+  @@index([createdAt])
+}
+
+model KmdAiUsage {
+  month       String @id
+  attempted   Int @default(0)
+}
