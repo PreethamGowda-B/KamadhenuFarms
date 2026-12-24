@@ -273,7 +273,7 @@ export async function settleGatewayPaymentAtomic(
 
     const updatedOrder = await tx.order.findUnique({ where: { id: input.orderId } });
     return { alreadyPaid: false, order: updatedOrder };
-  });
+  }, { maxWait: 5000, timeout: 15000 });
 
   return {
     settled: !txResult.alreadyPaid,

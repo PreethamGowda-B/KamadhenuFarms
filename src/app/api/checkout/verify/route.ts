@@ -275,11 +275,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          status: 'FAILED',
-          failed: true,
-          message: verification.message,
+          status: 'PENDING',
+          pending: true,
+          manualReview: true,
+          message: 'Payment requires manual review. Please do not pay again; contact support.',
         },
-        { status: 400 }
+        { status: 202 }
       );
     }
 
@@ -392,8 +393,8 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Cashfree payment verification error:', error);
     return NextResponse.json(
-      { success: false, message: 'Failed to verify payment. Please try again.' },
-      { status: 500 }
+      { success: false, pending: true, status: 'PENDING', message: 'Unable to confirm payment yet. Do not pay again if debited. Check payment status shortly.' },
+      { status: 202 }
     );
   }
 }

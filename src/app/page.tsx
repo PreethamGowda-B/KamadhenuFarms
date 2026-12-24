@@ -43,7 +43,7 @@ export default function RootHomePage() {
       <FloatingFarmReel />
       <link rel="preconnect" href="https://sdk.cashfree.com" />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=20261224_checkout2" defer />
+      <script src="/script.js?v=20261224_payment_safety3" defer />
     </>
   );
 }

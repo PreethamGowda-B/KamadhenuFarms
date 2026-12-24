@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
     // Only confirmed/paid orders (or COD orders with advance paid) are eligible for official invoice
     const isPaid = order.paymentStatus === 'PAID' ||
                    order.paymentStatus === 'COD_ADVANCE_PAID' ||
+                   order.paymentStatus === 'COD_BALANCE_PENDING' ||
                    order.paymentStatus === 'FULLY_PAID';
     if (!isPaid) {
       return NextResponse.json(

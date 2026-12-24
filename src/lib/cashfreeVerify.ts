@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { after } from 'next/server';
 import {
   CashfreePaymentEntity,
   getCashfreeOrder,
@@ -41,6 +42,16 @@ export type CashfreeVerificationOutcome =
       message: string;
     };
 
+const PAYMENT_STATUS_UNKNOWN = 'Payment confirmation is temporarily unavailable. If your account was debited, do not pay again. Check payment status or contact support.';
+
+function pendingVerification(order: any): CashfreeVerificationOutcome {
+  return { outcome: 'PENDING', order, message: PAYMENT_STATUS_UNKNOWN };
+}
+
+async function notifyAfterResponse(work: () => Promise<void>): Promise<void> {
+  try { after(work); } catch { await work(); }
+}
+
 function getPaymentTimestamp(payment: CashfreePaymentEntity): number {
   const raw = payment.payment_completion_time || payment.payment_time || '';
   const ts = Date.parse(raw);
@@ -60,9 +71,11 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
     };
   }
 
+  try {
   const targetOrderId = order.cashfreeOrderId || order.orderNumber;
   const cfPaymentsRaw = await getCashfreeOrderPayments(targetOrderId);
-  const cfPayments = Array.isArray(cfPaymentsRaw) ? cfPaymentsRaw : [];
+  if (!Array.isArray(cfPaymentsRaw)) return pendingVerification(order);
+  const cfPayments = cfPaymentsRaw;
 
   const successfulPayment = cfPayments.find((p) => p.payment_status === 'SUCCESS');
 
@@ -117,6 +130,7 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
     }
 
     const updatedOrder = settlement.updatedOrder || order;
+    if (!isOrderPaymentConfirmed(updatedOrder.paymentStatus)) return pendingVerification(order);
 
     if (!settlement.alreadyPaid) {
       const orderWithDetails = {
@@ -125,14 +139,12 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
         shippingAddress: order.shippingAddress,
         items: order.items,
       };
-      await Promise.allSettled([
-        notifyAdminNewOrder(orderWithDetails as any).catch((err) =>
-          console.warn('Admin push notice error:', err)
-        ),
-        notifyCustomerOrderConfirmed(orderWithDetails as any).catch((err) =>
-          console.warn('Customer push notice error:', err)
-        ),
-      ]);
+      await notifyAfterResponse(async () => {
+        await Promise.allSettled([
+          notifyAdminNewOrder(orderWithDetails as any),
+          notifyCustomerOrderConfirmed(orderWithDetails as any),
+        ]);
+      });
     }
 
     return {
@@ -160,7 +172,14 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
     (a, b) => getPaymentTimestamp(b) - getPaymentTimestamp(a)
   );
   const latestAttempt = sortedAttempts[0];
-
+  // A stale/empty payment list or an unreachable gateway is not proof of failure.
+  const cfOrder = await getCashfreeOrder(targetOrderId);
+  const cfOrderStatus = cfOrder?.order_status;
+  if (!cfOrderStatus || !['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(cfOrderStatus)) {
+    return pendingVerification(order);
+  }
+  if (!latestAttempt && cfOrderStatus === 'ACTIVE') return pendingVerification(order);
+  if (latestAttempt && !['FAILED', 'USER_DROPPED', 'CANCELLED'].includes(latestAttempt.payment_status)) return pendingVerification(order);
   if (latestAttempt && latestAttempt.payment_status === 'FAILED') {
     const failedClaim = await prisma.order.updateMany({
       where: {
@@ -170,6 +189,13 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
       data: { paymentStatus: 'FAILED' },
     });
 
+    if (failedClaim.count === 0) {
+      const current = await prisma.order.findUnique({ where: { id: order.id } });
+      if (current && isOrderPaymentConfirmed(current.paymentStatus)) {
+        return { outcome: 'PAID', alreadyConfirmed: true, order: { ...order, ...current } };
+      }
+      if (!current || current.paymentStatus !== 'FAILED') return pendingVerification(order);
+    }
     if (failedClaim.count > 0) {
       const firstName = order.customer?.name
         ? String(order.customer.name).trim().split(' ')[0]
@@ -189,44 +215,25 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
         })
         .catch((e) => console.warn('Failed to record admin payment failed notification:', e));
 
-      await notifyCustomerPaymentFailed(order).catch((e) =>
-        console.warn('Customer failed payment notice error:', e)
-      );
+      await notifyAfterResponse(async () => { await notifyCustomerPaymentFailed(order).catch(e => console.warn('Customer failed payment notice error:', e)); });
     }
 
     return {
       outcome: 'FAILED',
       order,
       message:
-        latestAttempt.payment_message ||
-        'Payment failed. No payment was completed. Please try again.',
+        'Cashfree reports this attempt failed. If money was debited, do not pay again; check payment status or contact support.',
     };
   }
 
-  // Cancelled, USER_DROPPED, or returned/closed with zero initiated payment attempts
-  let cfOrderStatus: string | undefined;
-  if (cfPayments.length === 0) {
-    try {
-      const cfOrder = await getCashfreeOrder(targetOrderId);
-      cfOrderStatus = cfOrder?.order_status;
-    } catch {
-      // Non-fatal: empty payment list with no pending/success is treated as cancelled/uncompleted
-    }
-  }
-
-  if (cfOrderStatus === 'PAID') {
-    // Edge case: Cashfree order reports PAID without a payment entity in list yet -> keep pending so polling catches it
-    return {
-      outcome: 'PENDING',
-      order,
-      message:
-        'Payment is currently pending confirmation from bank. Please wait or check your bank app.',
-    };
-  }
-
+  // Only an explicit dropped/cancelled attempt or terminal unpaid order can be retried.
   return {
     outcome: 'CANCELLED',
     order,
-    message: 'Payment cancelled. No payment was completed. You can try again.',
+    message: 'Cashfree reports this attempt was cancelled. If money was debited, do not pay again; check payment status or contact support.',
   };
+  } catch (error) {
+    console.error('Cashfree verification temporarily unavailable:', error);
+    return pendingVerification(order);
+  }
 }

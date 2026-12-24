@@ -23,8 +23,11 @@ function buildRedirectUrl(req: NextRequest, pathname: string, params: Record<str
 }
 
 export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const queryOrder = (searchParams.get('orderNumber') || searchParams.get('order_id') || searchParams.get('order') || '').trim();
+  const queryAccessToken = searchParams.get('token')?.trim() || '';
+  const pendingUrl = () => buildRedirectUrl(req, '/order-confirmation', { orderNumber: queryOrder, status: 'pending', token: queryAccessToken });
   try {
-    const { searchParams } = new URL(req.url);
     const lookupKey = (
       searchParams.get('orderNumber') ||
       searchParams.get('order_id') ||
@@ -33,7 +36,7 @@ export async function GET(req: NextRequest) {
     ).trim();
 
     if (!lookupKey) {
-      return NextResponse.redirect(buildRedirectUrl(req, '/', { checkoutStatus: 'cancelled' }), 302);
+      return NextResponse.redirect(pendingUrl(), 302);
     }
 
     const order = await prisma.order.findFirst({
@@ -51,7 +54,7 @@ export async function GET(req: NextRequest) {
 
     if (!order) {
       return NextResponse.redirect(
-        buildRedirectUrl(req, '/', { checkoutStatus: 'cancelled', orderNumber: lookupKey }),
+        pendingUrl(),
         302
       );
     }
@@ -74,7 +77,7 @@ export async function GET(req: NextRequest) {
     const isAuthorizedCaller = Boolean(isOwnerBySession || isOwnerByOrderToken || adminSession);
 
     if (!isAuthorizedCaller) {
-      return NextResponse.redirect(buildRedirectUrl(req, '/', { checkoutStatus: 'cancelled' }), 302);
+      return NextResponse.redirect(pendingUrl(), 302);
     }
 
     const freshToken =
@@ -112,7 +115,7 @@ export async function GET(req: NextRequest) {
       return response;
     }
 
-    if (verification.outcome === 'PENDING') {
+    if (verification.outcome === 'PENDING' || verification.outcome === 'TAMPER_MISMATCH') {
       const targetUrl = buildRedirectUrl(req, '/order-confirmation', {
         orderNumber: order.orderNumber,
         status: 'pending',
@@ -126,7 +129,7 @@ export async function GET(req: NextRequest) {
     }
 
     const checkoutStatus =
-      verification.outcome === 'FAILED' || verification.outcome === 'TAMPER_MISMATCH'
+      verification.outcome === 'FAILED'
         ? 'failed'
         : 'cancelled';
 
@@ -142,6 +145,6 @@ export async function GET(req: NextRequest) {
     return response;
   } catch (error) {
     console.error('Cashfree return route error:', error);
-    return NextResponse.redirect(buildRedirectUrl(req, '/', { checkoutStatus: 'cancelled' }), 302);
+    return NextResponse.redirect(pendingUrl(), 302);
   }
 }

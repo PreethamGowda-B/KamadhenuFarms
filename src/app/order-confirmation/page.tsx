@@ -90,7 +90,7 @@ function ConfirmationContent() {
   const tokenQuery = orderToken ? `&token=${encodeURIComponent(orderToken)}` : '';
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isPendingVerification, setIsPendingVerification] = useState<boolean>(false);
+  const [isPendingVerification, setIsPendingVerification] = useState<boolean>(Boolean(orderNumber));
   const [pendingPollCount, setPendingPollCount] = useState<number>(0);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,9 +122,10 @@ function ConfirmationContent() {
     try {
       const fastRes = await fetch(`/api/orders/invoice?orderNumber=${encodeURIComponent(orderNumber)}${tokenQuery}`, {
         headers: { 'Cache-Control': 'no-cache' },
+        signal: AbortSignal.timeout(10000),
       });
       const fastData = await fastRes.json();
-      if (fastData.success && fastData.order) {
+      if (fastRes.ok && fastData.success && fastData.order && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(fastData.order.paymentStatus)) {
         setOrder(fastData.order);
         setIsPendingVerification(false);
         setLoading(false);
@@ -161,10 +162,11 @@ function ConfirmationContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderNumber, token: orderToken || undefined }),
+        signal: AbortSignal.timeout(15000),
       });
       const verifyData = await verifyRes.json();
 
-      if (verifyData.success && verifyData.order) {
+      if (verifyRes.status === 200 && verifyData.success && verifyData.order && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(verifyData.order.paymentStatus)) {
         setOrder(verifyData.order);
         setIsPendingVerification(false);
         setLoading(false);
@@ -184,12 +186,12 @@ function ConfirmationContent() {
         return;
       }
 
-      if (verifyData.cancelled || verifyData.status === 'CANCELLED') {
+      if (verifyRes.status === 200 && verifyData.cancelled === true && verifyData.status === 'CANCELLED') {
         redirectBackToCheckout('cancelled');
         return;
       }
 
-      if (verifyData.failed || verifyData.status === 'FAILED') {
+      if (verifyRes.status === 200 && verifyData.failed === true && verifyData.status === 'FAILED') {
         redirectBackToCheckout('failed');
         return;
       }
@@ -203,6 +205,7 @@ function ConfirmationContent() {
       console.warn('Verify call on confirmation page:', e);
     }
 
+    setIsPendingVerification(true);
     setLoading(false);
     } finally {
       isVerifyingRef.current = false;
@@ -224,7 +227,7 @@ function ConfirmationContent() {
     };
   }, [orderNumber]);
 
-  // Safe background polling ONLY when payment is genuinely PENDING confirmation from bank
+  // Poll whenever server confirmation is unresolved.
   useEffect(() => {
     if (!isPendingVerification || order || !orderNumber || pendingPollCount >= 20) {
       return;
@@ -246,6 +249,7 @@ function ConfirmationContent() {
   const isConfirmedPaid = order && (
     order.paymentStatus === 'PAID' ||
     order.paymentStatus === 'COD_ADVANCE_PAID' ||
+    order.paymentStatus === 'COD_BALANCE_PENDING' ||
     order.paymentStatus === 'FULLY_PAID'
   );
 
@@ -363,21 +367,21 @@ function ConfirmationContent() {
           </div>
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 inline-block mb-3">
-              Payment Incomplete or Awaiting Bank Confirmation
+              Payment Verification Pending
             </span>
             <h2 className="text-2xl font-serif font-bold text-stone-900 mb-2">
-              Payment Not Confirmed
+              Payment Status Awaiting Confirmation
             </h2>
             <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-              We have not received a confirmed payment from your bank or UPI gateway for Order <strong className="font-mono text-amber-950">{orderNumber || 'reference'}</strong>.
+              We are still verifying the payment status for Order <strong className="font-mono text-amber-950">{orderNumber || 'reference'}</strong>.
             </p>
             <p className="text-stone-500 text-xs mt-2">
-              If your account was already debited, your order will be confirmed automatically via bank webhook within a few minutes.
+              If your account was debited, please do not pay again. We are checking with Cashfree; use the button below or contact support with your order reference.
             </p>
           </div>
           <div className="space-y-3 pt-2">
             <button
-              onClick={() => { setLoading(true); verifyAndLoadInvoice(); }}
+              onClick={() => { setPendingPollCount(0); verifyAndLoadInvoice(); }}
               className="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm rounded-xl transition shadow-md shadow-amber-600/20 cursor-pointer"
             >
               Check Payment Status Again
@@ -390,7 +394,7 @@ function ConfirmationContent() {
               }}
               className="block w-full py-3 px-4 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm rounded-xl transition cursor-pointer"
             >
-              Return to Store / Complete Order
+              Return to Store (Do not repay if debited)
             </a>
           </div>
           <p className="text-[11px] text-stone-400">

@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
-    if (verification.outcome === 'PENDING') {
+    if (verification.outcome === 'PENDING' || verification.outcome === 'TAMPER_MISMATCH') {
       const res = NextResponse.json(
         {
           success: false,
@@ -213,9 +213,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Only a verified unpaid terminal gateway order may be replaced. An ACTIVE
+    // order can be resumed with its existing session, but never replaced blindly.
+    const cfOrder = await getCashfreeOrder(order.cashfreeOrderId || order.orderNumber);
     if (canReuse) {
       try {
-        const cfOrder = await getCashfreeOrder(order.cashfreeOrderId || order.orderNumber);
         if (cfOrder && cfOrder.order_status === 'ACTIVE' && cfOrder.payment_session_id) {
           if (order.paymentStatus === 'FAILED') {
             await prisma.order.updateMany({
@@ -248,32 +250,38 @@ export async function POST(req: NextRequest) {
           return res;
         }
       } catch (cfErr) {
-        console.warn('Cashfree order lookup during retry failed, falling back to new order:', cfErr);
+        console.warn('Could not resume existing Cashfree order:', cfErr);
+        return NextResponse.json({ success: false, pending: true, orderNumber: order.orderNumber, orderAccessToken, message: 'Payment status must be confirmed before another attempt.' }, { status: 202 });
       }
     }
 
-    // Cart/address/method changed or Cashfree session expired: cancel old unpaid NEW order cleanly
-    await prisma.order
-      .updateMany({
+    // A different cart must not create a second charge while the prior order is ACTIVE or unknown.
+    if (!['EXPIRED', 'TERMINATED'].includes(cfOrder?.order_status || '')) {
+      return NextResponse.json({ success: false, pending: true, orderNumber: order.orderNumber, orderAccessToken, message: 'Your previous payment session is not confirmed closed. Please check its status or contact support before another payment.' }, { status: 202 });
+    }
+    const cancelled = await prisma.order.updateMany({
         where: {
           id: order.id,
           orderStatus: 'NEW',
           paymentStatus: { in: ['PAYMENT_PENDING', 'COD_ADVANCE_PENDING', 'FAILED'] },
         },
         data: { orderStatus: 'CANCELLED', paymentStatus: 'FAILED' },
-      })
-      .catch(() => {});
+      });
+    if (cancelled.count !== 1) {
+      return NextResponse.json({ success: false, pending: true, orderNumber: order.orderNumber, orderAccessToken, message: 'Order status changed. Please check payment status.' }, { status: 202 });
+    }
 
     return NextResponse.json({
       success: false,
       requiresNewOrder: true,
+      safeToCreateNewOrder: true,
       message: 'Creating a fresh payment session for your updated order details.',
     });
   } catch (error) {
     console.error('Retry order error:', error);
     return NextResponse.json(
-      { success: false, requiresNewOrder: true, message: 'Could not resume previous order session.' },
-      { status: 500 }
+      { success: false, pending: true, message: 'Cannot confirm the previous payment right now. Do not pay again if debited.' },
+      { status: 202 }
     );
   }
 }

@@ -87,6 +87,28 @@ function initKamadhenuApp() {
     }
   };
 
+  // Retain the order reference until authoritative confirmation or an explicit terminal outcome.
+  const readPendingPayment = () => {
+    try {
+      const orderNumber = localStorage.getItem('kamadhenu_pending_order');
+      if (!orderNumber) return null;
+      let retryOrder = null;
+      try { retryOrder = JSON.parse(localStorage.getItem('kamadhenu_checkout_draft') || '{}')?.activeRetryOrder; } catch {}
+      return { orderNumber, orderAccessToken: retryOrder?.orderNumber === orderNumber ? retryOrder.orderAccessToken : '' };
+    } catch { return null; }
+  };
+  const redirectToPendingPayment = (orderNumber, token = '') => {
+    if (!orderNumber) return;
+    try {
+      localStorage.setItem('kamadhenu_pending_order', orderNumber);
+      localStorage.setItem('kamadhenu_pending_order_time', String(Date.now()));
+      localStorage.setItem('kamadhenu_last_order', orderNumber);
+    } catch {}
+    const params = new URLSearchParams({ orderNumber, status: 'pending' });
+    if (token) params.set('token', token);
+    window.location.href = '/order-confirmation?' + params.toString();
+  };
+
   // Automatic reconciliation for mobile payments (e.g. after customer returns from PhonePe/GPay app)
   const checkPendingOrderReconciliation = async () => {
     try {
@@ -100,9 +122,9 @@ function initKamadhenuApp() {
         return;
       }
 
-      const pendingOrder = localStorage.getItem('kamadhenu_pending_order');
-      const pendingTime = parseInt(localStorage.getItem('kamadhenu_pending_order_time') || '0', 10);
-      if (!pendingOrder || !pendingTime || (Date.now() - pendingTime) > 15 * 60 * 1000) {
+      const pending = readPendingPayment();
+      const pendingOrder = pending?.orderNumber;
+      if (!pendingOrder) {
         return;
       }
 
@@ -112,11 +134,11 @@ function initKamadhenuApp() {
       const verifyRes = await fetchWithTimeout('/api/checkout/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderNumber: pendingOrder })
+        body: JSON.stringify({ orderNumber: pendingOrder, token: pending?.orderAccessToken || undefined })
       }, 8000);
 
       const data = await verifyRes.json();
-      if (data.success && data.order && (data.order.paymentStatus === 'PAID' || data.order.paymentStatus === 'COD_ADVANCE_PAID' || data.order.paymentStatus === 'FULLY_PAID')) {
+      if (verifyRes.ok && data.success && data.order && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus)) {
         localStorage.removeItem('kamadhenu_pending_order');
         localStorage.removeItem('kamadhenu_pending_order_time');
         localStorage.removeItem('kamadhenu_checkout_draft');
@@ -124,10 +146,10 @@ function initKamadhenuApp() {
           localStorage.setItem('kamadhenu_cart', '[]');
         } catch (cartErr) {}
         localStorage.setItem('kamadhenu_last_order', pendingOrder);
-        window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(pendingOrder)}`;
+        window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(pendingOrder)}${pending?.orderAccessToken ? '&token=' + encodeURIComponent(pending.orderAccessToken) : ''}`;
         return;
       }
-      if (data.cancelled || data.failed || data.status === 'CANCELLED' || data.status === 'FAILED') {
+      if (verifyRes.status === 200 && ((data.cancelled === true && data.status === 'CANCELLED') || (data.failed === true && data.status === 'FAILED'))) {
         localStorage.removeItem('kamadhenu_pending_order');
         localStorage.removeItem('kamadhenu_pending_order_time');
       }
@@ -3095,6 +3117,8 @@ ${points}
   };
 
   const openCheckout = () => {
+    const pending = readPendingPayment();
+    if (pending) { redirectToPendingPayment(pending.orderNumber, pending.orderAccessToken); return; }
     cart = sanitizeCart(cart);
     closeCart(); // Close drawer
     checkoutModalOverlay.classList.add('active');
@@ -3408,6 +3432,12 @@ ${points}
     checkoutForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isCheckoutSubmitting) return;
+      const previousPending = readPendingPayment();
+      if (previousPending) { redirectToPendingPayment(previousPending.orderNumber, previousPending.orderAccessToken); return; }
+      // Restore the previous checkout reference after reload so a retry checks the same order.
+      if (!activeRetryOrder) {
+        try { activeRetryOrder = JSON.parse(localStorage.getItem(CHECKOUT_DRAFT_KEY) || '{}')?.activeRetryOrder || null; } catch {}
+      }
       isCheckoutSubmitting = true;
       showCheckoutError(null);
 
@@ -3553,22 +3583,28 @@ ${points}
               currentCoupon = null;
               closeCheckout();
               const tokenParam = retryData.orderAccessToken ? `&token=${encodeURIComponent(retryData.orderAccessToken)}` : '';
-              window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(retryData.orderNumber)}&token=${tokenParam ? retryData.orderAccessToken : ''}`;
+              window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(retryData.orderNumber)}${tokenParam}`;
               return;
             }
 
             if (retryData.pending) {
               closeCheckout();
-              const tokenParam = retryData.orderAccessToken ? `&token=${encodeURIComponent(retryData.orderAccessToken)}` : '';
-              window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(retryData.orderNumber)}&status=pending${tokenParam}`;
+              redirectToPendingPayment(retryData.orderNumber || activeRetryOrder.orderNumber, retryData.orderAccessToken || activeRetryOrder.orderAccessToken);
               return;
             }
 
-            if (retryData.success && retryData.paymentSessionId) {
+            if (retryRes.ok && retryData.success && retryData.paymentSessionId) {
               createData = retryData;
+            } else if (!(retryRes.ok && retryData.requiresNewOrder === true && retryData.safeToCreateNewOrder === true)) {
+              closeCheckout();
+              redirectToPendingPayment(activeRetryOrder.orderNumber, activeRetryOrder.orderAccessToken);
+              return;
             }
           } catch (retryErr) {
-            console.warn('Retry order lookup fallback to create-order:', retryErr);
+            console.warn('Previous payment status unavailable; not creating another order:', retryErr);
+            closeCheckout();
+            redirectToPendingPayment(activeRetryOrder.orderNumber, activeRetryOrder.orderAccessToken);
+            return;
           }
         }
 
@@ -3664,23 +3700,20 @@ ${points}
                 }, 10000);
 
                 const data = await verifyRes.json();
-                verifyData = data;
-                if (data.success && data.order && (data.order.paymentStatus === 'PAID' || data.order.paymentStatus === 'COD_ADVANCE_PAID' || data.order.paymentStatus === 'FULLY_PAID')) {
-                  break;
-                }
-                if (data.cancelled || data.failed || data.status === 'CANCELLED' || data.status === 'FAILED') {
-                  break;
-                }
-                if (attempt < maxAttempts && (verifyRes.status === 404 || verifyRes.status === 202 || data.pending)) {
-                  await new Promise(r => setTimeout(r, 700));
-                } else {
-                  break;
-                }
+                const paid = verifyRes.status === 200 && data.success && data.order &&
+                  ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus);
+                const explicitTerminal = verifyRes.status === 200 &&
+                  ((data.cancelled === true && data.status === 'CANCELLED') ||
+                   (data.failed === true && data.status === 'FAILED'));
+                if (paid || explicitTerminal) { verifyData = data; break; }
+                // Any timeout, non-200, missing/invalid status or pending response is unconfirmed.
+                verifyData = null;
+                if (attempt < maxAttempts) await new Promise(r => setTimeout(r, 700));
               } catch (retryErr) {
                 if (attempt < maxAttempts) {
                   await new Promise(r => setTimeout(r, 500));
                 } else {
-                  throw retryErr;
+                  verifyData = null;
                 }
               }
             }
@@ -3702,25 +3735,20 @@ ${points}
               return { status: 'PAID' };
             }
 
-            if (verifyData && (verifyData.pending || verifyData.status === 'PENDING')) {
-              closeCheckout();
-              const tokenParam = createData.orderAccessToken ? `&token=${encodeURIComponent(createData.orderAccessToken)}` : '';
-              localStorage.setItem('kamadhenu_last_order', createData.orderNumber);
-              window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(createData.orderNumber)}&status=pending${tokenParam}`;
-              return { status: 'PENDING' };
-            }
-
             if (verifyData && (verifyData.failed || verifyData.status === 'FAILED')) {
               return {
                 status: 'FAILED',
-                message: verifyData.message || 'Payment failed. No payment was completed. Please try again.'
+                message: verifyData.message || 'Cashfree reported this attempt failed. If money was debited, do not pay again; check payment status.'
               };
             }
 
-            return {
-              status: 'CANCELLED',
-              message: (verifyData && verifyData.message) || 'Payment cancelled. No payment was completed. You can try again.'
-            };
+            if (verifyData && verifyData.cancelled === true && verifyData.status === 'CANCELLED') {
+              return { status: 'CANCELLED', message: verifyData.message };
+            }
+
+            closeCheckout();
+            redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
+            return { status: 'PENDING' };
           })().finally(() => {
             activeVerifyPromise = null;
           });
@@ -3737,8 +3765,8 @@ ${points}
           if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = false;
           renderCheckoutSummary();
           const msg = outcome && outcome.status === 'FAILED'
-            ? (outcome.message || 'Payment failed. No payment was completed. Please try again.')
-            : 'Payment cancelled. No payment was completed. You can try again.';
+            ? (outcome.message || 'Cashfree reported this attempt failed. If money was debited, do not pay again; check payment status.')
+            : (outcome?.message || 'Cashfree reported this attempt cancelled. If money was debited, do not pay again; check your payment status.');
           showCheckoutError(msg);
         };
 
@@ -3793,15 +3821,15 @@ ${points}
               handleNonCompletedPayment(outcome);
             }
           } catch (_) {
-            handleNonCompletedPayment({
-              status: 'CANCELLED',
-              message: 'Payment cancelled. No payment was completed. You can try again.'
-            });
+            closeCheckout();
+            redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
           }
         });
 
       } catch (err) {
         console.error('Cashfree initialization error:', err);
+        const pending = readPendingPayment();
+        if (pending) { closeCheckout(); redirectToPendingPayment(pending.orderNumber, pending.orderAccessToken); return; }
         showCheckoutError(err.message || 'Error communicating with payment gateway');
         isCheckoutSubmitting = false;
         checkoutSubmitBtn.disabled = false;
@@ -3831,8 +3859,8 @@ ${points}
       renderCheckoutSummary();
 
       const statusMsg = checkoutStatus === 'failed'
-        ? 'Payment failed. No payment was completed. Please try again.'
-        : 'Payment cancelled. No payment was completed. You can try again.';
+        ? 'Cashfree reported this attempt failed. If money was debited, do not pay again; check payment status or contact support.'
+        : 'Cashfree reported this attempt cancelled. If money was debited, do not pay again; check payment status or contact support.';
       showCheckoutError(statusMsg);
 
       // Ensure error banner stays visible on mobile after openCheckout()'s 50ms top-scroll reset

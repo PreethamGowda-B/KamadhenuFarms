@@ -140,13 +140,13 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     prismaMock.$transaction.mockImplementation(async (cb: any) => cb(prismaMock));
   });
 
-  it('treats USER_DROPPED / empty Cashfree attempts as CANCELLED and redirects return_url to checkout (not verification page)', async () => {
+  it('treats an expired Cashfree order with no attempts as CANCELLED and redirects to checkout', async () => {
     const order = makePendingOrder();
     prismaMock.order.findFirst.mockResolvedValue(order);
     getCashfreeOrderPaymentsMock.mockResolvedValue([]);
     getCashfreeOrderMock.mockResolvedValue({
       order_id: 'KHF-ORD-CF1',
-      order_status: 'ACTIVE',
+      order_status: 'EXPIRED',
       payment_session_id: 'sess_123',
     });
 
@@ -164,7 +164,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     expect(verifyJson.success).toBe(false);
     expect(verifyJson.cancelled).toBe(true);
     expect(verifyJson.status).toBe('CANCELLED');
-    expect(verifyJson.message).toBe('Payment cancelled. No payment was completed. You can try again.');
+    expect(verifyJson.message).toContain('If money was debited, do not pay again');
 
     // 2. /api/checkout/return ignores forged ?status=confirmed and redirects to /?checkoutStatus=cancelled
     const returnReq = new NextRequest(
@@ -183,6 +183,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     prismaMock.order.findFirst.mockResolvedValue(order);
     prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.adminNotification.upsert.mockResolvedValue({ id: 'notif_fail_1' });
+    getCashfreeOrderMock.mockResolvedValue({ order_status: 'ACTIVE' });
     getCashfreeOrderPaymentsMock.mockResolvedValue([
       {
         cf_payment_id: 'cf_fail_1',
@@ -240,6 +241,61 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     const location = new URL(returnRes.headers.get('location') || '');
     expect(location.pathname).toBe('/order-confirmation');
     expect(location.searchParams.get('status')).toBe('pending');
+  });
+
+  it('keeps an empty ACTIVE order pending instead of showing cancellation', async () => {
+    const order = makePendingOrder();
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockResolvedValue([]);
+    getCashfreeOrderMock.mockResolvedValue({ order_status: 'ACTIVE' });
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    const body = JSON.stringify({ orderNumber: order.orderNumber, token });
+    const req = new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    const res = await checkoutVerifyPost(req);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toMatchObject({ pending: true, status: 'PENDING' });
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('returns pending on a gateway timeout and refuses a replacement order on retry', async () => {
+    const order = makePendingOrder();
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockRejectedValue(new Error('gateway timed out'));
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    const body = JSON.stringify({ orderNumber: order.orderNumber, token });
+    for (const handler of [checkoutVerifyPost, retryOrderPost]) {
+      const req = new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      const res = await handler(req);
+      expect(res.status).toBe(202);
+      const data = await res.json();
+      expect(data.pending).toBe(true);
+      expect(data.requiresNewOrder).toBeUndefined();
+      expect(data.cancelled).toBeUndefined();
+    }
+    const returnRes = await cashfreeReturnGet(new NextRequest(`https://www.kamadhenuhoneyfarms.in/api/checkout/return?orderNumber=${order.orderNumber}&token=${encodeURIComponent(token)}`));
+    expect(new URL(returnRes.headers.get('location')!).searchParams.get('status')).toBe('pending');
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a successful Cashfree payment pending when the database transaction is unavailable', async () => {
+    const order = makePendingOrder({ paymentMethod: 'COD', paymentStatus: 'COD_ADVANCE_PENDING', total: 17, advanceAmount: 9, codRemainingAmount: 8 });
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockResolvedValue([{ cf_payment_id: 'paid-advance', payment_status: 'SUCCESS', payment_amount: 9, payment_currency: 'INR' }]);
+    prismaMock.$transaction.mockRejectedValueOnce(new Error('DB unavailable'));
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    const res = await checkoutVerifyPost(new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ orderNumber: order.orderNumber, token }) }));
+    expect(res.status).toBe(202);
+    expect(await res.json()).toMatchObject({ pending: true, status: 'PENDING' });
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('redirects database lookup errors to pending rather than encouraging repayment', async () => {
+    prismaMock.order.findFirst.mockRejectedValueOnce(new Error('database unavailable'));
+    const res = await cashfreeReturnGet(new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/return?orderNumber=KHF-ORD-CF1'));
+    const location = new URL(res.headers.get('location')!);
+    expect(location.pathname).toBe('/order-confirmation');
+    expect(location.searchParams.get('status')).toBe('pending');
+    expect(location.searchParams.get('orderNumber')).toBe('KHF-ORD-CF1');
   });
 
   it('settles SUCCESS payment on return_url and redirects to /order-confirmation', async () => {

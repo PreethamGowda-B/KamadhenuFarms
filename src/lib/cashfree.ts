@@ -205,7 +205,8 @@ export async function getCashfreeOrderPayments(orderId: string): Promise<Cashfre
     throw new Error(errorMsg);
   }
 
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) throw new Error('Cashfree payment status response was invalid');
+  return data;
 }
 
 /**
