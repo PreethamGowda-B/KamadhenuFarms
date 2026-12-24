@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 import { parseIncoming, pilotAllowed, safeEqual, validSignature } from '@/lib/kmd-ai/policy';
-import { processMessage, receive } from '@/lib/kmd-ai/service';
+import { activeProvider, processMessage, receive } from '@/lib/kmd-ai/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   if (!validSignature(body, request.headers.get('x-hub-signature-256'), process.env.KMD_AI_APP_SECRET)) return new Response('Forbidden', { status: 403 });
   let payload: unknown;
   try { payload = JSON.parse(body.toString('utf8')); } catch { return new Response('Bad JSON', { status: 400 }); }
+  if (activeProvider() !== 'meta') return new Response('OK');
   const messages = parseIncoming(payload, process.env.KMD_AI_PHONE_ID ?? '', phone => pilotAllowed(phone));
   try {
     const jobs: string[] = [];
