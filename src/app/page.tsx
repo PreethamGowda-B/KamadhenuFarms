@@ -41,8 +41,9 @@ export default function RootHomePage() {
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
       <FloatingFarmReel />
+      <link rel="preconnect" href="https://sdk.cashfree.com" />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=20261211_v97" defer />
+      <script src="/script.js?v=20261224_checkout2" defer />
     </>
   );
 }

@@ -34,7 +34,7 @@ export default function ShippingPolicyPage() {
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>3. Shipping Charges</h2>
-        <p>Shipping charges are dynamically calculated based on your delivery postal pincode and package weight during checkout. We partner with reliable courier aggregators including Shiprocket, DTDC, and BlueDart to guarantee safe transit for our glass jars.</p>
+        <p>For product subtotals of ₹999 or more (before discounts), delivery is free to eligible Karnataka PIN codes and ₹99 outside Karnataka. Below ₹999, shipping is calculated at checkout based on delivery PIN code and package weight. Your delivery fee and total are shown before payment.</p>
       </section>
 
       <section style={{ marginBottom: 28 }}>

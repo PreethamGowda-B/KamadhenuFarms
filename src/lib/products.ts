@@ -18,7 +18,7 @@ export const PRODUCTS: Record<string, ProductConfig> = {
     name: 'Pure Raw Honey',
     subtitle: 'Direct From Our Bee Boxes',
     category: 'raw',
-    baseDesc: 'Unprocessed, raw honey collected directly from pristine organic bee boxes.',
+    baseDesc: 'Raw honey collected directly from our beekeeping farm.',
     // Approved live pricing
     prices: {
       '250g': 250,
@@ -42,7 +42,7 @@ export const PRODUCTS: Record<string, ProductConfig> = {
     name: 'Dry Fruits Honey',
     subtitle: 'Premium Dry Fruit Infusion',
     category: 'infused',
-    baseDesc: 'Premium raw honey rich in hand-sorted almonds, cashews, pistachios, and walnuts.',
+    baseDesc: 'Premium raw honey with almonds, cashews, pistachios, and walnuts. Contains tree nuts.',
     prices: {
       '250g': 449,
       '500g': 699,

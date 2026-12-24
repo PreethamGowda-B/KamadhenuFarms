@@ -160,17 +160,15 @@ function initKamadhenuApp() {
       stockStatus: 'IN_STOCK',
       restockDays: 3,
       canPreorder: false,
-      badgeText: 'Organic Harvest',
-      rating: '4.9',
-      reviewsCount: 342,
-      baseDesc: 'Unprocessed, unheated raw honey harvested directly from pesticide-free bee boxes in Taverekere, Bangalore South.',
+      badgeText: 'Farm Harvest',
+      baseDesc: 'Raw, unheated honey harvested from our beekeeping farm in Taverekere, Bangalore South.',
       features: [
-        '100% Raw, Unheated & Cold-Filtered',
+        'Raw & Unheated',
         'Zero Added Sugar, Syrups or Adulterants',
         'Rich in Live Enzymes, Pollen & Antioxidants',
         'Harvested & Bottled at Farm Origin'
       ],
-      highlights: ['Raw & Pure', 'Zero Sugar', 'Live Enzymes'],
+      highlights: ['Raw & Pure', 'No Added Sugar', 'Live Enzymes'],
       prices: {
         '250g': 250,
         '500g': 449,
@@ -199,9 +197,7 @@ function initKamadhenuApp() {
       restockDays: 3,
       canPreorder: false,
       badgeText: 'Deluxe Fusion',
-      rating: '5.0',
-      reviewsCount: 218,
-      baseDesc: 'Artisanal fusion of pure raw honey packed with premium hand-sorted almonds, cashews, pistachios, and walnuts.',
+      baseDesc: 'Artisanal fusion of raw honey with almonds, cashews, pistachios, and walnuts. Contains tree nuts.',
       features: [
         'Crisp California Almonds & Crunchy Cashews',
         'Packed with Brain-Healthy Walnuts & Pistachios',
@@ -237,8 +233,6 @@ function initKamadhenuApp() {
       restockDays: 0,
       canPreorder: false,
       badgeText: 'Most Innovative',
-      rating: '5.0',
-      reviewsCount: 164,
       baseDesc: 'A unique innovation where bees naturally build honeycomb directly inside a glass jar and fill it with pure raw honey.',
       features: [
         'Bees Build Comb Directly Inside Glass Jar',
@@ -275,14 +269,12 @@ function initKamadhenuApp() {
       restockDays: 0,
       canPreorder: false,
       badgeText: 'Pure Apiary Comb',
-      rating: '4.9',
-      reviewsCount: 129,
       baseDesc: 'Fresh honeycomb harvested directly from active bee colonies, packed carefully to preserve living enzymes and rich aroma.',
       features: [
         'Cut Straight From Active Colony Frames',
         'Loaded with Propolis, Royal Jelly & Pollen',
         'Chewy, Nutrient-Rich Edible Honeycomb',
-        'Raw, Unfiltered Nature in Its Purest Form'
+        'Raw Honey Direct From the Farm'
       ],
       highlights: ['Hive Fresh', 'Propolis Rich', 'Pure Wax Comb'],
       prices: {
@@ -899,17 +891,17 @@ function initKamadhenuApp() {
 
     if (freeShippingBar && shippingBarText && shippingProgressFill) {
       if (subtotal === 0) {
-        shippingBarText.innerHTML = `🚚 Orders over <strong>₹${FREE_SHIPPING_GOAL}</strong> get <strong>FREE Delivery in Karnataka</strong> (₹99 for other states)!`;
+        shippingBarText.innerHTML = `🚚 Cart subtotal of <strong>₹${FREE_SHIPPING_GOAL} or more</strong>: <strong>FREE delivery in Karnataka</strong> or ₹99 outside Karnataka.`;
         shippingProgressFill.style.width = '0%';
         shippingProgressFill.style.backgroundColor = 'var(--primary-gold)';
       } else if (subtotal >= FREE_SHIPPING_GOAL) {
-        shippingBarText.innerHTML = `🎉 <strong>Congratulations!</strong> You unlocked <strong>FREE Delivery in Karnataka</strong> (₹99 for other states)!`;
+        shippingBarText.innerHTML = `🎉 <strong>Congratulations!</strong> Your cart qualifies for <strong>FREE delivery in Karnataka</strong> or ₹99 outside Karnataka.`;
         shippingProgressFill.style.width = '100%';
         shippingProgressFill.style.backgroundColor = '#27ae60';
       } else {
         const remaining = FREE_SHIPPING_GOAL - subtotal;
         const pct = Math.min(100, Math.round((subtotal / FREE_SHIPPING_GOAL) * 100));
-        shippingBarText.innerHTML = `Add <strong>₹${remaining}</strong> more for <strong>FREE Delivery in Karnataka</strong> (₹99 for other states)!`;
+        shippingBarText.innerHTML = `Add <strong>₹${remaining}</strong> more to qualify for <strong>FREE delivery in Karnataka</strong> or ₹99 outside Karnataka.`;
         shippingProgressFill.style.width = `${pct}%`;
         shippingProgressFill.style.backgroundColor = 'var(--primary-gold)';
       }
@@ -1904,7 +1896,7 @@ function initKamadhenuApp() {
         badge.textContent = `⏳ ${p.badgeText || `Restocking in ${p.restockDays || 3} days`}`;
       } else {
         badge.className = 'product-badge';
-        badge.textContent = p.badgeText || (p.category === 'raw' ? 'Organic' : p.category === 'honeycomb' ? 'Honeycomb' : 'Deluxe');
+        badge.textContent = p.badgeText || (p.category === 'raw' ? 'Farm Harvest' : p.category === 'honeycomb' ? 'Honeycomb' : 'Deluxe');
       }
     }
   };
@@ -1997,7 +1989,7 @@ function initKamadhenuApp() {
       } else if (isRestocking) {
         badgeHtml = `<div class="product-badge restocking">⏳ ${product.badgeText || `Restocking in ${product.restockDays || 3} days`}</div>`;
       } else {
-        badgeHtml = `<div class="product-badge">${product.badgeText || (product.category === 'raw' ? 'Organic' : product.category === 'honeycomb' ? 'Honeycomb' : 'Deluxe')}</div>`;
+        badgeHtml = `<div class="product-badge">${product.badgeText || (product.category === 'raw' ? 'Farm Harvest' : product.category === 'honeycomb' ? 'Honeycomb' : 'Deluxe')}</div>`;
       }
 
       let restockAlertHtml = '';
@@ -2159,11 +2151,7 @@ function initKamadhenuApp() {
         <div class="product-info">
           <div class="product-card-top-row">
             <span class="product-subtitle-tag">${product.subtitle || 'Pure Farm Honey'}</span>
-            <div class="product-rating-badge" title="Rated ${product.rating || '4.9'}/5 by verified customers">
-              <span class="star-icon">★</span>
-              <span class="rating-num">${product.rating || '4.9'}</span>
-              <span class="rating-reviews">(${product.reviewsCount || 150}+)</span>
-            </div>
+
           </div>
 
           <h3 class="product-title">${product.name}</h3>
@@ -2663,6 +2651,10 @@ ${points}
   let isShippingCalculated = false;
   let currentShippingDetails = null;
   let pincodeCalculationTimer = null;
+  let shippingRequestKey = '';
+  let shippingRequestVersion = 0;
+  let shippingRequestPending = false;
+  let shippingQuoteReceivedAt = 0;
 
   const chkPincodeInput = document.getElementById('chkPincode');
   const checkoutShippingEl = document.getElementById('checkoutShipping');
@@ -2783,6 +2775,9 @@ ${points}
 
     // Special test pincode 000000 — bypass to free delivery
     if (cleanPin === '000000') {
+      shippingRequestVersion++;
+      shippingRequestKey = '';
+      shippingRequestPending = false;
       isShippingCalculated = true;
       currentShippingCharge = 0;
       currentShippingDetails = { courierName: '🧪 Test Mode', estimatedDays: 'Immediate (Test)' };
@@ -2796,6 +2791,9 @@ ${points}
     }
 
     if (cleanPin.length !== 6) {
+      shippingRequestVersion++;
+      shippingRequestKey = '';
+      shippingRequestPending = false;
       isShippingCalculated = false;
       currentShippingCharge = 0;
       currentShippingDetails = null;
@@ -2808,12 +2806,11 @@ ${points}
       return;
     }
 
-    if (checkoutShippingEl) {
-      checkoutShippingEl.innerHTML = '<span style="font-size:0.8rem; color:#888;">Calculating...</span>';
-    }
-
     // Don't call API if cart is empty - nothing to calculate
     if (!cart || cart.length === 0) {
+      shippingRequestVersion++;
+      shippingRequestKey = '';
+      shippingRequestPending = false;
       isShippingCalculated = false;
       currentShippingCharge = 0;
       currentShippingDetails = null;
@@ -2830,6 +2827,19 @@ ${points}
     const prefix2 = cleanPin.substring(0, 2);
     const isKarnataka = ['56', '57', '58', '59'].includes(prefix2);
     const reachedThreshold = subtotal >= 999;
+    const requestKey = JSON.stringify([cleanPin, subtotal, cart.map(i => [i.id, i.size, i.qty]).sort()]);
+    // Input, blur and cart refresh can ask for the same quote. Only one request
+    // is needed; reuse a fresh signed result without extending its lifetime.
+    if (requestKey === shippingRequestKey && (shippingRequestPending ||
+        (currentShippingDetails?.shippingQuote && Date.now() - shippingQuoteReceivedAt < 90000))) return;
+    shippingRequestKey = requestKey;
+    const requestVersion = ++shippingRequestVersion;
+    shippingRequestPending = true;
+    currentShippingDetails = null;
+    isShippingCalculated = false;
+    if (checkoutShippingEl) {
+      checkoutShippingEl.innerHTML = '<span style="font-size:0.8rem; color:#888;">Calculating...</span>';
+    }
 
     try {
       const response = await fetchWithTimeout('/api/shipping/calculate', {
@@ -2848,7 +2858,9 @@ ${points}
       }, 10000);
 
       const data = await response.json();
+      if (requestVersion !== shippingRequestVersion) return;
       if (data.success) {
+        shippingQuoteReceivedAt = Date.now();
         currentShippingCharge = Number(data.shippingFee) || 0;
         isShippingCalculated = true;
         currentShippingDetails = data;
@@ -2884,6 +2896,7 @@ ${points}
         }
       }
     } catch (err) {
+      if (requestVersion !== shippingRequestVersion) return;
       console.error('Shipping calculation error, using fallback:', err);
       isShippingCalculated = true;
       if (reachedThreshold) {
@@ -2910,7 +2923,10 @@ ${points}
         }
       }
     } finally {
-      renderCheckoutSummary();
+      if (requestVersion === shippingRequestVersion) {
+        shippingRequestPending = false;
+        renderCheckoutSummary();
+      }
     }
   };
 
@@ -3036,6 +3052,10 @@ ${points}
       if (val.length === 6) {
         pincodeCalculationTimer = setTimeout(() => calculateShippingRate(val), 350);
       } else {
+        shippingRequestVersion++;
+        shippingRequestKey = '';
+        shippingRequestPending = false;
+        currentShippingDetails = null;
         isShippingCalculated = false;
         renderCheckoutSummary();
       }
@@ -3185,9 +3205,9 @@ ${points}
       return;
     }
 
-    if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = false;
+    if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = isCheckoutSubmitting;
     const mobileStickyPayBtn = document.getElementById('mobileStickyPayBtn');
-    if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = false;
+    if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = isCheckoutSubmitting;
 
     cart.forEach((item, index) => {
       const summaryRow = document.createElement('div');
@@ -3312,6 +3332,9 @@ ${points}
     }
 
     const mobileStickyPayBtnText = document.getElementById('mobileStickyPayBtnText');
+
+    // Keep payment progress text and buttons disabled while the request is pending.
+    if (isCheckoutSubmitting) return;
 
     // Update submit button text and COD breakdown
     const activePaymentCard = document.querySelector('.payment-option-card.active');
@@ -3515,6 +3538,7 @@ ${points}
                   quantity: i.qty
                 })),
                 couponCode: currentCoupon || undefined,
+                shippingQuote: currentShippingDetails?.shippingQuote || undefined,
                 paymentMethod: paymentMethod
               })
             }, 15000);
@@ -3575,6 +3599,7 @@ ${points}
                 quantity: i.qty
               })),
               couponCode: currentCoupon || undefined,
+              shippingQuote: currentShippingDetails?.shippingQuote || undefined,
               paymentMethod: paymentMethod // 'cashfree' or 'cod'
             })
           }, 15000);
@@ -4370,7 +4395,7 @@ ${points}
   }
 
   const animateCounters = () => {
-    const counters = document.querySelectorAll('.stat-number');
+    const counters = document.querySelectorAll('.stat-number[data-target]');
     counters.forEach(counter => {
       const target = parseInt(counter.dataset.target);
       const suffix = counter.dataset.suffix || '';

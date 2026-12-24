@@ -794,7 +794,7 @@ function TrackOrderContent() {
                 </span>
               </div>
               <p className="text-xs text-stone-500 pt-1">
-                Pure Natural Honey & Apiary Delicacies • Certified Organic Sourcing
+                Pure Natural Honey & Apiary Delicacies • Direct From Our Farm
               </p>
               <p className="text-xs text-stone-500">
                 Cholanayakanahalli, Magadi Main Road, Taverekere, Bangalore South, Karnataka 562130
@@ -954,7 +954,7 @@ function TrackOrderContent() {
           {/* Legal / Signatory footer */}
           <div className="pt-6 border-t border-stone-100 flex flex-col sm:flex-row justify-between items-start sm:items-center text-[11px] text-stone-400 gap-2">
             <div>
-              <p>Certified FSSAI & Chemical-free Raw Honey.</p>
+              <p>Direct-from-farm raw honey.</p>
               <p>This is a computer-generated tax bill of supply.</p>
             </div>
             <div className="text-left sm:text-right font-mono">

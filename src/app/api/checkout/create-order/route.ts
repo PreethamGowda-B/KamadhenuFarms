@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { createCashfreeOrder, getCashfreeConfig } from '@/lib/cashfree';
 import { calculateShippingCharge } from '@/lib/shipping';
+import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 import { isBangaloreDelivery } from '@/lib/location';
 import { allocateNextOrderNumber } from '@/lib/orderNumber';
@@ -27,6 +28,7 @@ class StockUnavailableError extends Error {
 }
 
 export async function POST(req: NextRequest) {
+  const requestStartedAt = performance.now();
   let createdOrderId: string | null = null;
   let claimedIdempotencyKey: string | null = null;
 
@@ -70,6 +72,7 @@ export async function POST(req: NextRequest) {
       landmark,
       items,
       couponCode,
+      shippingQuote,
       paymentMethod = 'cashfree',
     } = body;
 
@@ -206,8 +209,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Calculate Server-side Verified Shipping Rate using ONLY validated items
-    const shippingResult = await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
+    // 2. Reuse a recent, server-signed quote for the exact validated cart, or
+    // recalculate server-side. Parallelize independent read-only validation.
+    const preparationStartedAt = performance.now();
+    const verifiedShippingQuote = verifyShippingQuote(shippingQuote, cleanPincode, validatedItems, subtotal);
+    const [shippingResult, validation, existingSession] = await Promise.all([
+      verifiedShippingQuote ?? calculateShippingCharge(cleanPincode, validatedItems, subtotal),
+      couponCode && typeof couponCode === 'string'
+        ? validateDiscountOrReferralCode(couponCode, subtotal, validatedItems, cleanMobile, cleanEmail)
+        : Promise.resolve(null),
+      getCustomerSessionFromRequest(req),
+    ]);
+    const preparationMs = performance.now() - preparationStartedAt;
     if (!shippingResult.serviceable) {
       return NextResponse.json(
         {
@@ -224,18 +237,9 @@ export async function POST(req: NextRequest) {
     // 3. Calculate Authoritative Discount using ONLY validated items & server subtotal
     let discount = 0;
     let validatedCode: string | null = null;
-    if (couponCode && typeof couponCode === 'string') {
-      const validation = await validateDiscountOrReferralCode(
-        couponCode,
-        subtotal,
-        validatedItems,
-        cleanMobile,
-        cleanEmail
-      );
-      if (validation.valid) {
-        discount = Math.max(0, Math.min(subtotal, Math.round(validation.calculatedDiscount)));
-        validatedCode = validation.code;
-      }
+    if (validation?.valid) {
+      discount = Math.max(0, Math.min(subtotal, Math.round(validation.calculatedDiscount)));
+      validatedCode = validation.code;
     }
 
     // 4. Compute Final Verified Total & 50% Advance for COD
@@ -245,10 +249,10 @@ export async function POST(req: NextRequest) {
 
     // 5. Prepare Customer & Transaction
     const cleanCustomerName = name.trim().slice(0, 120);
-    const existingSession = await getCustomerSessionFromRequest(req);
 
     // 6. Verify Stock Atomically, Allocate Sequential Order Number & Create Order in Transaction
     let isBrandNewCustomer = false;
+    const databaseStartedAt = performance.now();
     const dbOrder = await prisma.$transaction(async (tx) => {
       const orderNumber = await allocateNextOrderNumber(tx);
       const dbInventoryRows = await tx.productInventory.findMany({
@@ -355,6 +359,7 @@ export async function POST(req: NextRequest) {
       });
     });
 
+    const databaseMs = performance.now() - databaseStartedAt;
     createdOrderId = dbOrder.id;
     const orderNumber = dbOrder.orderNumber;
 
@@ -376,6 +381,7 @@ export async function POST(req: NextRequest) {
     const notifyUrl = `${appBaseUrl}/api/payment/cashfree/webhook`;
 
     let cashfreeOrder;
+    const gatewayStartedAt = performance.now();
     try {
       cashfreeOrder = await createCashfreeOrder({
         orderId: orderNumber,
@@ -404,6 +410,7 @@ export async function POST(req: NextRequest) {
       throw cfError;
     }
 
+    const gatewayMs = performance.now() - gatewayStartedAt;
     const cashfreeConfig = getCashfreeConfig();
 
     const response = NextResponse.json({
@@ -441,6 +448,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Debug timings without any customer, payment or order identifiers.
+    response.headers.set('Server-Timing', [
+      `prepare;dur=${preparationMs.toFixed(1)};desc="${verifiedShippingQuote ? 'signed-quote' : 'fresh-quote'}"`,
+      `database;dur=${databaseMs.toFixed(1)}`,
+      `cashfree;dur=${gatewayMs.toFixed(1)}`,
+      `total;dur=${(performance.now() - requestStartedAt).toFixed(1)}`,
+    ].join(', '));
     return response;
   } catch (error: any) {
     if (claimedIdempotencyKey) {

@@ -64,6 +64,7 @@ process.env.JWT_SECRET = 'test-jwt-secret-key-for-kamadhenu-unit-tests-2026';
 
 import { POST as createOrderPost } from '@/app/api/checkout/create-order/route';
 import { calculateShippingCharge } from '@/lib/shipping';
+import { issueShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 import { CUSTOMER_COOKIE_NAME, ORDER_ACCESS_COOKIE_NAME } from '@/lib/customerAuth';
 
@@ -193,6 +194,38 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
         orderCurrency: 'INR',
       })
     );
+  });
+
+  it('reuses the signed shipping quote without calling the courier again, but still checks stock and server prices', async () => {
+    const items = [{ productId: 'p1', weightVariant: '500g', quantity: 1 }];
+    const quote = issueShippingQuote('560038', items, 449, {
+      serviceable: true, shippingFee: 147, courierName: 'Test Courier', estimatedDays: '2 Days',
+    });
+    expect(quote).toBeTruthy();
+    createCashfreeOrderMock.mockResolvedValue({
+      order_id: 'KHF-ORD-MOCK-QUOTE', payment_session_id: 'session_quote', cf_order_id: 'cf_quote',
+    });
+    const req = new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.45' },
+      body: JSON.stringify(makeCheckoutBody({ items, shippingQuote: quote, subtotal: 1, total: 1, shippingFee: 0 })),
+    });
+    const res = await createOrderPost(req);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Server-Timing')).toContain('signed-quote');
+    expect((await res.json()).finalTotal).toBe(596);
+    expect(prismaMock.productInventory.findMany).toHaveBeenCalled();
+    expect(createCashfreeOrderMock).toHaveBeenCalledWith(expect.objectContaining({ orderAmount: 596 }));
+
+    prismaMock.productInventory.findMany.mockResolvedValueOnce([{ id: 'p1', stockStatus: 'OUT_OF_STOCK', canPreorder: false }]);
+    createCashfreeOrderMock.mockClear();
+    const blocked = await createOrderPost(new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.46' },
+      body: JSON.stringify(makeCheckoutBody({ items, shippingQuote: quote })),
+    }));
+    expect(blocked.status).toBe(400);
+    expect(createCashfreeOrderMock).not.toHaveBeenCalled();
   });
 
   it('cancels dangling pending DB order when Cashfree initiation fails', async () => {

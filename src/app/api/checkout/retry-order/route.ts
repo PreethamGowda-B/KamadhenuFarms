@@ -12,6 +12,7 @@ import {
 import { verifyCashfreeOrderStatus } from '@/lib/cashfreeVerify';
 import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
 import { calculateShippingCharge } from '@/lib/shipping';
+import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 
 function buildItemSignature(
@@ -179,7 +180,8 @@ export async function POST(req: NextRequest) {
       }
 
       if (canReuse) {
-        const shippingResult = await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
+        const shippingResult = verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal)
+          ?? await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
         let discount = 0;
         let validatedCode: string | null = null;
         if (couponCode) {

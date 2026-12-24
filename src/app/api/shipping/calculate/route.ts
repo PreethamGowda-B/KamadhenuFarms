@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateShippingCharge } from '@/lib/shipping';
+import { issueShippingQuote } from '@/lib/shippingQuote';
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
       success: true,
       serviceable: true,
       shippingFee: result.shippingFee,
+      shippingQuote: issueShippingQuote(pincode.trim(), itemsList, numericSubtotal, result),
       isFreeDelivery: isFree,
       isKarnataka: isKarnataka,
       courierName: result.courierName,

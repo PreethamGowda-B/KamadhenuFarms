@@ -23,7 +23,7 @@ export default function TermsPage() {
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>2. Products & Pricing</h2>
-        <p>Kamadhenu Honey Farms produces and sells pure, raw, organic apiary honey, dry fruit honey, and related natural bee products based out of Bangalore, Karnataka, India.</p>
+        <p>Kamadhenu Honey Farms produces and sells raw apiary honey, dry fruit honey, and related natural bee products based out of Bangalore, Karnataka, India.</p>
         <ul style={{ paddingLeft: 20, marginTop: 8 }}>
           <li>All prices listed on the website are in Indian Rupees (INR) and are inclusive of applicable taxes unless stated otherwise.</li>
           <li>Product availability and pricing are subject to change without prior notice.</li>
@@ -33,7 +33,7 @@ export default function TermsPage() {
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>3. Orders & Payments</h2>
-        <p>Orders can be placed directly through our secure online checkout or official WhatsApp channels. Payments are securely processed via Cashfree Payment Gateway supporting UPI, Debit/Credit Cards, and Net Banking. Cash on Delivery (COD) may be available for select serviceable pincodes.</p>
+        <p>Orders can be placed directly through our secure online checkout or official WhatsApp channels. Payments are securely processed via Cashfree Payment Gateway supporting UPI, Debit/Credit Cards, and Net Banking. For eligible Bangalore delivery addresses, a 50% advance may be paid through Cashfree, followed by the remaining balance paid directly to Kamadhenu Honey Farms via UPI after dispatch, not to the courier.</p>
       </section>
 
       <section style={{ marginBottom: 28 }}>
