@@ -26,3 +26,5 @@ Before live rollout: verify platform policy and account coexistence, implement r
 <!-- Preview redeployment requested after webhook verification-token rotation. No application code changes. -->
 
 <!-- Preview redeployment requested after separate webhook and bypass secret rotation. No secrets or application code changes. -->
+
+<!-- Preview rebuild requested after correcting KMD_AI_VERIFY_TOKEN environment scope to Preview. -->
