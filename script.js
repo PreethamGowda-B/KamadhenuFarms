@@ -3589,7 +3589,7 @@ ${points}
     const pager = document.querySelector('.review-pager');
     if (!slides || !pager) return;
 
-    const [previous, next] = pager.querySelectorAll('button');
+    const [previous, toggle, next] = pager.querySelectorAll('button');
     const status = pager.querySelector('[role="status"]');
     const count = slides.children.length;
     const current = () => Math.round(slides.scrollLeft / slides.clientWidth);
@@ -3600,8 +3600,32 @@ ${points}
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(index - current()) > 1 ? 'instant' : 'smooth'
       });
     };
-    previous.addEventListener('click', () => move(-1));
-    next.addEventListener('click', () => move(1));
+    let timer;
+    let paused = false;
+    let visible = false;
+    const restartTimer = () => {
+      clearInterval(timer);
+      if (visible && !paused && !document.hidden && count > 1) {
+        timer = setInterval(() => move(1), 10_000);
+      }
+    };
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      restartTimer();
+    }).observe(slides);
+    document.addEventListener('visibilitychange', restartTimer);
+    toggle.addEventListener('click', () => {
+      paused = !paused;
+      toggle.setAttribute('aria-label', paused ? 'Resume automatic reviews' : 'Pause automatic reviews');
+      toggle.querySelector('path').setAttribute('d', paused ? 'M4 2l10 6-10 6z' : 'M3 2h3v12H3zm7 0h3v12h-3z');
+      restartTimer();
+    });
+    previous.addEventListener('click', () => { move(-1); restartTimer(); });
+    next.addEventListener('click', () => { move(1); restartTimer(); });
+    slides.addEventListener('touchstart', () => clearInterval(timer), { passive: true });
+    slides.addEventListener('touchend', restartTimer, { passive: true });
+    slides.addEventListener('touchcancel', restartTimer, { passive: true });
+    slides.addEventListener('keydown', restartTimer);
     slides.addEventListener('scroll', () => {
       const label = (current() + 1) + ' / ' + count;
       if (status.textContent !== label) status.textContent = label;
