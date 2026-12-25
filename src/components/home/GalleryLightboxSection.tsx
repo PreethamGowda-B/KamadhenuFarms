@@ -221,6 +221,7 @@ export function GalleryLightboxSection() {
   }, [lightboxIndex, filteredItems.length]);
 
   return (
+    <>
     <section className="gallery" id="gallery">
       <div className="container">
         <motion.div
@@ -316,7 +317,9 @@ export function GalleryLightboxSection() {
         </motion.div>
       </div>
 
-      {/* Interactive Lightbox Modal */}
+    </section>
+
+      {/* Keep the viewport overlay outside the gallery's paint containment. */}
       <AnimatePresence>
         {activeLightboxItem && (
           <motion.div
@@ -336,7 +339,7 @@ export function GalleryLightboxSection() {
               exit={shouldReduceMotion ? undefined : { scale: 0.94, opacity: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-4xl w-full rounded-3xl overflow-hidden bg-[#FAF6EE] border border-[#D8A64F]/40 shadow-2xl"
+              className="relative max-w-4xl w-full max-h-full rounded-3xl overflow-y-auto bg-[#FAF6EE] border border-[#D8A64F]/40 shadow-2xl"
             >
               {/* Top Lightbox Header */}
               <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-[#D8A64F]/20 bg-white">
@@ -359,7 +362,7 @@ export function GalleryLightboxSection() {
               </div>
 
               {/* Lightbox Image Stage */}
-              <div className="relative bg-[#1B1208] flex items-center justify-center max-h-[70vh] min-h-[280px] sm:min-h-[420px]">
+              <div className="relative bg-[#1B1208] flex items-center justify-center max-h-[65dvh] min-h-[min(280px,50dvh)] sm:min-h-[min(420px,50dvh)]">
                 <img
                   src={activeLightboxItem.src}
                   alt={activeLightboxItem.alt}
@@ -370,7 +373,7 @@ export function GalleryLightboxSection() {
                       img.src = activeLightboxItem.fallbackSrc;
                     }
                   }}
-                  className="max-h-[70vh] w-auto object-contain mx-auto"
+                  className="max-h-[65dvh] w-auto object-contain mx-auto"
                 />
 
                 {filteredItems.length > 1 && (
@@ -416,6 +419,6 @@ export function GalleryLightboxSection() {
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+    </>
   );
 }

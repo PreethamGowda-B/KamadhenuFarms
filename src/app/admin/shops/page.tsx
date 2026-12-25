@@ -481,7 +481,7 @@ export default function AdminShopsPage() {
 
         {/* VIEW MODE SWITCHER */}
         <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setViewMode('TABLE')}
               className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
@@ -833,7 +833,7 @@ export default function AdminShopsPage() {
       {/* MODAL: ADD ORDER */}
       {showOrderModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-300 space-y-4 animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-amber-300 space-y-4 animate-in fade-in zoom-in duration-200">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <div>
                 <h3 className="font-serif font-bold text-base text-stone-900">Record Shop Order</h3>
@@ -934,7 +934,7 @@ export default function AdminShopsPage() {
       {/* MODAL: RECORD PAYMENT */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-emerald-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-emerald-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <div>
                 <h3 className="font-serif font-bold text-base text-stone-900">Record Payment</h3>
@@ -998,7 +998,7 @@ export default function AdminShopsPage() {
       {/* MODAL: LOG VISIT */}
       {showVisitModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-stone-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-stone-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <div>
                 <h3 className="font-serif font-bold text-base text-stone-900">Log Physical Visit</h3>

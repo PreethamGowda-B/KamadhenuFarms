@@ -1366,7 +1366,7 @@ export default function ShopOnboardingPage() {
       {/* AGENT LOGIN MODAL */}
       {showLoginModal && (
         <div className="fixed inset-0 z-50 bg-black/70 lg:backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-amber-300 text-center animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-amber-300 text-center animate-in fade-in zoom-in duration-200">
             <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto mb-3 font-serif font-bold text-xl">
               KHF
             </div>

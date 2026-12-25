@@ -8260,7 +8260,9 @@ body.overflow-hidden {
 /* The Marquee Track & Groups */
 .announcement-marquee-wrapper.heavy-premium-launch .marquee-track {
   display: flex;
-  width: max-content;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
   align-items: center;
 }
 

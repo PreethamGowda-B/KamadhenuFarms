@@ -597,7 +597,7 @@ export default function ShopProfilePage() {
       {/* MODAL: ADD ORDER */}
       {showOrderModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-amber-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <h3 className="font-serif font-bold text-base text-stone-900">Record New Order</h3>
               <button onClick={() => setShowOrderModal(false)} className="text-stone-400 hover:text-stone-600">
@@ -695,7 +695,7 @@ export default function ShopProfilePage() {
       {/* MODAL: RECORD PAYMENT */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-emerald-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-emerald-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <h3 className="font-serif font-bold text-base text-stone-900">Record Payment</h3>
               <button onClick={() => setShowPaymentModal(false)} className="text-stone-400 hover:text-stone-600">
@@ -756,7 +756,7 @@ export default function ShopProfilePage() {
       {/* MODAL: LOG VISIT */}
       {showVisitModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-stone-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-stone-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <h3 className="font-serif font-bold text-base text-stone-900">Log Physical Visit</h3>
               <button onClick={() => setShowVisitModal(false)} className="text-stone-400 hover:text-stone-600">
@@ -816,7 +816,7 @@ export default function ShopProfilePage() {
       {/* MODAL: EDIT SHOP */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-amber-300 space-y-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-amber-300 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-200 pb-3">
               <h3 className="font-serif font-bold text-base text-stone-900">Edit Shop Profile</h3>
               <button onClick={() => setShowEditModal(false)} className="text-stone-400 hover:text-stone-600">

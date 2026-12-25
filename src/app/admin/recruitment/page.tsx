@@ -646,7 +646,7 @@ export default function AdminRecruitmentPage() {
       {/* Schedule Interview Modal */}
       {interviewModalApp && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="glass-panel p-6 sm:p-8 rounded-3xl border-2 border-amber-400 max-w-md w-full space-y-6 shadow-2xl">
+          <div className="glass-panel p-6 sm:p-8 rounded-3xl border-2 border-amber-400 max-w-md w-full max-h-full overflow-y-auto space-y-6 shadow-2xl">
             <div className="flex justify-between items-center border-b border-gold-200 pb-3">
               <div>
                 <h3 className="text-lg font-serif font-bold text-charcoal">Schedule Candidate Interview</h3>

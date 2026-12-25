@@ -713,7 +713,7 @@ export default function AdminOrderDetailPage() {
       {/* Shipment Dispatch Modal */}
       {shipmentModalOpen && (
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-stone-200 space-y-4">
             <h3 className="text-base font-serif font-bold text-stone-900 flex items-center gap-2">
               <Truck className="w-5 h-5 text-amber-700" />
               <span>Dispatch Courier Shipment</span>
@@ -780,7 +780,7 @@ export default function AdminOrderDetailPage() {
       {/* Record 50% UPI Balance Modal */}
       {upiBalanceModalOpen && (
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-stone-200 space-y-4">
             <h3 className="text-base font-serif font-bold text-stone-900 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-700" />
               <span>Record 50% UPI Balance Paid</span>

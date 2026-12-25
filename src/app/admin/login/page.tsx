@@ -185,7 +185,7 @@ function AdminLoginContent() {
       {/* Forgot Password Modal */}
       {forgotModalOpen && (
         <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white p-6 rounded-2xl border border-amber-200 max-w-sm w-full space-y-4 shadow-2xl">
+          <div className="bg-white p-6 rounded-2xl border border-amber-200 max-w-sm w-full max-h-full overflow-y-auto space-y-4 shadow-2xl">
             <h3 className="text-lg font-serif font-bold text-stone-900 flex items-center gap-2">
               <HelpCircle className="w-5 h-5 text-amber-600" /> Admin Password Recovery
             </h3>

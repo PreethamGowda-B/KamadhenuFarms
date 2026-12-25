@@ -246,7 +246,7 @@ export default function AdminOrdersPage() {
           </div>
 
           {/* Navigation Sub-bar */}
-          <div className="flex items-center gap-2 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <Link
               href="/admin/referrals"
               className="bg-stone-100 hover:bg-stone-200 text-stone-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"

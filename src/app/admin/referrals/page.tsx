@@ -273,7 +273,7 @@ export default function AdminReferralsPage() {
           </div>
 
           {/* Navigation Bar */}
-          <div className="flex items-center gap-2 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             <Link
               href="/admin/orders"
               className="bg-stone-100 hover:bg-stone-200 text-stone-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
@@ -354,7 +354,7 @@ export default function AdminReferralsPage() {
         </div>
 
         {/* View Selection Tabs */}
-        <div className="flex gap-2 border-b border-stone-200 pb-2">
+        <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-2">
           <button
             onClick={() => setActiveTab('OFFERS')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
@@ -739,7 +739,7 @@ export default function AdminReferralsPage() {
       {/* CREATE REFERRAL OFFER MODAL */}
       {modalOpen && (
         <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-stone-200 space-y-4">
             <div className="flex justify-between items-center border-b border-stone-100 pb-3">
               <h3 className="text-base font-serif font-bold text-stone-900 flex items-center gap-2">
                 <Gift className="w-5 h-5 text-amber-700" />
