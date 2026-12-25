@@ -2,21 +2,50 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ANALYTICS_CHOICE_KEY, analyticsPage, MEASUREMENT_ID, safeReferrer } from '../lib/store-analytics';
+import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEASUREMENT_ID, safeReferrer } from '../lib/store-analytics';
+
+import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
 
 type Choice = 'allow' | 'deny' | 'unset';
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
   'ga-disable-G-D5QL787Y23'?: boolean;
+  khfTrackStoreEvent?: (name: string, items?: unknown) => void;
 };
 
 const RESTRICTED_AD_CONSENT = {
   ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
 } as const;
 
+function persistConsent(choice: 'allow' | 'deny') {
+  document.cookie = choice === 'allow'
+    ? ANALYTICS_CONSENT_COOKIE + '=allow; Max-Age=31536000; Path=/; Secure; SameSite=Lax'
+    : ANALYTICS_CONSENT_COOKIE + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+  if (choice === 'deny') {
+    try { localStorage.removeItem(ANALYTICS_CONTEXT_KEY); } catch {}
+  }
+}
+
+function rememberAnalyticsContext(w: AnalyticsWindow) {
+  // gtag returns pseudonymous identifiers only after the consented tag initializes.
+  if (!w.gtag) return;
+  w.gtag('get', MEASUREMENT_ID, 'client_id', (clientId: unknown) => {
+    w.gtag?.('get', MEASUREMENT_ID, 'session_id', (sessionId: unknown) => {
+      try {
+        if (localStorage.getItem(ANALYTICS_CHOICE_KEY) !== 'allow') return;
+        const context = parseAnalyticsContext({ clientId, sessionId: Number(sessionId), capturedAt: Date.now() });
+        if (context) localStorage.setItem(ANALYTICS_CONTEXT_KEY, JSON.stringify(context));
+      } catch { /* Optional analytics context is unavailable. */ }
+    });
+  });
+}
+
 function disableAnalytics(w: AnalyticsWindow, revoke: boolean) {
   w['ga-disable-G-D5QL787Y23'] = true;
+  if (revoke) {
+    persistConsent('deny');
+  }
   if (revoke && w.gtag) {
     w.gtag('consent', 'update', { ...RESTRICTED_AD_CONSENT, analytics_storage: 'denied' });
     // Remove this site's GA cookies when analytics consent is withdrawn.
@@ -42,6 +71,8 @@ export default function StoreAnalytics() {
     try {
       const saved = localStorage.getItem(ANALYTICS_CHOICE_KEY);
       if (saved === 'allow' || saved === 'deny') setChoice(saved);
+      else if (localStorage.getItem(PREVIOUS_ANALYTICS_CHOICE_KEY) === 'deny') setChoice('deny');
+      // Old permission covered page views only. Request fresh affirmative choice for ecommerce analytics.
     } catch { /* No persistent storage: wait for a session choice. */ }
   }, []);
 
@@ -56,6 +87,7 @@ export default function StoreAnalytics() {
       lastPage.current = null;
       return;
     }
+    persistConsent('allow');
     w['ga-disable-G-D5QL787Y23'] = false;
     if (!w.gtag) {
       w.dataLayer = w.dataLayer ?? [];
@@ -81,8 +113,32 @@ export default function StoreAnalytics() {
     if (lastPage.current !== pageLocation) {
       w.gtag('event', 'page_view', { ...params, send_to: MEASUREMENT_ID });
       lastPage.current = pageLocation;
+      const items = productView(pathname || '');
+      const view = items && publicEvent('view_item', items);
+      if (view) w.gtag('event', 'view_item', { ...view, ...params, send_to: MEASUREMENT_ID });
     }
-  }, [origin, choice, pageLocation, pageTitle]);
+    rememberAnalyticsContext(w);
+    const track = (name: string, items?: unknown) => {
+      if (!w.gtag || w['ga-disable-G-D5QL787Y23'] || !analyticsPage(w.location.origin, w.location.pathname)) return;
+      try { if (localStorage.getItem(ANALYTICS_CHOICE_KEY) !== 'allow') return; } catch { return; }
+      const event = publicEvent(name, items);
+      if (event) {
+        w.gtag('event', name, { ...event, ...params, send_to: MEASUREMENT_ID });
+        if (name === 'begin_checkout') rememberAnalyticsContext(w);
+      }
+    };
+    w.khfTrackStoreEvent = track;
+    const onWhatsApp = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const anchor = event.target.closest('a[href]');
+      if (anchor instanceof HTMLAnchorElement && isBusinessWhatsApp(anchor.href)) track('whatsapp_click');
+    };
+    document.addEventListener('click', onWhatsApp, true);
+    return () => {
+      if (w.khfTrackStoreEvent === track) delete w.khfTrackStoreEvent;
+      document.removeEventListener('click', onWhatsApp, true);
+    };
+  }, [origin, choice, pathname, pageLocation, pageTitle]);
 
   function choose(value: 'allow' | 'deny') {
     if (value === 'deny') disableAnalytics(window as AnalyticsWindow, true);
@@ -102,7 +158,7 @@ export default function StoreAnalytics() {
       {(choice === 'unset' || preferencesOpen) && (
         <aside aria-label="Optional website analytics" className="fixed bottom-3 left-3 z-[9998] w-[calc(100%-3.5rem)] max-w-sm rounded-xl border border-[#e2d2b4] bg-white p-4 text-[#29241c] shadow-xl sm:bottom-5 sm:left-5">
           <h2 className="text-sm font-semibold">Help us improve your shopping experience</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#62594a]">Optional analytics help us understand which products shoppers view. You can shop without allowing analytics. <a href="/privacy" className="underline">Privacy policy</a></p>
+          <p className="mt-1 text-xs leading-relaxed text-[#62594a]">Optional analytics measure product views, cart activity, WhatsApp clicks and completed purchases using pseudonymous order data. You can shop without allowing analytics. <a href="/privacy" className="underline">Privacy policy</a></p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => choose('allow')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Allow analytics</button>
             <button type="button" onClick={() => choose('deny')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Decline analytics</button>

@@ -1,5 +1,6 @@
 export const MEASUREMENT_ID = 'G-D5QL787Y23';
-export const ANALYTICS_CHOICE_KEY = 'khf_analytics_choice_v1';
+export const ANALYTICS_CHOICE_KEY = 'khf_analytics_choice_v2';
+export const PREVIOUS_ANALYTICS_CHOICE_KEY = 'khf_analytics_choice_v1';
 const STORE_ORIGIN = 'https://www.kamadhenuhoneyfarms.in';
 
 export function analyticsPage(origin: string, pathname: string | null) {

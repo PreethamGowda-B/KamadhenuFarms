@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       </Link>
       
       <h1 style={{ fontSize: '2rem', color: '#1a202c', marginBottom: 8 }}>Privacy Policy</h1>
-      <p style={{ color: '#718096', fontSize: '0.9rem', marginBottom: 32 }}>Last Updated: March 2026</p>
+      <p style={{ color: '#718096', fontSize: '0.9rem', marginBottom: 32 }}>Last Updated: December 2026</p>
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>1. Information We Collect</h2>
@@ -45,7 +45,7 @@ export default function PrivacyPage() {
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>4. Cookies & Security</h2>
         <p>We use essential session cookies for shopping cart preferences. All communication between your device and our website is protected using industry-standard SSL/TLS encryption.</p>
-        <p>With your permission, we use Google Analytics on the public shop and product pages to understand page visits and product interest. Google Analytics may use cookies to measure traffic. We do not include customer names, contact details, order details or payment information in these Analytics events, and advertising personalization is disabled in this integration. You can allow or decline analytics and change your choice via Analytics preferences at the bottom of the shop.</p>
+        <p>With your permission, we use Google Analytics on the public shop and product pages to understand page visits, product interest, cart and checkout activity, and WhatsApp inquiry clicks. For fully paid online orders, we may also send a pseudonymous transaction identifier, public product information, quantities, order value and delivery fee to Google Analytics via our server. We do not include customer names, phone numbers, email addresses, addresses, WhatsApp message text, payment credentials, order-access tokens or payment IDs in these Analytics events. Google Analytics may use cookies to measure traffic. The Google tag is not loaded on private order-confirmation pages, and advertising personalization is disabled in this integration. You can allow or decline analytics and change your choice via Analytics preferences at the bottom of the shop.</p>
       </section>
 
       <section style={{ marginTop: 36, padding: 20, background: '#f7fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>

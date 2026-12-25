@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomerNotificationBanner from '@/components/CustomerNotificationBanner';
+import { reportConfirmedPurchase } from '@/lib/purchase-analytics-client';
 import {
   CheckCircle2,
   Download,
@@ -252,6 +253,14 @@ function ConfirmationContent() {
     order.paymentStatus === 'COD_BALANCE_PENDING' ||
     order.paymentStatus === 'FULLY_PAID'
   );
+
+  // Report only a verified, fully paid order via a same-origin server endpoint.
+  // The Google script remains disabled on this private confirmation page.
+  useEffect(() => {
+    if (order && ['PAID', 'FULLY_PAID'].includes(order.paymentStatus)) {
+      void reportConfirmedPurchase(order.orderNumber, orderToken);
+    }
+  }, [order, orderToken]);
 
   // Clear cart ONLY when order is confirmed as PAID
   useEffect(() => {

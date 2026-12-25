@@ -1074,6 +1074,7 @@ function initKamadhenuApp() {
         const button = e.target.closest('.dec-qty-cart');
         const idx = parseInt(button.dataset.index, 10);
         if (!isNaN(idx) && cart[idx]) {
+          measureStore('remove_from_cart', [{ ...cart[idx], qty: 1 }]);
           if (cart[idx].qty > 1) {
             cart[idx].qty--;
           } else {
@@ -1093,6 +1094,7 @@ function initKamadhenuApp() {
         if (!isNaN(idx) && cart[idx]) {
           cart[idx].qty++;
           saveCart();
+          measureStore('add_to_cart', [{ ...cart[idx], qty: 1 }]);
         }
       };
     });
@@ -1104,6 +1106,7 @@ function initKamadhenuApp() {
         const button = e.target.closest('.remove-cart-item');
         const idx = parseInt(button.dataset.index, 10);
         if (!isNaN(idx) && cart[idx]) {
+          measureStore('remove_from_cart', [cart[idx]]);
           cart.splice(idx, 1);
           saveCart();
         }
@@ -1275,6 +1278,13 @@ function initKamadhenuApp() {
     }
   } catch (e) {}
 
+  // Optional commerce measurement: the consented React bridge accepts only catalog IDs and quantities.
+  const measureStore = (name, items) => {
+    try {
+      if (typeof window.khfTrackStoreEvent === 'function') window.khfTrackStoreEvent(name, items);
+    } catch (_) { /* Analytics never interrupts shopping. */ }
+  };
+
   // Add Item to local cart helper
   const addItemToCart = (productId, size, qty = 1, openDrawer = false) => {
     const dbProduct = productDatabase[productId];
@@ -1286,6 +1296,7 @@ function initKamadhenuApp() {
     }
 
     const unitPrice = dbProduct.prices[size];
+    if (!Number.isFinite(unitPrice) || !Number.isSafeInteger(qty) || qty < 1) return;
     
     // Check if this specific item + size is already in cart
     const existingIndex = cart.findIndex(item => item.id === productId && item.size === size);
@@ -1304,6 +1315,7 @@ function initKamadhenuApp() {
     }
 
     saveCart();
+    measureStore('add_to_cart', [{ id: productId, size, qty }]);
     
     if (openDrawer) {
       openCart();
@@ -1315,6 +1327,7 @@ function initKamadhenuApp() {
      ========================================================================== */
   function openCart(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (cart.length && cartDrawer && !cartDrawer.classList.contains('active')) measureStore('view_cart', cart);
     if (cartOverlay) cartOverlay.classList.add('active');
     if (cartDrawer) cartDrawer.classList.add('active');
     document.body.classList.add('overflow-hidden');
@@ -2294,6 +2307,7 @@ function initKamadhenuApp() {
           const nextExpanded = !isExpanded;
           detailsToggleBtn.setAttribute('aria-expanded', String(nextExpanded));
           if (nextExpanded) {
+            measureStore('view_item', [{ id: product.id, size: selectedSize, qty: 1 }]);
             detailsCollapseEl.hidden = false;
             requestAnimationFrame(() => {
               detailsAccordion.classList.add('is-expanded');
@@ -2327,10 +2341,11 @@ function initKamadhenuApp() {
 
       // Sizing tab clicks
       weightPills.forEach(pill => {
-        pill.addEventListener('click', () => {
+        pill.addEventListener('click', (event) => {
           weightPills.forEach(p => p.classList.remove('active'));
           pill.classList.add('active');
           selectedSize = pill.dataset.size;
+          if (event.isTrusted) measureStore('view_item', [{ id: product.id, size: selectedSize, qty: 1 }]);
           if (priceText) {
             priceText.textContent = `₹${product.prices[selectedSize]}`;
             if (window.innerWidth > 768) {
@@ -2405,6 +2420,7 @@ function initKamadhenuApp() {
         bulkOrderBtn.addEventListener('click', () => {
           const bulkMsg = `Hello Kamadhenu Honey Farms, I am interested in placing a bulk/wholesale honey order. Please share your bulk pricing and details.`;
           const waUrl = `https://wa.me/${PRIMARY_WHATSAPP}?text=${encodeURIComponent(bulkMsg)}`;
+          measureStore('whatsapp_click');
           window.open(waUrl, '_blank');
         });
       }
@@ -3112,6 +3128,7 @@ ${points}
 
   const openCheckout = () => {
     cart = sanitizeCart(cart);
+    if (cart.length && !checkoutModalOverlay.classList.contains('active') && !isPaymentRetryMode) measureStore('begin_checkout', cart);
     closeCart(); // Close drawer
     checkoutModalOverlay.classList.add('active');
     document.body.classList.add('overflow-hidden');
@@ -3253,6 +3270,7 @@ ${points}
         e.stopPropagation();
         const idx = parseInt(btn.dataset.index, 10);
         if (!isNaN(idx) && cart[idx]) {
+          measureStore('remove_from_cart', [{ ...cart[idx], qty: 1 }]);
           if (cart[idx].qty > 1) {
             cart[idx].qty--;
           } else {
@@ -3271,6 +3289,7 @@ ${points}
         if (!isNaN(idx) && cart[idx]) {
           cart[idx].qty++;
           saveCart();
+          measureStore('add_to_cart', [{ ...cart[idx], qty: 1 }]);
         }
       };
     });
@@ -3281,6 +3300,7 @@ ${points}
         e.stopPropagation();
         const idx = parseInt(btn.dataset.index, 10);
         if (!isNaN(idx) && cart[idx]) {
+          measureStore('remove_from_cart', [cart[idx]]);
           cart.splice(idx, 1);
           saveCart();
         }
@@ -4287,6 +4307,7 @@ ${points}
         `Hi Kamadhenu Honey Farms, I submitted this message on your website contact form. Please advise!`;
 
       const waUrl = `https://wa.me/${PRIMARY_WHATSAPP}?text=${encodeURIComponent(inquiryText)}`;
+      measureStore('whatsapp_click');
       window.open(waUrl, '_blank');
 
       contactForm.reset();
