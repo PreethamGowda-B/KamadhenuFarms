@@ -44,7 +44,8 @@ export default function PrivacyPage() {
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>4. Cookies & Security</h2>
-        <p>We use standard session cookies to maintain your shopping cart preferences. All communication between your device and our website is protected using industry-standard SSL/TLS encryption.</p>
+        <p>We use essential session cookies for shopping cart preferences. All communication between your device and our website is protected using industry-standard SSL/TLS encryption.</p>
+        <p>With your permission, we use Google Analytics on the public shop and product pages to understand page visits and product interest. Google Analytics may use cookies to measure traffic. We do not include customer names, contact details, order details or payment information in these Analytics events, and advertising personalization is disabled in this integration. You can allow or decline analytics and change your choice via Analytics preferences at the bottom of the shop.</p>
       </section>
 
       <section style={{ marginTop: 36, padding: 20, background: '#f7fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
