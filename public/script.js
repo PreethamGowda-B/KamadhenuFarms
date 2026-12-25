@@ -559,12 +559,6 @@ function initKamadhenuApp() {
   const galleryTabs = document.querySelectorAll('.gallery-tab');
   const galleryItems = document.querySelectorAll('.gallery-item');
 
-  // Testimonials Carousel Elements
-  const carouselTrack = document.querySelector('.carousel-track');
-  const carouselDotsContainer = document.querySelector('.carousel-dots');
-  let testimonialCards = document.querySelectorAll('.testimonial-card');
-  let testimonialIndex = 0;
-  let carouselInterval = null;
 
   /* ==========================================================================
      Unified High-Performance Scroll Manager (Single rAF Tick, Hardware Composited)
@@ -4195,78 +4189,28 @@ ${points}
      Testimonials Slider Logic
      ========================================================================== */
   const initializeTestimonials = () => {
-    if (!carouselTrack) return;
-    carouselDotsContainer.innerHTML = '';
-    testimonialCards = document.querySelectorAll('.testimonial-card');
-    
-    if (testimonialCards.length === 0) return;
+    const slides = document.getElementById('reviewSlides');
+    const pager = document.querySelector('.review-pager');
+    if (!slides || !pager) return;
 
-    // Build Dots dynamically
-    testimonialCards.forEach((_, idx) => {
-      const dot = document.createElement('div');
-      dot.className = `carousel-dot ${idx === 0 ? 'active' : ''}`;
-      dot.dataset.index = idx;
-      carouselDotsContainer.appendChild(dot);
-      
-      dot.addEventListener('click', () => {
-        setTestimonial(idx);
-        resetCarouselInterval();
+    const [previous, next] = pager.querySelectorAll('button');
+    const status = pager.querySelector('[role="status"]');
+    const count = slides.children.length;
+    const current = () => Math.round(slides.scrollLeft / slides.clientWidth);
+    const move = (step) => {
+      const index = (current() + step + count) % count;
+      slides.scrollTo({
+        left: slides.children[index].offsetLeft - slides.firstElementChild.offsetLeft,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(index - current()) > 1 ? 'instant' : 'smooth'
       });
-    });
-
-    setTestimonial(0);
-    resetCarouselInterval();
+    };
+    previous.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    slides.addEventListener('scroll', () => {
+      const label = (current() + 1) + ' / ' + count;
+      if (status.textContent !== label) status.textContent = label;
+    }, { passive: true });
   };
-
-  const setTestimonial = (index) => {
-    testimonialIndex = index;
-    const cards = document.querySelectorAll('.testimonial-card');
-    const dots = document.querySelectorAll('.carousel-dot');
-
-    if (cards.length === 0) return;
-
-    // Math calculation for slide translate
-    const gap = 30;
-    const cardWidth = cards[0].offsetWidth;
-    const offset = index * (cardWidth + gap);
-
-    carouselTrack.style.transform = `translateX(-${offset}px)`;
-
-    dots.forEach((dot, idx) => {
-      if (idx === index) {
-        dot.classList.add('active');
-      } else {
-        dot.classList.remove('active');
-      }
-    });
-  };
-
-  const nextTestimonial = () => {
-    if (document.hidden) return; // Prevent background execution
-    const cards = document.querySelectorAll('.testimonial-card');
-    if (cards.length === 0) return;
-    let nextIndex = testimonialIndex + 1;
-    if (nextIndex >= cards.length - 1) { // -1 so we don't display empty slots at margins
-      nextIndex = 0;
-    }
-    setTestimonial(nextIndex);
-  };
-
-  const resetCarouselInterval = () => {
-    if (carouselInterval) clearInterval(carouselInterval);
-    carouselInterval = setInterval(nextTestimonial, 5000);
-  };
-
-  // Adjust Testimonial width dynamically on resize (debounced 150ms)
-  let testimonialResizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(testimonialResizeTimer);
-    testimonialResizeTimer = setTimeout(() => {
-      if (carouselTrack) {
-        setTestimonial(testimonialIndex);
-      }
-    }, 150);
-  }, { passive: true });
 
   /* ==========================================================================
      Intersection Observer (Scroll Animations reveal hooks)
