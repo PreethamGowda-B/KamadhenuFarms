@@ -67,7 +67,10 @@ export const metadata: Metadata = {
   },
   manifest: '/site.webmanifest',
   verification: {
-    google: 'EUr9nOMEsVb7sliv8BWpeWMpxsTXRJe6LROz7JKX43w',
+    google: [
+      'EUr9nOMEsVb7sliv8BWpeWMpxsTXRJe6LROz7JKX43w',
+      'wCuhEEcedVsIl2tiFOcRqFM5TqkQQU3wgAn5-GE4MZQ',
+    ],
   },
 };
 
