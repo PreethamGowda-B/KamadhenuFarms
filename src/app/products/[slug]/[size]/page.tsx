@@ -1,0 +1,89 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import { notFound } from 'next/navigation';
+import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
+import { readMerchantOffers } from '@/lib/merchant-inventory';
+import BuyButton from './BuyButton';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+type Props = { params: Promise<{ slug: string; size: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug, size } = await params;
+  const offer = merchantOffers([]).find((o) => o.slug === slug && o.size === size);
+  if (!offer) return { title: 'Product not found' };
+  return {
+    title: offer.title + ' | ' + MERCHANT_BRAND,
+    description: offer.description,
+    alternates: { canonical: offer.link },
+    openGraph: { title: offer.title, description: offer.description, url: offer.link, images: [offer.imageLink] },
+  };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { slug, size } = await params;
+  const catalog = merchantOffers([]);
+  const base = catalog.find((o) => o.slug === slug && o.size === size);
+  if (!base) notFound();
+  let inventoryUnavailable = false;
+  let offers = catalog;
+  try {
+    offers = await readMerchantOffers();
+  } catch {
+    inventoryUnavailable = true;
+  }
+  const offer = offers.find((o) => o.slug === slug && o.size === size) ?? base;
+  const available = !inventoryUnavailable && offer.availability === 'in_stock';
+  const structured = {
+    '@context': 'https://schema.org', '@type': 'Product', name: offer.title,
+    description: offer.description, image: offer.imageLink, sku: offer.id, size: offer.size,
+    brand: { '@type': 'Brand', name: offer.brand },
+    offers: { '@type': 'Offer', url: offer.link, priceCurrency: 'INR', price: offer.price.toFixed(2),
+      availability: 'https://schema.org/' + (available ? 'InStock' : 'OutOfStock'), itemCondition: 'https://schema.org/NewCondition' },
+  };
+  return (
+    <main className="min-h-screen bg-[#faf6ed] text-[#29241c]">
+      {!inventoryUnavailable && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />}
+      <header className="border-b border-[#e8ddc4] bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
+          <a href="/" className="text-lg font-bold text-[#805b18]">{MERCHANT_BRAND}</a>
+          <a href="/#products" className="text-sm font-medium underline underline-offset-4">Shop all honey</a>
+        </div>
+      </header>
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:py-12">
+        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-[#6c604b]"><a href="/">Home</a> / <a href="/#products">Honey</a> / {offer.title}</nav>
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+          <div className="overflow-hidden rounded-3xl border border-[#e8ddc4] bg-white">
+            <Image src={offer.imagePath} alt={offer.title} width={800} height={800} unoptimized priority className="aspect-square w-full object-contain" />
+          </div>
+          <section className="rounded-3xl border border-[#e8ddc4] bg-white p-6 sm:p-9">
+            <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#805b18]">{offer.brand}</p>
+            <h1 className="mb-4 text-3xl font-bold sm:text-4xl" style={{fontFamily:'var(--font-playfair), Georgia, serif'}}>{offer.title}</h1>
+            <p className="mb-6 text-base leading-relaxed text-[#5c5347]">{offer.description}</p>
+            <p className="mb-2 text-sm font-semibold">Select jar size</p>
+            <div className="mb-6 flex flex-wrap gap-2">
+              {offers.filter((o) => o.productId === offer.productId).map((o) => (
+                <a key={o.id} href={o.path} aria-current={offer.id === o.id ? 'page' : undefined}
+                  className={'rounded-lg border px-4 py-2 text-sm font-semibold ' + (offer.id === o.id ? 'border-[#805b18] bg-[#f3e5c6] text-[#805b18]' : 'border-[#ddd2bc] bg-white')}>
+                  {o.size}
+                </a>
+              ))}
+            </div>
+            <p className="mb-2 text-4xl font-bold text-[#805b18]">₹{offer.price}</p>
+            <p className="mb-4 text-sm text-[#655b4d]">Delivery charges calculated at checkout.</p>
+            <p className={'mb-5 font-semibold ' + (available ? 'text-green-800' : 'text-[#855c25]')}>
+              {inventoryUnavailable ? 'Availability temporarily unavailable. Please try again shortly.' : available ? 'In stock' : 'Currently out of stock'}
+            </p>
+            {available ? <BuyButton productId={offer.productId} size={offer.size} /> : <button disabled className="w-full rounded-xl bg-[#e8e2d7] px-6 py-4 font-semibold text-[#62594a]">Currently unavailable</button>}
+            <p className="mt-4 text-sm text-[#655b4d]">Secure online payment via Cashfree. Free delivery in Karnataka on cart subtotals of ₹999 or more; ₹99 outside Karnataka for qualifying orders.</p>
+            <a href="/#products" className="mt-5 inline-block text-sm font-semibold text-[#805b18] underline">Explore our other products</a>
+          </section>
+        </div>
+      </div>
+      <footer className="mx-auto flex max-w-6xl flex-wrap gap-5 border-t border-[#e8ddc4] px-5 py-6 text-sm text-[#6c604b]">
+        <a href="/#contact">Contact our farm</a><a href="/shipping-policy">Shipping policy</a><a href="/refund-policy">Refund policy</a><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a>
+      </footer>
+    </main>
+  );
+}
