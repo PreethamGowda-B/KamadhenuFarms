@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Playfair_Display } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/react';
+import { Suspense } from 'react';
+import StoreAnalytics from '@/components/StoreAnalytics';
 import './globals.css';
 
 const inter = Inter({
@@ -84,6 +86,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-white" suppressHydrationWarning>
         {children}
         <Analytics />
+        <Suspense fallback={null}><StoreAnalytics /></Suspense>
       </body>
     </html>
   );
