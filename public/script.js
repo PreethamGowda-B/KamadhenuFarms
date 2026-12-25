@@ -3117,8 +3117,6 @@ ${points}
   };
 
   const openCheckout = () => {
-    const pending = readPendingPayment();
-    if (pending) { redirectToPendingPayment(pending.orderNumber, pending.orderAccessToken); return; }
     cart = sanitizeCart(cart);
     closeCart(); // Close drawer
     checkoutModalOverlay.classList.add('active');

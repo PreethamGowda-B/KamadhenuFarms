@@ -2728,6 +2728,35 @@ footer {
   flex-direction: column;
 }
 
+.cart-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+.cart-scroll-body > * {
+  flex-shrink: 0;
+}
+
+.cart-scroll-body > .cart-items-container {
+  flex: 1 0 auto !important;
+  overflow: visible !important;
+}
+
+.cart-checkout-actions {
+  flex: none;
+  padding: 10px clamp(14px, 4vw, 30px) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--warm-white);
+  border-top: 1px solid var(--glass-border);
+}
+
+.cart-checkout-actions .cart-checkout-btn {
+  margin-top: 0 !important;
+}
+
 .cart-drawer.active {
   right: 0 !important;
 }
