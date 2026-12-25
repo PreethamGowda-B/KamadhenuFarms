@@ -3997,6 +3997,45 @@ footer {
 /* ==========================================================================
    Google Reviews Customer Invitation Card
    ========================================================================== */
+.farm-reviews {
+  margin: 2rem auto;
+}
+
+.farm-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+
+.farm-review-grid figure {
+  margin: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--warm-white);
+}
+
+.farm-review-grid blockquote {
+  margin: 0 0 0.75rem;
+  line-height: 1.6;
+}
+
+.farm-review-grid figcaption,
+.farm-reviews summary {
+  font-weight: 600;
+}
+
+.farm-reviews summary {
+  padding: 1rem 0;
+  cursor: pointer;
+}
+
+.farm-reviews > a {
+  display: inline-block;
+  margin-top: 0.75rem;
+  text-decoration: underline;
+}
+
 .google-review-invite-card {
   margin-top: 2.2rem;
   padding: 24px 30px;
