@@ -1,94 +1,187 @@
-/* Temporary visual campaign. No cart mutation, network requests or payments. */
+// Storefront presentation only. The cart is saved before collect() runs.
 (() => {
   const root = document.documentElement;
-  const active = () => {
-    const now = Date.now();
-    return now >= Date.parse(root.dataset.festiveStart || '') && now < Date.parse(root.dataset.festiveEnd || '');
-  };
-  const publicPage = () => !/^\/(admin|api)(\/|$)/.test(location.pathname);
-  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { festiveCode, festiveStart, festiveEnd, festivePercent } = root.dataset;
+  if (!festiveCode || /^\/(admin|api|sales)(\/|$)/.test(location.pathname)) return;
+  const start = Date.parse(festiveStart);
+  const end = Date.parse(festiveEnd);
+  const active = () => Date.now() >= start && Date.now() < end;
+  const until = new Intl.DateTimeFormat('en-IN', {
+    month: 'short', day: 'numeric', timeZone: 'Asia/Kolkata'
+  }).format(end - 1);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let timer;
   let finishScene;
-  let expirationTimer;
+  let previous = active();
+
+  function insert(parent, className, content, position = 'afterbegin') {
+    if (!parent || parent.querySelector('.' + className)) return;
+    parent.insertAdjacentHTML(position, '<div data-seasonal class="' + className + '">' + content + '</div>');
+  }
+
   function install() {
-    if (!active() || !publicPage()) {
-      delete root.dataset.festiveActive;
-      document.querySelectorAll('.khf-festive-snow,.khf-festive-banner,.khf-festive-cart-note').forEach(el => el.remove());
-      if (finishScene) finishScene();
-      return;
-    }
-    root.dataset.festiveActive = 'true';
-    if (!document.querySelector('.khf-festive-snow') && !reduce()) {
-      const snow = document.createElement('div');
-      snow.className = 'khf-festive-snow';
-      snow.setAttribute('aria-hidden', 'true');
-      for (let i = 0; i < 24; i++) {
-        const flake = document.createElement('i');
-        flake.style.setProperty('--x', ((i * 31 + 7) % 100) + '%');
-        flake.style.setProperty('--size', (2 + (i % 4)) + 'px');
-        flake.style.setProperty('--period', (9 + (i % 6)) + 's');
-        flake.style.setProperty('--delay', '-' + ((i * 2.1) % 13) + 's');
-        snow.append(flake);
+    clearTimeout(timer);
+    const enabled = active();
+    if (enabled) {
+      root.dataset.festiveActive = 'true';
+      const home = document.getElementById('home');
+      if (home) {
+        insert(home, 'winter-hero', `
+          <picture>
+            <source media="(max-width: 760px)" srcset="/assets/holiday-mobile.webp">
+            <img src="/assets/holiday.webp" alt="Kamadhenu raw honey wrapped for Christmas" fetchpriority="high">
+          </picture>
+          <div class="winter-copy">
+            <p class="winter-eyebrow">Christmas &amp; New Year</p>
+            <h1>Give the gift<br>of <em>pure honey.</em></h1>
+            <p class="winter-desc">Raw, unheated honey from our hives in Taverekere.<br>Save <strong>${festivePercent}% on every jar</strong> through ${until}.</p>
+            <div class="winter-links">
+              <a href="#products">Shop the collection <span>→</span></a>
+              <a href="/experience?view=gift">Build a gift box ↗</a>
+            </div>
+          </div>`);
+        insert(document.querySelector('#products .products-header'), 'winter-ribbon',
+          `<strong>${festivePercent}% off all sizes</strong> <span>Applied automatically in your basket</span>`);
+        insert(document.querySelector('#cartDrawer .cart-scroll-body'), 'winter-note',
+          `<strong>Christmas &amp; New Year · ${festivePercent}% off</strong><small>One offer per order. Applying another code replaces this saving.</small>`);
+        insert(document.querySelector('.checkout-summary-card'), 'winter-check',
+          `Holiday offer · ${festivePercent}% off your jars`);
+      } else {
+        insert(document.body, 'winter-ribbon', `<a href="/#products">Christmas &amp; New Year · ${festivePercent}% off honey through ${until} →</a>`);
       }
-      document.body.append(snow);
+      if (!motion.matches && !document.querySelector('.winter-snow')) {
+        const snow = document.createElement('div');
+        snow.className = 'winter-snow';
+        snow.dataset.seasonal = '';
+        snow.setAttribute('aria-hidden','true');
+        for (let i = 0; i < (innerWidth < 760 ? 24 : 54); i++) {
+          const flake = document.createElement('i');
+          const depth = Math.random();
+          flake.style.cssText = `left:${Math.random()*100}%; width:${1+depth*4}px; opacity:${.35+depth*.55}; animation-duration:${16-depth*10}s; animation-delay:-${Math.random()*16}s`;
+          snow.append(flake);
+        }
+        document.body.append(snow);
+      }
+    } else {
+      delete root.dataset.festiveActive;
+      document.querySelectorAll('[data-seasonal]').forEach(el => el.remove());
+      finishScene?.();
     }
-    if (!document.querySelector('.khf-festive-banner')) {
-      const banner = document.createElement('aside');
-      banner.className = 'khf-festive-banner';
-      banner.setAttribute('aria-label', 'Christmas and New Year offer');
-      const hero = document.querySelector('#home .hero-content');
-      banner.innerHTML = '<span class="khf-festive-star" aria-hidden="true">✦</span><div><strong>Christmas &amp; New Year</strong><span>10% off all products · through 3 Jan</span></div><a href="/?coupon=FESTIVE10#products">Shop offer <span aria-hidden="true">↗</span></a>';
-      if (hero) {
-        banner.querySelector('a').href = '#products';
-        const origin = hero.querySelector('.editorial-origin');
-        if (origin) origin.after(banner); else hero.prepend(banner);
-      } else document.body.prepend(banner);
+    if (enabled !== previous) {
+      previous = enabled;
+      window.dispatchEvent(new Event('khf:season-change'));
     }
-    const drawer = document.querySelector('#cartDrawer .cart-header');
-    if (drawer && !document.querySelector('.khf-festive-cart-note')) {
-      const note = document.createElement('div');
-      note.className = 'khf-festive-cart-note';
-      note.innerHTML = '<span aria-hidden="true">✦</span><div><strong>Festive savings</strong><small>10% off product subtotal with FESTIVE10. One coupon per order.</small></div>';
-      drawer.after(note);
+    const boundary = enabled ? end : start;
+    if (boundary > Date.now()) timer = setTimeout(install, Math.min(2147483647, boundary - Date.now() + 50));
+  }
+
+  // The three photographed jars have different silhouettes in their square thumbnails.
+  // Wrap each label around a cylinder. The comb tray stays rectangular.
+  function packProduct(holder, id, url) {
+    const crop = {
+      p1: [.225, .08, .55, .83],
+      p2: [.16, .01, .69, .94],
+      p3: [.22, .09, .56, .82],
+      p4: [.27, .13, .65, .72],
+    }[id];
+    const image = document.createElement('img');
+    image.src = url;
+    image.alt = '';
+    holder.append(image);
+    if (!crop) return;
+    const [x, y, width, height] = crop;
+    const shape = document.createElement('div');
+    shape.className = 'winter-package';
+    shape.style.width = 100 * width / height + '%';
+    const faces = id === 'p4' ? 1 : 20;
+    const step = 2 * Math.PI / faces;
+    const faceWidth = faces === 1 ? 1 : Math.tan(step / 2);
+    for (let i = 0; i < faces; i++) {
+      const angle = (i + .5) * step;
+      const face = document.createElement('b');
+      const left = faces === 1 ? x : x + width * (1 + Math.sin(i * step)) / 2;
+      const span = faces === 1 ? width : width * Math.abs(Math.cos(angle)) * Math.sin(step / 2);
+      face.style.width = 100 * faceWidth + '%';
+      if (faces === 1 || Math.cos(angle) > 0) {
+        face.style.backgroundImage = 'url("' + url + '")';
+        face.style.backgroundSize = 100 / span + '% ' + 100 / height + '%';
+        face.style.backgroundPosition = 100 * left / (1 - span) + '% ' + 100 * y / (1 - height) + '%';
+      }
+      if (faces > 1) {
+        face.style.transform = 'translateX(-50%) rotateY(' + angle + 'rad) translateZ(var(--radius)) scaleX(1.11)';
+        face.style.boxShadow = 'inset 0 0 0 100px rgba(71,28,0,' + .29 * (1 - Math.cos(angle)) + ')';
+      } else face.style.transform = 'translateX(-50%)';
+      shape.append(face);
     }
-    clearTimeout(expirationTimer);
-    expirationTimer = setTimeout(install, Math.max(1000, Math.min(2147483647, Date.parse(root.dataset.festiveEnd) - Date.now() + 50)));
+    holder.append(shape);
+    if (faces > 1) {
+      shape.style.setProperty('--radius', shape.offsetWidth / 2 + 'px');
+      shape.classList.add('round');
+    }
+    image.hidden = true;
   }
 
   function collect(product, onComplete) {
-    if (!active() || !publicPage() || reduce() || !product || typeof onComplete !== 'function' || document.visibilityState === 'hidden') return false;
-    if (finishScene) finishScene();
+    if (!active() || motion.matches || document.hidden || !product || typeof onComplete !== 'function' || document.querySelector('.khf-consent-banner')) return false;
+    const url = new URL(product.image, location.origin);
+    if (url.origin !== location.origin) return false;
+    finishScene?.();
     const scene = document.createElement('div');
-    scene.className = 'khf-festive-scene';
-    // A short 3D CSS diorama: Santa rides in, the real item photo enters
-    // the gift sack, and the sleigh rides away. The cart is already saved.
-    scene.innerHTML = '<div class="khf-festive-stage"><div class="khf-stage-stars" aria-hidden="true">✧　　✦　　　✧</div><div class="khf-festive-sleigh" aria-hidden="true"><div class="khf-deer"><i></i><b></b><em></em><span></span></div><div class="khf-sleigh-rope"></div><div class="khf-sleigh-base"><i></i></div><div class="khf-santa"><span class="khf-santa-hat"></span><span class="khf-santa-face"><i></i><b></b></span><span class="khf-santa-body"><i></i></span><span class="khf-santa-arm"></span></div><div class="khf-sack"><i></i></div></div><div class="khf-festive-package" aria-hidden="true"><img alt=""><span>✦</span></div><div class="khf-scene-caption" role="status"><strong>Santa is packing your honey!</strong><span></span></div><button type="button" class="khf-skip-festive">View cart now →</button></div>';
-    const itemImage = scene.querySelector('img');
-    try {
-      const url = new URL(product.image, location.origin);
-      if (url.origin === location.origin) itemImage.src = url.href;
-      else itemImage.remove();
-    } catch { itemImage.remove(); }
-    itemImage?.addEventListener('error', () => itemImage.remove(), { once: true });
-    scene.querySelector('.khf-scene-caption span').textContent = String(product.name || 'Your farm honey') + ' added to your cart.';
-    let finished = false;
-    let timer;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
+    scene.className = 'winter-scene';
+    scene.innerHTML = `
+      <div class="winter-flight" aria-hidden="true">
+        <div class="winter-team">
+          <img class="winter-deer far" src="/assets/holiday-deer.webp" alt="">
+          <img class="winter-deer" src="/assets/holiday-deer.webp" alt="">
+          <img class="winter-santa" src="/assets/holiday-santa.webp" alt="">
+          <img class="winter-sleigh" src="/assets/holiday-sleigh.webp" alt="">
+          <div class="winter-jar"></div>
+        </div>
+      </div>
+      <div class="winter-status"><span role="status"></span><button type="button">Skip to basket →</button></div>`;
+    const jar = scene.querySelector('.winter-jar');
+    scene.querySelector('[role=status]').textContent = product.name + ' · ' + product.size + ' added';
+    const team = scene.querySelector('.winter-team');
+    for (let i = 0; i < 28; i++) {
+      const spark = document.createElement('i');
+      spark.style.cssText = `left:${Math.random()*65}%;top:${15+Math.random()*75}%;animation-delay:${Math.random()*1.9}s`;
+      team.append(spark);
+    }
+    const origin = product.source?.getBoundingClientRect();
+    if (origin) {
+      scene.style.setProperty('--from-x', origin.x + origin.width/2 - innerWidth/2 + 'px');
+      scene.style.setProperty('--from-y', Math.max(0, origin.y + origin.height/2) - innerHeight*.43 + 'px');
+    }
+    const lastFocus = document.activeElement;
+    let timeout;
+    function finish() {
+      if (finishScene !== finish) return;
+      finishScene = null;
+      clearTimeout(timeout);
+      document.removeEventListener('keydown', escape);
       scene.remove();
-      finishScene = undefined;
+      lastFocus?.focus({ preventScroll: true });
       onComplete();
-    };
+    }
+    function escape(event) {
+      if (event.key === 'Escape') finish();
+    }
     finishScene = finish;
-    scene.querySelector('button').addEventListener('click', finish);
+    document.addEventListener('keydown', escape);
+    const skip = scene.querySelector('button');
+    skip.onclick = finish;
+    scene.addEventListener('error', finish, true);
     document.body.append(scene);
-    timer = setTimeout(finish, 1750);
+    timeout = setTimeout(finish, 2700);
+    packProduct(jar, product.id, url.href);
+    skip.focus({ preventScroll: true });
     return true;
   }
+
   window.KHFFestive = { collect };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
   else install();
   window.addEventListener('pageshow', install);
-  window.addEventListener('popstate', install);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) install(); });
+  motion.addEventListener('change', () => { if (motion.matches) finishScene?.(); install(); });
 })();

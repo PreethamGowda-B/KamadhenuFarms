@@ -1,86 +1,230 @@
-/* All styles are explicitly scoped to the time-limited campaign. */
-html[data-festive-active] { --festive-forest:#133629; --festive-red:#a52d39; --festive-gold:#e6c27a; }
-.khf-festive-snow { position:fixed; inset:0; z-index:4; pointer-events:none; overflow:hidden; opacity:.68; }
-.khf-festive-snow i { position:absolute; top:-12px; left:var(--x); width:var(--size); height:var(--size); border-radius:50%; background:#fff9e8; box-shadow:0 0 5px #ffedc4; animation:khf-snow var(--period) var(--delay) linear infinite; }
-@keyframes khf-snow { 0%{transform:translate3d(0,-20px,0)} 52%{transform:translate3d(18px,50vh,0)} 100%{transform:translate3d(-13px,105vh,0)} }
-body.overflow-hidden .khf-festive-snow, body:has(.khf-consent-banner) .khf-festive-snow { opacity:0; }
-.khf-festive-banner { display:flex; align-items:center; gap:12px; justify-content:center; background:linear-gradient(105deg,#68212b,#9c3440); padding:12px 18px; color:#fff8e6; font:500 .83rem/1.45 system-ui,sans-serif; }
-.khf-festive-banner strong,.khf-festive-banner div>span { display:block; }
-.khf-festive-banner strong { font-weight:700; font-size:.93rem; color:#fff9e9; }
-.khf-festive-banner div>span { color:#f8e1b7; font-size:.77rem; }
-.khf-festive-star { color:#f9d99a; font-size:1.5rem; }
-.khf-festive-banner a { color:#fce7b8; border:1px solid #fce7b899; padding:8px 12px; min-height:42px; display:inline-flex; align-items:center; font-weight:600; border-radius:4px; white-space:nowrap; text-decoration:none; margin-left:10px; gap:6px; }
-#home .khf-festive-banner { width:fit-content; max-width:100%; margin:0 0 20px; border:1px solid #d7ae6480; border-radius:5px; justify-content:flex-start; }
-#home .khf-festive-banner a { margin-left:5px; }
-html[data-festive-active] #home { background:radial-gradient(ellipse at 90% 0%,#42614b,transparent 52%),radial-gradient(ellipse at 10% 100%,#5b2932,transparent 45%),#112c24 !important; }
-html[data-festive-active] #products { background:linear-gradient(180deg,#fbf7ed,#fffaf2); }
-html[data-festive-active] #products .product-card { border-top:3px solid #b08a43; }
-html[data-festive-active] #products .product-actions-primary-row .btn-gold { background:#942d3a; color:#fff8e6; border-color:#942d3a; }
-html[data-festive-active] #mainHeader { border-bottom:2px solid #c7a45f; }
-html[data-festive-active] #cartDrawer { background:#fdf8ee; border-left:1px solid #d5b375; }
-html[data-festive-active] #cartDrawer .cart-header { background:linear-gradient(110deg,#133629,#244d38); border-bottom:1px solid #d6b476; color:#fff8e4; }
-html[data-festive-active] #cartDrawer .cart-header h3, html[data-festive-active] #cartDrawer .cart-header h3 svg, html[data-festive-active] #cartDrawer .cart-close-btn { color:#fff8e4; }
-.khf-festive-cart-note { display:flex; align-items:center; gap:10px; background:#f5e8d0; color:#57252a; border-bottom:1px solid #ddc99f; padding:12px 18px; flex-shrink:0; }
-.khf-festive-cart-note>span { font-size:1.4rem; color:#a47729; }
-.khf-festive-cart-note strong,.khf-festive-cart-note small { display:block; }
-.khf-festive-cart-note strong { font-size:.91rem; }
-.khf-festive-cart-note small { font-size:.72rem; line-height:1.4; color:#665140; }
-html[data-festive-active] #cartDrawer .cart-item { border-radius:8px; border:1px solid #e8d9bc; background:#fffdf7; box-shadow:none; }
-html[data-festive-active] #cartDrawer .cart-item-title { color:#1e4535; }
-html[data-festive-active] #cartDrawer .cart-footer { background:#fdf8ee; border-top:1px solid #dfcda4; }
-html[data-festive-active] #cartDrawer .cart-checkout-actions { background:#fff9ee; border-top:1px solid #e7d5b2; }
-html[data-festive-active] #checkoutBtn { background:linear-gradient(110deg,#942d3a,#77232d) !important; color:#fff9e7 !important; border:1px solid #9b3d42; box-shadow:0 7px 18px #70232f28; }
-html[data-festive-active] #cartDrawer #cartDiscountRow { background:#e9f2e2; border-radius:5px; padding:8px; color:#285335 !important; }
-.khf-festive-scene { position:fixed; inset:0; display:grid; place-items:center; z-index:20000; pointer-events:none; padding:18px; }
-.khf-festive-stage { position:relative; width:min(100%,460px); height:300px; border-radius:20px; overflow:hidden; color:#fff8e7; background:radial-gradient(ellipse at 55% 38%,#56765c 0%,#173b2e 62%,#10281e); border:1px solid #e9c983; box-shadow:0 22px 65px #0006,inset 0 0 20px #dbb57122; perspective:680px; }
-.khf-stage-stars { position:absolute; color:#f6dca4; inset:26px 24px auto; text-align:center; font-size:1.2rem; letter-spacing:.2em; }
-.khf-festive-sleigh { position:absolute; width:278px; height:145px; left:calc(50% - 139px); top:38px; transform-style:preserve-3d; animation:khf-sleigh-ride 1.72s cubic-bezier(.25,.8,.2,1) both; }
-.khf-sleigh-base { position:absolute; left:105px; top:77px; width:167px; height:51px; border-radius:6px 12px 45px 43px; background:linear-gradient(155deg,#d75655,#802231 70%); box-shadow:inset 0 5px 0 #f4cf80,inset 0 -8px 0 #621728,0 8px 10px #0003; transform:rotateY(-12deg) translateZ(7px); }
-.khf-sleigh-base:after { content:''; position:absolute; left:-8px; right:-3px; bottom:-14px; height:17px; border-bottom:5px solid #eac467; border-left:5px solid #eac467; border-radius:0 0 8px 24px; transform:skewX(-18deg); }
-.khf-sleigh-base i { position:absolute; left:10px; top:19px; width:130px; height:4px; background:#eac467; border-radius:50%; }
-.khf-santa { position:absolute; left:125px; top:9px; width:70px; height:102px; transform:translateZ(13px); }
-.khf-santa-body { position:absolute; left:6px; top:52px; width:67px; height:50px; border-radius:50% 50% 35% 35%; background:radial-gradient(ellipse at 26% 20%,#f46b5c,#af2536 67%,#751b2b); box-shadow:inset 0 -6px 0 #f9e9d6; }
-.khf-santa-body i { position:absolute; left:3px; right:1px; top:27px; height:11px; background:#32221e; border-radius:3px; }
-.khf-santa-body i:after { content:''; position:absolute; left:25px; width:13px; height:9px; border:2px solid #e9c16a; border-radius:2px; }
-.khf-santa-face { position:absolute; z-index:2; border-radius:50%; width:50px; height:61px; top:5px; left:15px; background:radial-gradient(ellipse at 36% 20%,#ffddbe,#d89b72 65%); box-shadow:inset 0 -24px 0 #fff9e8; }
-.khf-santa-face i { position:absolute; width:5px; height:5px; left:12px; top:22px; background:#332721; border-radius:50%; box-shadow:21px 0 #332721; }
-.khf-santa-face b { position:absolute; left:13px; top:29px; width:26px; height:12px; background:#fffaf0; border-radius:50%; }
-.khf-santa-hat { position:absolute; z-index:3; left:8px; top:-9px; width:59px; height:29px; border-radius:100% 20% 8% 8%; background:linear-gradient(135deg,#ee6258,#a82335); border-bottom:8px solid #fff9e9; transform:rotate(-10deg); }
-.khf-santa-hat:after { content:''; position:absolute; width:13px; height:13px; border-radius:50%; background:#fff9e9; top:0; right:-7px; }
-.khf-santa-arm { position:absolute; left:-4px; top:55px; width:35px; height:17px; background:#b82d3a; border-radius:25px; transform:rotate(-25deg); box-shadow:inset 7px 0 #f8ebd6; }
-.khf-sack { position:absolute; z-index:3; left:199px; top:32px; width:65px; height:70px; border-radius:48% 48% 42% 42%; background:radial-gradient(ellipse at 35% 25%,#d8b67b,#9b623d 68%,#68442f); transform:rotate(7deg) translateZ(19px); box-shadow:inset -7px -6px 9px #67432677; }
-.khf-sack i { position:absolute; top:-3px; left:15px; width:36px; height:10px; border-radius:50%; background:#6d4932; border:3px solid #d5b37c; }
-.khf-deer { position:absolute; left:5px; top:48px; width:102px; height:80px; }
-.khf-deer i { position:absolute; top:23px; left:24px; width:69px; height:32px; border-radius:45%; background:radial-gradient(ellipse at 35% 20%,#e9b67f,#955a37 75%); }
-.khf-deer b { position:absolute; left:10px; top:4px; width:32px; height:37px; border-radius:65% 45% 55% 40%; background:#c58b57; transform:rotate(18deg); }
-.khf-deer b:before { content:''; position:absolute; left:-8px; top:20px; width:15px; height:13px; border-radius:50%; background:#aa2637; box-shadow:0 0 8px #ee7255; }
-.khf-deer b:after { content:''; position:absolute; width:4px; height:4px; top:10px; left:7px; background:#30251c; border-radius:50%; }
-.khf-deer em { position:absolute; top:-14px; left:18px; width:28px; height:31px; border-top:4px solid #e0be86; border-left:4px solid #e0be86; border-radius:5px; transform:rotate(20deg); }
-.khf-deer span { position:absolute; top:49px; left:39px; width:7px; height:23px; border-radius:3px; background:#9a633e; box-shadow:42px 0 0 #9a633e; transform:rotate(-15deg); }
-.khf-sleigh-rope { position:absolute; left:73px; top:80px; width:49px; border-top:2px solid #e6c27a; transform:rotate(6deg); }
-.khf-festive-package { position:absolute; left:calc(50% - 25px); top:8px; width:52px; height:57px; overflow:hidden; background:#fff1cf; border:2px solid #e8c579; border-radius:9px; z-index:4; display:grid; place-items:center; box-shadow:0 7px 15px #0004; animation:khf-package-flight 1.72s ease-in-out both; }
-.khf-festive-package img { width:100%; height:100%; object-fit:cover; position:absolute; z-index:1; }
-.khf-festive-package span { color:#955b20; font-size:1.7rem; }
-.khf-scene-caption { position:absolute; left:12px; right:12px; bottom:66px; text-align:center; }
-.khf-scene-caption strong { font:600 1.25rem/1.2 Georgia,serif; display:block; }
-.khf-scene-caption span { font:.8rem/1.4 system-ui,sans-serif; color:#e5d9c1; display:block; margin-top:5px; }
-.khf-skip-festive { position:absolute; bottom:13px; left:50%; transform:translateX(-50%); white-space:nowrap; border:1px solid #e7c581; border-radius:5px; background:#f8dfaa; color:#233b2e; min-height:42px; padding:8px 17px; pointer-events:auto; font-weight:700; cursor:pointer; }
-@keyframes khf-sleigh-ride { 0%{transform:translate3d(105%,-40px,-160px) rotateY(-25deg) scale(.7)} 33%,65%{transform:translate3d(0,0,0) rotateY(-8deg) scale(1)} 100%{transform:translate3d(-145%,-35px,70px) rotateY(18deg) scale(.8)} }
-@keyframes khf-package-flight { 0%,22%{opacity:0;transform:translate3d(-120px,50px,60px) rotateY(12deg) scale(.5)} 37%{opacity:1;transform:translate3d(-55px,23px,85px) rotateY(-15deg) scale(1)} 62%{opacity:1;transform:translate3d(87px,54px,0) rotateY(22deg) scale(.45)} 70%,100%{opacity:0;transform:translate3d(87px,78px,-20px) scale(.1)} }
-@media(max-width:768px){.khf-festive-snow i:nth-child(n+13){display:none}.khf-festive-banner{gap:7px;padding:9px 10px}.khf-festive-banner strong{font-size:.79rem}.khf-festive-banner div>span{font-size:.65rem}.khf-festive-banner a{padding:7px;font-size:.69rem;min-height:40px;margin-left:0}.khf-festive-star{font-size:1rem}.khf-festive-cart-note{padding:9px 12px}.khf-festive-stage{height:280px}.khf-festive-sleigh{top:29px}}
-@media(prefers-reduced-motion:reduce){.khf-festive-snow,.khf-festive-scene{display:none!important}}
-/* Editorial winter details, separate from the payment and floating UI. */
-html[data-festive-active] #home .hero-grid { position:relative; }
-html[data-festive-active] #home .hero-grid::before {
-  content:''; position:absolute; inset:-25px 0 auto; height:12px; pointer-events:none;
-  background:radial-gradient(circle at 6px 6px,#e7c582 0 2px,transparent 3px) 0 0/42px 12px repeat-x;
-  opacity:.75;
+/* Only the campaign script creates winter-* elements. All overrides expire with it. */
+html[data-festive-active] {
+  --pine: #07382d;
+  --berry: #941e32;
+  --champagne: #f7d391;
+  --porcelain: #fffaf0;
 }
-html[data-festive-active] #products .price-display::after {
-  content:'10% off in cart'; display:block; width:fit-content; margin-top:7px;
-  background:#f9e5df; border:1px solid #d9a09b; padding:4px 7px;
-  color:#852a36; border-radius:3px; font:650 .68rem/1.3 system-ui,sans-serif;
+html[data-festive-active] #mainHeader,
+html[data-festive-active] #mainHeader.scrolled {
+  background: #fffbf2fa !important;
+  border-bottom: 2px solid #c69446;
+  box-shadow: 0 5px 20px #190e001a;
 }
-html[data-festive-active] footer { border-top:2px solid #d0a962; }
-html[data-festive-active] .khf-festive-snow i { box-shadow:0 0 2px #a1ab9b,0 0 4px #ffedc4; }
-@media(max-width:768px){html[data-festive-active] #home .hero-grid::before{inset:-17px 0 auto}}
+html[data-festive-active] #mainHeader .nav-menu a.active,
+html[data-festive-active] #mainHeader .logo-highlight {color:var(--berry)!important}
+html[data-festive-active] #mainHeader .header-cta .btn-gold {background:var(--berry);color:white}
+html[data-festive-active] #home {
+  display:block!important; padding:0!important; margin:0!important;
+  min-height:0!important; height:auto!important; width:100%; max-width:none;
+  background:#031c10!important;
+}
+html[data-festive-active] #home > :not(.winter-hero) {display:none!important}
+.winter-hero {
+  position:relative; isolation:isolate; display:flex; align-items:center;
+  min-height:clamp(615px,48vw,900px); padding:135px 6.5% 66px;
+  color:var(--porcelain); text-align:left;
+}
+.winter-hero picture {
+  position:absolute; inset:65px 0 0; z-index:-1; overflow:hidden;
+}
+.winter-hero img {
+  width:100%;height:100%;object-fit:cover;object-position:68% center;
+}
+.winter-hero picture::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,#021b10aa 0%,#03201344 39%,transparent 62%);
+}
+.winter-copy {width:53%; max-width:810px}
+.winter-eyebrow {
+  color:var(--champagne);font:600 clamp(11px,1vw,15px)/1.4 var(--font-body);
+  letter-spacing:.21em;text-transform:uppercase;display:flex;align-items:center;gap:14px;
+}
+.winter-eyebrow::before,.winter-eyebrow::after {content:"";width:32px;height:1px;background:#d6ab69}
+#home .winter-copy h1 {
+  font:500 clamp(54px,6.4vw,118px)/1.04 var(--font-headings)!important;
+  letter-spacing:-.045em!important; margin:22px 0 24px!important; color:var(--porcelain)!important;
+  text-transform:none; text-shadow:0 3px 20px #07160e77; background:none!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+.winter-copy h1 em {color:var(--champagne);font-weight:400}
+.winter-desc {font:400 clamp(16px,1.3vw,21px)/1.65 var(--font-body);color:#fff9ec}
+.winter-desc strong {color:var(--champagne)}
+.winter-links {display:flex;align-items:center;gap:clamp(16px,2vw,36px);margin-top:30px;flex-wrap:wrap}
+.winter-links a {
+  font-weight:600;font-size:15px;display:inline-flex;gap:20px;align-items:center;
+  min-height:46px;color:#ffedce;border-bottom:1px solid #efd39d90;
+}
+.winter-links a:first-child {
+  background:linear-gradient(120deg,#ffdfa1,#eab45c);color:#291907;padding:14px 24px;
+  border:1px solid #ffe3ab;border-radius:40px;box-shadow:0 6px 25px #0003;
+}
+.winter-links span {font-size:20px;line-height:1}
+.winter-links a:hover {transform:translateY(-2px);filter:brightness(1.1)}
+html[data-festive-active] .premium-trust-bar {
+  background:var(--berry)!important; border-block:1px solid #d5a661;
+}
+html[data-festive-active] .premium-trust-bar .trust-item {color:var(--porcelain)!important}
+html[data-festive-active] .premium-trust-bar .trust-item svg {color:var(--champagne)!important}
+.winter-ribbon {
+  background:var(--berry);color:#fff6db;padding:12px 22px;text-align:center;
+  font:500 .88rem/1.45 var(--font-body,system-ui);display:flex;align-items:center;justify-content:center;
+  gap:6px 18px;flex-wrap:wrap;
+}
+#products .winter-ribbon {
+  background:transparent; color:#7d2132; padding:0; margin-bottom:20px;justify-content:flex-start;
+}
+.winter-ribbon strong {background:var(--berry);padding:8px 17px;color:#fff4df;border-radius:4px}
+.holiday-price {color:var(--berry);font-weight:700}
+.holiday-price del {color:#755f46;font-size:.72em;font-weight:400}
+.holiday-price small {display:block;font:600 .78rem/1.5 system-ui;color:var(--pine)}
+html[data-festive-active] #products {background:linear-gradient(#fff9ec,#faf1e4 70%,#fffcf5)}
+html[data-festive-active] #products .product-card {
+  background:#fffefa;border-radius:22px;border:1px solid #e3d1b4;box-shadow:0 12px 32px #55311012;
+}
+html[data-festive-active] #products .product-media {
+  background:radial-gradient(ellipse,#fffdf8,#f6e8cd);border-bottom:1px solid #e7d5b8;
+}
+html[data-festive-active] #products .product-maple-layer {display:none}
+html[data-festive-active] #products .product-media > img {mix-blend-mode:multiply;padding:35px 22px 22px}
+html[data-festive-active] #products .product-media::before {
+  content:""!important;display:block!important;animation:none; position:absolute; inset:0 0 auto auto; width:100%; height:100%;
+  background:url('/assets/holiday-fir.webp') center top -4px / 100% auto no-repeat;
+  pointer-events:none; opacity:1; z-index:2; transform:none;
+}
+html[data-festive-active] #products .product-media .thumb-nav-btn {z-index:3}
+html[data-festive-active] #products .product-actions-primary-row .add-to-cart-trigger {
+  background:var(--pine)!important;color:#fff7e5!important;border-color:var(--pine)!important;
+}
+html[data-festive-active] #products .weight-pill.active {background:var(--pine)!important;color:white!important;border-color:var(--pine)!important}
+html[data-festive-active] #products .card-price-text,
+html[data-holiday-cart] #cartDrawer .cart-item-price {
+  color:var(--berry)!important;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;
+}
+html[data-festive-active] :is(.card-price-text,.cart-item-price) del {font:400 .83rem var(--font-body);color:#766752}
+html[data-festive-active] :is(.card-price-text,.cart-item-price) small {font:600 .74rem var(--font-body);color:#196047}
+html[data-festive-active] #products .product-actions-primary-row .btn-gold,
+html[data-festive-active] :is(#checkoutBtn,#checkoutSubmitBtn,#mobileStickyPayBtn,.floating-cart-checkout-btn) {
+  background:linear-gradient(115deg,#b52a3c,#831429)!important;color:#fff9ec!important;
+  border:1px solid #d68d70!important;box-shadow:0 5px 16px #81243424!important;
+}
+html[data-festive-active] footer,
+html[data-festive-active] #cartDrawer .cart-header,
+html[data-festive-active] #checkoutModalOverlay .checkout-header {
+  background:linear-gradient(115deg,#05291f,#105641)!important;
+  color:var(--porcelain);border-block:1px solid #c39551;
+}
+html[data-festive-active] footer :is(p,a,li,span) {color:#f7ecd6}
+html[data-festive-active] footer :is(h3,h4) {color:var(--champagne)}
+html[data-festive-active] :is(#cartDrawer .cart-header h3,#cartDrawer .cart-header h3 svg,#checkoutModalOverlay .checkout-header h2) {color:#fff4dd!important}
+html[data-festive-active] :is(#cartDrawer,#checkoutModalOverlay) :is(.checkout-close-btn,.cart-close-btn) {background:#fff6e6!important;color:var(--pine)!important}
+html[data-festive-active] :is(#cartDrawer,.checkout-modal,.checkout-body,.cart-footer,.cart-checkout-actions) {background:#fff9ee!important}
+html[data-festive-active] #cartDrawer .cart-item {
+  background:#fffefb;border:1px solid #eadac1;border-radius:16px;box-shadow:0 5px 18px #4823080a;
+}
+html[data-festive-active] #cartDrawer .cart-item-details {min-width:0}
+html[data-festive-active] #cartDrawer .cart-item-bottom {flex-wrap:wrap;gap:8px}
+html[data-festive-active] #cartDrawer .cart-item-title {color:var(--pine)}
+html[data-festive-active] #checkoutModalOverlay :is(.checkout-summary-card,.payment-option-card.active) {border:1px solid #ceac6d;background:#fffef9}
+html[data-festive-active] :is(#cartDiscountRow,#checkoutDiscountRow) {color:#15573b!important;gap:10px}
+.winter-note,.winter-check {background:#f7e8c8 url('/assets/holiday-fir.webp') right -6px top -7px / 138px auto no-repeat;color:#6a2030;padding:18px 48px 12px 18px;font-size:.9rem}
+.winter-note strong {font-family:var(--font-headings);font-size:1.07rem}
+html[data-festive-active] #checkoutModalOverlay .checkout-header h2::after {display:none}
+html[data-festive-active] footer {background: url('/assets/holiday-fir.webp') right top / min(40%,460px) auto no-repeat,linear-gradient(110deg,#05291f,#105641)!important}
+html[data-festive-active] #cartDrawer .cart-upsell-price del {color:#755f46;font-weight:400}
+html[data-festive-active] #cartDrawer .cart-item {animation:unwrap .26s ease-out}
+@keyframes unwrap {from{opacity:.4;transform:translateY(5px)}}
+.winter-note small {display:block;margin-top:3px;color:#573f28;line-height:1.45}
+.winter-check {border-radius:8px;margin-bottom:12px;font-weight:600}
+html:not([data-holiday-cart]) .winter-check {display:none}
+html:not([data-holiday-cart]) .winter-note small {display:none}
+html:not([data-holiday-cart]) .winter-note::after {content:" · Replaced by your code"}
+html[data-festive-active] body:is(.overflow-hidden,:has(.winter-scene),:has(.khf-consent-banner)) :is(.farm-reel-dock,.back-to-top,.mobile-floating-cart-bar,.mobile-bottom-bar) {display:none!important}
+html[data-festive-active] body .farm-reel-dock {
+  position:absolute!important;top:104px;bottom:auto!important;right:3%!important;
+}
+html[data-festive-active] .farm-reel-dock .farm-reel-video-frame {display:none}
+html[data-festive-active] .farm-reel-dock .farm-reel-compact-trigger {display:flex;min-height:42px;background:#092b20df}
+html[data-festive-active] body:has(.khf-consent-banner) .winter-scene {display:none}
+@media (min-width:761px) and (max-width:1060px) {
+  .winter-hero {padding-left:5%;min-height:560px}
+  .winter-copy {width:55%}
+  .winter-hero img {object-position:57% center}
+  .winter-hero picture::after {background:linear-gradient(90deg,#021b10 0%,#021b10c4 42%,transparent 70%)}
+  .winter-links a {font-size:13px}
+}
+@media (max-width:760px) {
+  .winter-hero {min-height:auto;display:block;padding:0 0 32px;text-align:center}
+  .winter-hero picture {display:block;position:relative;inset:auto;height:clamp(245px,78vw,365px);margin-top:64px}
+  .winter-hero img {object-position:center 47%}
+  .winter-hero picture::after {background:linear-gradient(transparent 65%,#031c10)}
+  .winter-copy {width:100%;padding:0 15px;margin-top:-12px}
+  .winter-eyebrow {justify-content:center;gap:9px;font-size:10px}
+  #home .winter-copy h1 {font-size:clamp(39px,11vw,58px)!important;margin:13px 0 15px!important}
+  .winter-desc {font-size:14px;line-height:1.55;text-wrap:balance}
+  .winter-links {justify-content:center;gap:6px 16px;margin-top:19px}
+  .winter-links a {font-size:13px;gap:8px}
+  .winter-links a:first-child {padding:12px 16px}
+  html[data-festive-active] body .farm-reel-dock {top:96px;left:12px;right:auto!important}
+  html[data-festive-active] #cartDrawer .cart-item-bottom {justify-content:space-between}
+  html[data-festive-active] #cartDrawer .cart-item-price small {display:none}
+  html[data-festive-active] #cartDrawer .cart-item-price {font-size:1rem;gap:5px}
+  html[data-festive-active] #cartDrawer .cart-item-price del {font-size:.74rem}
+  #products .winter-ribbon {font-size:.8rem}
+}
+.winter-snow,.winter-scene {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8}
+.winter-snow i {position:absolute;top:-10px;aspect-ratio:1;border-radius:50%;background:white;box-shadow:0 0 4px #ffebbe88;animation:drift linear infinite}
+.winter-snow i:nth-child(3n) {filter:blur(1px);animation-name:gust}
+@keyframes drift {0%{transform:translate3d(0,0,0)}50%{transform:translate3d(28px,51vh,0)}100%{transform:translate3d(-16px,104vh,0)}}
+@keyframes gust {to{transform:translate3d(75px,105vh,0)}}
+.winter-scene {
+  z-index:20000;pointer-events:auto;background:radial-gradient(ellipse,#155942a8,#01190fe8);
+  backdrop-filter:blur(5px);perspective:1000px;
+}
+body:has(.winter-scene) .winter-snow {z-index:20001}
+.winter-flight {width:min(94vw,820px,125dvh);position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);aspect-ratio:2.1;transform-style:preserve-3d}
+.winter-team {position:absolute;inset:0;transform-style:preserve-3d;animation:flight 2.65s both}
+.winter-team img {position:absolute;max-width:none;filter:drop-shadow(0 14px 10px #04170c44)}
+.winter-sleigh {width:44%;bottom:0;left:0}
+.winter-deer {width:39%;left:58%;bottom:16%;animation:gallop .68s ease-in-out infinite alternate}
+.winter-deer.far {left:48%;bottom:26%;animation-delay:-.45s;filter:brightness(.77)}
+.winter-team::before {content:"";position:absolute;left:38%;top:50%;width:33%;height:8%;border-bottom:2px solid #e6bb6f;border-radius:50%;transform:rotate(-9deg)}
+.winter-santa {width:27%;left:12%;bottom:27%;animation:collect 2.65s both;transform-origin:bottom center}
+.winter-jar {position:absolute;width:13%;left:43%;top:34%;aspect-ratio:1;animation:pack 2.65s both;transform-style:preserve-3d}
+.winter-jar img {width:100%}
+.winter-package {height:100%;margin:auto;position:relative;transform-style:preserve-3d;animation:jar-spin 2.65s both}
+.winter-package b {position:absolute;left:50%;height:100%;background-color:#b25804;backface-visibility:hidden;border-radius:6%}
+.winter-package.round::before,.winter-package.round::after {content:"";position:absolute;width:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse at 35% 30%,#ffe6a0,#a46305 62%,#ffdd85);transform:translateY(-50%) rotateX(90deg)}
+.winter-package.round::after {top:100%;background:#803606}
+@keyframes jar-spin {
+  28%{transform:rotateX(14deg) rotateY(-36deg) rotateZ(-15deg)}
+  46%{transform:rotateX(-8deg) rotateY(4deg)}
+  70%,100%{transform:rotateX(26deg) rotateY(58deg) rotateZ(35deg)}
+}
+.winter-team i {position:absolute;width:5px;height:5px;background:#fff9b4;border-radius:50%;box-shadow:0 0 9px 2px #ffd481;animation:glitter .8s infinite both}
+.winter-status {position:absolute;top:74%;width:100%;display:grid;justify-items:center;gap:12px;color:white;text-align:center;font-weight:600;font-size:clamp(14px,2vw,20px)}
+.winter-status button {background:#ffdf9f;color:#231609;min-height:44px;padding:10px 24px;border-radius:30px;font-size:14px;font-weight:700}
+@keyframes flight {
+  0%{transform:translate3d(-105vw,15vh,-400px) rotateZ(-10deg)}
+  29%,71%{transform:translate3d(0,0,0)}
+  100%{transform:translate3d(115vw,-55vh,-520px) rotateZ(-18deg)}
+}
+@keyframes gallop {from{transform:translateY(2%) rotate(-3deg)}to{transform:translateY(-5%) rotate(4deg)}}
+@keyframes collect {
+  0%,23%,76%,100%{transform:translateZ(-2px);clip-path:inset(0 0 29% 0)}
+  42%,49%{transform:translate3d(25%,7%,48px) rotate(7deg)}
+  61%,66%{transform:translate3d(-26%,-16%,42px) rotateY(180deg)}
+}
+@keyframes pack {
+  0%,27%{opacity:0;transform:translate3d(var(--from-x,0),var(--from-y,0),0)}
+  31%{opacity:1;transform:translate3d(var(--from-x,0),var(--from-y,0),0)}
+  45%,49%{transform:translate3d(-45%,-30%,52px)}
+  61%{transform:translate3d(-300%,-205%,50px) scale(.76);opacity:1}
+  69%,100%{transform:translate3d(-300%,-35%,-12px) scale(.28);opacity:0}
+}
+@keyframes glitter {from{opacity:0}40%{opacity:1}to{transform:translate3d(-85px,38px,50px) scale(.1);opacity:0}}
+@media (prefers-reduced-motion:reduce) {
+  html[data-festive-active] #cartDrawer .cart-item {animation:none}
+  .winter-snow,.winter-scene {display:none}
+  .winter-links a:hover {transform:none}
+}

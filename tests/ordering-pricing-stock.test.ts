@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock, createCashfreeOrderMock } = vi.hoisted(() => ({
   prismaMock: {
@@ -89,7 +89,10 @@ function makeCheckoutBody(overrides: Record<string, any> = {}) {
 }
 
 describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00+05:30'));
     vi.clearAllMocks();
     prismaMock.productInventory.findMany.mockResolvedValue([
       { id: 'p1', stockStatus: 'IN_STOCK', canPreorder: true },
@@ -115,6 +118,36 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
     }));
     prismaMock.order.update.mockResolvedValue({ id: 'ord_db_1' });
     prismaMock.customerSession.create.mockResolvedValue({ token: 'sess_tok_new_1' });
+  });
+
+  it.each([
+    ['ONLINE', undefined, 1528],
+    ['cod', 'FESTIVE10', 764],
+    ['ONLINE', 'KHF-OFF', 1613],
+  ] as const)('prices holiday %s orders with a single offer (%s)', async (paymentMethod, couponCode, amount) => {
+    vi.setSystemTime(new Date('2026-12-26T12:00:00+05:30'));
+    createCashfreeOrderMock.mockResolvedValue({ order_id: 'holiday', payment_session_id: 'test', cf_order_id: 'test' });
+    const req = new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
+      method: 'POST',
+      body: JSON.stringify(makeCheckoutBody({ paymentMethod, couponCode })),
+    });
+    const res = await createOrderPost(req);
+    expect(res.status).toBe(200);
+    expect(createCashfreeOrderMock).toHaveBeenCalledWith(expect.objectContaining({ orderAmount: amount }));
+  });
+
+  it.each([
+    ['2026-12-26', 'INVALID-CODE'],
+    ['2027-01-04', 'FESTIVE10'],
+  ])('asks the shopper to review a stale offer on %s instead of charging full price', async (day, couponCode) => {
+    vi.setSystemTime(new Date(day + 'T00:00:00+05:30'));
+    const req = new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
+      method: 'POST',
+      body: JSON.stringify(makeCheckoutBody({ couponCode })),
+    });
+    expect((await createOrderPost(req)).status).toBe(409);
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+    expect(createCashfreeOrderMock).not.toHaveBeenCalled();
   });
 
   it('rejects OUT_OF_STOCK and non-preorderable RESTOCKING_SOON items', async () => {

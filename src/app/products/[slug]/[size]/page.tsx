@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import ProductGallery from './ProductGallery';
+import { SeasonalPrice } from '@/components/SeasonalPrice';
 import { PRODUCTS } from '@/lib/products';
 import { notFound } from 'next/navigation';
 import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
@@ -68,7 +69,7 @@ export default async function ProductPage({ params }: Props) {
                 </a>
               ))}
             </div>
-            <p className="mb-2 text-4xl font-bold text-[#805b18]">₹{offer.price}</p>
+            <p className="mb-2 text-4xl font-bold text-[#805b18]"><SeasonalPrice price={offer.price} /></p>
             <p className="mb-4 text-sm text-[#655b4d]">Delivery charges calculated at checkout.</p>
             <p className={'mb-5 font-semibold ' + (available ? 'text-green-800' : 'text-[#855c25]')}>
               {inventoryUnavailable ? 'Availability temporarily unavailable. Please try again shortly.' : available ? 'In stock' : 'Currently out of stock'}

@@ -71,8 +71,16 @@ function initKamadhenuApp() {
       now < Date.parse(document.documentElement.dataset.festiveEnd || '');
   };
   let currentCoupon = festiveActive() ? festiveCode : null;
+  const holidaySaving = price => Math.round(price * Number(document.documentElement.dataset.festivePercent) / 100);
+  const jarPrice = (price, saving = holidaySaving(price)) => festiveActive()
+    ? `<del>₹${price}</del> ₹${price - saving} <small>Save ₹${saving}</small>`
+    : `₹${price}`;
   const playFestiveCartScene = (product, onComplete) => {
-    try { return festiveActive() && window.KHFFestive?.collect(product, onComplete) === true; }
+    try {
+      return festiveActive() && window.KHFFestive?.collect({
+        ...product, image: getOptimizedProductMedia(product.image, true)
+      }, onComplete) === true;
+    }
     catch (_) { return false; } // Visual effects must never block shopping.
   };
   let isCheckoutSubmitting = false;
@@ -734,7 +742,7 @@ function initKamadhenuApp() {
     if (isMobile && hasItems && !isDrawerOpen) {
       const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
       const subtotalEl = document.getElementById('floatingCartSubtotal');
-      if (subtotalEl) subtotalEl.textContent = `₹${subtotal}`;
+      if (subtotalEl) subtotalEl.textContent = `₹${subtotal - calculateCouponDiscount(cart, currentCoupon).discount}`;
       floatingBar.style.display = 'flex';
       document.body.classList.add('has-floating-cart');
       const toastEl = document.getElementById('socialProofToast');
@@ -833,6 +841,9 @@ function initKamadhenuApp() {
      Shopping Cart Operations & Rendering
      ========================================================================== */
   const renderCart = () => {
+    if (festiveActive() && (!currentCoupon || !calculateCouponDiscount(cart, currentCoupon).valid)) currentCoupon = festiveCode;
+    if (currentCoupon === festiveCode && !festiveActive()) currentCoupon = null;
+    document.documentElement.toggleAttribute('data-holiday-cart', festiveActive() && currentCoupon === festiveCode);
     if (!cartItemsContainer) return;
     cartItemsContainer.innerHTML = '';
 
@@ -877,7 +888,12 @@ function initKamadhenuApp() {
     checkoutBtn.removeAttribute('disabled');
 
     // Populate items
+    let runningSubtotal = 0;
     cart.forEach((item, index) => {
+      // Allocate the single rounded order discount across lines, including the last rupee.
+      const linePrice = item.price * item.qty;
+      const saving = holidaySaving(runningSubtotal + linePrice) - holidaySaving(runningSubtotal);
+      runningSubtotal += linePrice;
       const itemRow = document.createElement('div');
       itemRow.className = 'cart-item';
       itemRow.innerHTML = `
@@ -896,7 +912,7 @@ function initKamadhenuApp() {
             <p class="cart-item-meta">Size: ${escapeHtml(item.size)}</p>
           </div>
           <div class="cart-item-bottom">
-            <span class="cart-item-price">₹${item.price * item.qty}</span>
+            <span class="cart-item-price">${currentCoupon === festiveCode ? jarPrice(linePrice, saving) : '₹' + linePrice}</span>
             <div class="cart-item-qty">
               <button class="qty-btn dec-qty-cart" data-index="${index}" title="Decrease quantity">-</button>
               <input type="text" class="qty-input" value="${item.qty}" readonly>
@@ -979,7 +995,7 @@ function initKamadhenuApp() {
             <div class="cart-upsell-info">
               <div class="cart-upsell-badge">🎯 Unlock Free Delivery</div>
               <div class="cart-upsell-title">${recName} <span class="cart-upsell-size">(${recSize})</span></div>
-              <div class="cart-upsell-price">₹${recPrice}</div>
+              <div class="cart-upsell-price">${currentCoupon === festiveCode ? jarPrice(recPrice) : '₹' + recPrice}</div>
             </div>
             <button type="button" class="btn-cart-upsell-add" data-id="${recId}" data-size="${recSize}">
               + Add
@@ -1007,7 +1023,6 @@ function initKamadhenuApp() {
     }
 
     // Coupon Calculations (single shared calculator)
-    if (currentCoupon === festiveCode && !festiveActive()) currentCoupon = null;
     const couponCalc = calculateCouponDiscount(cart, currentCoupon);
     const discount = couponCalc.discount;
     const cartDiscountLabelEl = document.getElementById('cartDiscountLabel');
@@ -1019,6 +1034,7 @@ function initKamadhenuApp() {
         const codeData = validCoupons[currentCoupon];
         const tag = codeData.type === 'percent' ? `${codeData.value}% OFF` : `₹${codeData.value} OFF`;
         cartDiscountLabelEl.innerHTML = `Discount (${escapeHtml(currentCoupon)} · ${tag}) <button type="button" id="removeCouponBtn" class="remove-coupon-btn" aria-label="Remove applied coupon">Remove</button>`;
+        if (currentCoupon === festiveCode) cartDiscountLabelEl.textContent = 'Holiday savings · ' + tag;
         const removeBtn = document.getElementById('removeCouponBtn');
         if (removeBtn) {
           removeBtn.onclick = () => {
@@ -1297,7 +1313,7 @@ function initKamadhenuApp() {
       sessionStorage.setItem('khf_referral_code', cleanRef);
       if (couponInput && !couponInput.value) {
         couponInput.value = cleanRef;
-        if (cart.length > 0 && applyCouponBtn) {
+        if (cart.length > 0 && applyCouponBtn && !festiveActive()) {
           setTimeout(() => applyCouponBtn.click(), 600);
         }
       }
@@ -2225,8 +2241,8 @@ function initKamadhenuApp() {
 
           <div class="price-qty-row">
             <div class="price-display">
-              <span class="price-label">Net Price</span>
-              <h4 class="card-price-text">₹${sizePrice}</h4>
+              <span class="price-label">${festiveActive() ? 'Holiday price' : 'Net Price'}</span>
+              <h4 class="card-price-text">${jarPrice(sizePrice)}</h4>
               <span class="delivery-notice">${(() => {
                 try {
                   const sp = localStorage.getItem('kamadhenu_user_pincode');
@@ -2374,7 +2390,7 @@ function initKamadhenuApp() {
           selectedSize = pill.dataset.size;
           if (event.isTrusted) measureStore('view_item', [{ id: product.id, size: selectedSize, qty: 1 }]);
           if (priceText) {
-            priceText.textContent = `₹${product.prices[selectedSize]}`;
+            priceText.innerHTML = jarPrice(product.prices[selectedSize]);
             if (window.innerWidth > 768) {
               priceText.classList.remove('price-pop');
               void priceText.offsetWidth;
@@ -2399,11 +2415,11 @@ function initKamadhenuApp() {
           
           // 1. Add item to cart and defer drawer slide into next frame so tap feedback never stutters
           const added = addItemToCart(product.id, selectedSize, 1, false);
-          const festiveAnimated = added && playFestiveCartScene(product, openCart);
+          const festiveAnimated = added && playFestiveCartScene({ ...product, size: selectedSize, source: productCard.querySelector('.product-media > img') }, openCart);
           if (!festiveAnimated) requestAnimationFrame(() => openCart());
 
           // Existing celebration is the fallback when the festive scene is unavailable.
-          if (added && !festiveAnimated && window.CartCelebration) {
+          if (added && !festiveActive() && !festiveAnimated && window.CartCelebration) {
             window.CartCelebration.trigger(addToCartBtn, product, e, isFirstItem);
           }
           
@@ -2801,7 +2817,7 @@ ${points}
             const el = document.getElementById(id);
             if (el && typeof val === 'string' && val) el.value = val;
           });
-          if (draft.couponCode) {
+          if (draft.couponCode && !festiveActive()) {
             currentCoupon = draft.couponCode === festiveCode && !festiveActive() ? null : draft.couponCode;
           }
           if (draft.paymentMethod) {
@@ -3480,6 +3496,12 @@ ${points}
       if (!activeRetryOrder) {
         try { activeRetryOrder = JSON.parse(localStorage.getItem(CHECKOUT_DRAFT_KEY) || '{}')?.activeRetryOrder || null; } catch {}
       }
+      if (currentCoupon === festiveCode && !festiveActive()) {
+        renderCart();
+        renderCheckoutSummary();
+        showCheckoutError('The holiday offer has ended. Review the updated total before continuing.');
+        return;
+      }
       isCheckoutSubmitting = true;
       showCheckoutError(null);
 
@@ -3546,7 +3568,6 @@ ${points}
         return;
       }
 
-      if (currentCoupon === festiveCode && !festiveActive()) { currentCoupon = null; renderCart(); renderCheckoutSummary(); }
       cart = sanitizeCart(cart);
       if (cart.length === 0) {
         isCheckoutSubmitting = false;
@@ -4387,10 +4408,10 @@ ${points}
 
       const isFirstItem = cart.length === 0;
       const added = addItemToCart(pid, size, 1, false);
-      const festiveAnimated = added && playFestiveCartScene(productDatabase[pid], openCart);
+      const festiveAnimated = added && playFestiveCartScene({ ...productDatabase[pid], size, source: btn }, openCart);
       if (!festiveAnimated) openCart();
 
-      if (added && !festiveAnimated && window.CartCelebration && productDatabase[pid]) {
+      if (added && !festiveActive() && !festiveAnimated && window.CartCelebration && productDatabase[pid]) {
         window.CartCelebration.trigger(btn, productDatabase[pid], e, isFirstItem);
       }
 
@@ -5217,6 +5238,15 @@ ${points}
     renderProductCards();
     renderCart();
     initializeTestimonials();
+    window.addEventListener('khf:season-change', () => {
+      renderProductCards();
+      renderCart();
+      renderCheckoutSummary();
+      updateMobileFloatingCart();
+      if (checkoutModalOverlay?.classList.contains('active')) {
+        showCheckoutError('The seasonal offer changed. Please review your updated total.');
+      }
+    });
     initializeUpcomingGallery();
     checkCustomerSession();
     syncRealtimeStock();
@@ -5250,7 +5280,8 @@ ${points}
               return;
             }
             lines.forEach(line => { productDatabase[line.id].stockStatus = 'IN_STOCK'; addItemToCart(line.id, line.size, line.qty, false); });
-            openCart();
+            const first = lines[0];
+            if (lines.length > 1 || !playFestiveCartScene({ ...productDatabase[first.id], size: first.size }, openCart)) openCart();
           }).catch(() => showToast('Unable to check stock. Please add your jars from the shop.', 'error'));
         }
       }

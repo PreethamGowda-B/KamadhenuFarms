@@ -47,15 +47,17 @@ export function FloatingFarmReel() {
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1200px), (max-height: 640px), (prefers-reduced-motion: reduce)');
-    const sync = () => setIsCompactScreen(media.matches || window.scrollY > 320);
+    const sync = () => setIsCompactScreen(!!document.documentElement.dataset.festiveActive || media.matches || window.scrollY > 320);
     const syncVisibility = () => setIsPageVisible(document.visibilityState === 'visible');
     sync();
     syncVisibility();
     media.addEventListener('change', sync);
+    window.addEventListener('khf:season-change', sync);
     window.addEventListener('scroll', sync, { passive: true });
     document.addEventListener('visibilitychange', syncVisibility);
     return () => {
       media.removeEventListener('change', sync);
+      window.removeEventListener('khf:season-change', sync);
       window.removeEventListener('scroll', sync);
       document.removeEventListener('visibilitychange', syncVisibility);
     };

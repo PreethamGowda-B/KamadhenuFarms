@@ -4,6 +4,7 @@ import { createCashfreeOrder, getCashfreeConfig } from '@/lib/cashfree';
 import { calculateShippingCharge } from '@/lib/shipping';
 import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
+import { checkoutCoupon, FESTIVE_SEASON, isFestiveSeasonActive } from '@/lib/festive-season';
 import { isBangaloreDelivery } from '@/lib/location';
 import { allocateNextOrderNumber } from '@/lib/orderNumber';
 import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
@@ -213,10 +214,11 @@ export async function POST(req: NextRequest) {
     // recalculate server-side. Parallelize independent read-only validation.
     const preparationStartedAt = performance.now();
     const verifiedShippingQuote = verifyShippingQuote(shippingQuote, cleanPincode, validatedItems, subtotal);
+    const offer = checkoutCoupon(couponCode);
     const [shippingResult, validation, existingSession] = await Promise.all([
       verifiedShippingQuote ?? calculateShippingCharge(cleanPincode, validatedItems, subtotal),
-      couponCode && typeof couponCode === 'string'
-        ? validateDiscountOrReferralCode(couponCode, subtotal, validatedItems, cleanMobile, cleanEmail)
+      offer
+        ? validateDiscountOrReferralCode(offer, subtotal, validatedItems, cleanMobile, cleanEmail)
         : Promise.resolve(null),
       getCustomerSessionFromRequest(req),
     ]);
@@ -233,6 +235,12 @@ export async function POST(req: NextRequest) {
     }
 
     const shippingFee = shippingResult.shippingFee;
+    if (offer === FESTIVE_SEASON.code && !validation?.valid) {
+      return NextResponse.json({ success: false, message: 'The holiday offer has ended. Refresh your cart to review the new total.' }, { status: 409 });
+    }
+    if (offer && !validation?.valid && isFestiveSeasonActive()) {
+      return NextResponse.json({ success: false, message: 'That code is no longer valid. Remove it in your cart to restore the holiday discount.' }, { status: 409 });
+    }
 
     // 3. Calculate Authoritative Discount using ONLY validated items & server subtotal
     let discount = 0;

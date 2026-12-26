@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const {
   prismaMock,
@@ -100,6 +100,9 @@ describe('Dual-Customer Concurrency, Notification Isolation, Unassigned-Shop BOL
   });
 
   it('isolates two simultaneous customer orders without mixing items, totals, COD advance math, or customers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00+05:30'));
+    onTestFinished(() => { vi.useRealTimers(); });
     prismaMock.productInventory.findMany.mockResolvedValue([
       { id: 'p1', stockStatus: 'IN_STOCK', canPreorder: false },
       { id: 'p2', stockStatus: 'IN_STOCK', canPreorder: false },
