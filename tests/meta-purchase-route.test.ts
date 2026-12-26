@@ -99,3 +99,19 @@ describe('Meta purchase endpoint', () => {
     expect(mocks.release).toHaveBeenCalledTimes(1);
   });
 });
+
+it('logs fixed reasons and numeric provider errors, never private payloads', async () => {
+  const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    await POST(request('khf_meta_marketing_consent_v1=allow'));
+    expect(info).toHaveBeenCalledWith('[meta-purchase]', {sent:false,status:200,reason:'meta_browser_identifier_missing'});
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      error:{code:190,error_subcode:463,message:'secret response with private-token and private@example.com'}
+    }), {status:400}));
+    expect((await POST(request())).status).toBe(502);
+    expect(warn).toHaveBeenCalledWith('[meta-purchase] provider_rejected',{status:400,code:190,subcode:463});
+    expect(info).toHaveBeenCalledWith('[meta-purchase]',{sent:false,status:502,reason:'meta_delivery_failed'});
+    expect(JSON.stringify([info.mock.calls,warn.mock.calls])).not.toMatch(/private|owner|internal-order-id|KHF-ORD|fake-test-secret/);
+  } finally { info.mockRestore(); warn.mockRestore(); }
+});
