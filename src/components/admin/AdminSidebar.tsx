@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   ChevronRight,
   FileText,
+  Star,
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -80,6 +81,13 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       icon: FileText,
       active: pathname.startsWith('/admin/invoices') || pathname.startsWith('/invoices'),
       badge: 'PDF',
+    },
+    {
+      label: 'Product Reviews',
+      sub: 'Verified Purchase Feedback',
+      href: '/admin/product-reviews',
+      icon: Star,
+      active: pathname.startsWith('/admin/product-reviews'),
     },
     {
       label: 'Customer Directory',

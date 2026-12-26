@@ -5,6 +5,8 @@ import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
 import { merchantProductSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
 import BuyButton from './BuyButton';
+import ProductReviews from '@/components/ProductReviews';
+import { readProductReviews, type ProductReviewData } from '@/lib/product-reviews';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,7 +38,9 @@ export default async function ProductPage({ params }: Props) {
   }
   const offer = offers.find((o) => o.slug === slug && o.size === size) ?? base;
   const available = !inventoryUnavailable && offer.availability === 'in_stock';
-  const structured = merchantProductSchema(offer, available);
+  let reviewData: ProductReviewData | null = null;
+  try { reviewData = await readProductReviews(offer.productId, offer.size); } catch { /* Store remains available if reviews are temporarily unavailable. */ }
+  const structured = merchantProductSchema(offer, available, reviewData);
   return (
     <main className="min-h-screen bg-[#faf6ed] text-[#29241c]">
       {!inventoryUnavailable && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(structured) }} />}
@@ -75,6 +79,7 @@ export default async function ProductPage({ params }: Props) {
             <a href="/#products" className="mt-5 inline-block text-sm font-semibold text-[#805b18] underline">Explore our other products</a>
           </section>
         </div>
+        <ProductReviews data={reviewData} productId={offer.productId} size={offer.size} />
       </div>
       <footer className="mx-auto flex max-w-6xl flex-wrap gap-5 border-t border-[#e8ddc4] px-5 py-6 text-sm text-[#6c604b]">
         <a href="/#contact">Contact our farm</a><a href="/shipping-policy">Shipping policy</a><a href="/refund-policy">Refund policy</a><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a>

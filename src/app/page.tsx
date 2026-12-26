@@ -15,6 +15,9 @@ export default function RootHomePage() {
     if (bodyMatch && bodyMatch[1]) {
       htmlContent = bodyMatch[1];
     }
+    // Keep review entry points with the shopper's own orders and the footer.
+    htmlContent = htmlContent.replace('<div class="orders-items-container" id="customerOrdersContainer">', '<a href="/product-reviews" class="btn btn-outline" style="margin: 8px 16px; display: inline-flex;">Review your delivered purchases</a><div class="orders-items-container" id="customerOrdersContainer">');
+    htmlContent = htmlContent.replace('<a href="/shipping-policy">Shipping Policy</a>', '<a href="/shipping-policy">Shipping Policy</a> <a href="/product-reviews">Product reviews</a>');
     // Strip any nested <script> tags to prevent duplicate script execution
     htmlContent = htmlContent.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   } catch (e) {
@@ -48,6 +51,7 @@ export default function RootHomePage() {
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
       <script src="/script.js?v=mobile-checkout-resume-analytics-1" defer />
       <script src="/merchant-shop-link.js?v=1" defer />
+      <script src="/product-review-links.js?v=1" defer />
     </>
   );
 }

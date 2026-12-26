@@ -1,4 +1,5 @@
 import { MERCHANT_BRAND, MERCHANT_ORIGIN, type MerchantOffer } from './merchant-catalog';
+import type { ProductReviewData } from './product-reviews';
 import { FREE_SHIPPING_THRESHOLD, OUTSIDE_STATE_SUBSIDIZED_FEE } from './shipping';
 
 const CONTEXT = 'https://schema.org';
@@ -36,11 +37,20 @@ export function merchantOrganizationSchema() {
   };
 }
 
-export function merchantProductSchema(offer: MerchantOffer, available: boolean) {
+export function merchantProductSchema(offer: MerchantOffer, available: boolean, data?: ProductReviewData | null) {
   return {
     '@context': CONTEXT, '@type': 'Product', name: offer.title,
     description: offer.description, image: offer.imageLink, sku: offer.id, size: offer.size,
     brand: { '@type': 'Brand', name: offer.brand },
+    ...(data && data.count > 0 && data.average !== null ? {
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: data.average, reviewCount: data.count, bestRating: 5, worstRating: 1 },
+      ...(data.reviews.some(r => r.author !== 'Verified customer') ? {
+        review: data.reviews.filter(r => r.author !== 'Verified customer').map(r => ({
+          '@type': 'Review', author: { '@type': 'Person', name: r.author }, datePublished: r.date.slice(0, 10),
+          reviewBody: r.comment, reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+        })),
+      } : {}),
+    } : {}),
     offers: {
       '@type': 'Offer', url: offer.link, priceCurrency: 'INR', price: offer.price.toFixed(2),
       availability: CONTEXT + '/' + (available ? 'InStock' : 'OutOfStock'),

@@ -486,6 +486,7 @@ model Customer {
   referralUsagesAsReferred ReferralUsage[]   @relation("ReferredCustomerUsages")
   referralOffers           ReferralOffer[]   @relation("ReferrerCustomerOffers")
   sessions                 CustomerSession[]
+  productReviews           ProductReview[]
   deviceTokens             DeviceToken[]
   createdAt                DateTime   @default(now())
   updatedAt                DateTime   @updatedAt
@@ -593,6 +594,7 @@ model OrderItem {
   unitPrice            Float
   totalPrice           Float
   weightKg             Float    @default(0.5)
+  productReviews       ProductReview[]
 
   @@index([orderId])
 }
@@ -913,3 +915,23 @@ model InvoiceItem {
 }
 
 
+model ProductReview {
+  id          String    @id @default(cuid())
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  productId   String
+  size        String
+  author      String
+  rating      Int
+  comment     String
+  photo       Bytes?
+  status      String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([customerId, productId, size])
+  @@index([productId, size, status, createdAt])
+  @@index([status, createdAt])
+}

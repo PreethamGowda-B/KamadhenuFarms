@@ -7,6 +7,9 @@ import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEA
 import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
 
 import ConsentChoice from './ConsentChoice';
+import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import './StoreConsent.css';
+import { applyOptionalConsent } from '@/lib/optional-consent';
 import { META_CONSENT_KEY } from '../lib/meta-pixel';
 import { activateMeta, persistMarketingChoice, suspendMeta, trackMetaStoreEvent } from '../lib/meta-pixel-browser';
 
@@ -24,9 +27,11 @@ const RESTRICTED_AD_CONSENT = {
 } as const;
 
 function persistConsent(choice: 'allow' | 'deny') {
-  document.cookie = choice === 'allow'
-    ? ANALYTICS_CONSENT_COOKIE + '=allow; Max-Age=31536000; Path=/; Secure; SameSite=Lax'
-    : ANALYTICS_CONSENT_COOKIE + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+  try {
+    document.cookie = choice === 'allow'
+      ? ANALYTICS_CONSENT_COOKIE + '=allow; Max-Age=31536000; Path=/; Secure; SameSite=Lax'
+      : ANALYTICS_CONSENT_COOKIE + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+  } catch { /* Browser blocks cookie storage; server-side tracking stays off. */ }
   if (choice === 'deny') {
     try { localStorage.removeItem(ANALYTICS_CONTEXT_KEY); } catch {}
   }
@@ -54,12 +59,12 @@ function disableAnalytics(w: AnalyticsWindow, revoke: boolean) {
   if (revoke && w.gtag) {
     w.gtag('consent', 'update', { ...RESTRICTED_AD_CONSENT, analytics_storage: 'denied' });
     // Remove this site's GA cookies when analytics consent is withdrawn.
-    for (const cookie of document.cookie.split(';')) {
+    try { for (const cookie of document.cookie.split(';')) {
       const name = cookie.split('=')[0]?.trim();
       if (name !== '_ga' && !name?.startsWith('_ga_')) continue;
       document.cookie = `${name}=; Max-Age=0; path=/; Secure; SameSite=Lax`;
       document.cookie = `${name}=; Max-Age=0; path=/; domain=.kamadhenuhoneyfarms.in; Secure; SameSite=Lax`;
-    }
+    } } catch { /* Storage may be blocked. */ }
   }
 }
 
@@ -71,6 +76,7 @@ export default function StoreAnalytics() {
   const [marketing, setMarketing] = useState<Choice>('unset');
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [marketingError, setMarketingError] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(false);
   const lastPage = useRef<string | null>(null);
   const configured = useRef(false);
 
@@ -160,6 +166,13 @@ export default function StoreAnalytics() {
     w.khfTrackStoreEvent = track;
     const refresh = () => { try { activateMeta(); } catch {} };
     const onStorage = (event: StorageEvent) => {
+      if (event.key === ANALYTICS_CHOICE_KEY || event.key === null) {
+        try {
+          const analytics = localStorage.getItem(ANALYTICS_CHOICE_KEY);
+          setChoice(analytics === 'allow' || analytics === 'deny' ? analytics : 'unset');
+          if (analytics !== 'allow') disableAnalytics(window as AnalyticsWindow, true);
+        } catch { disableAnalytics(window as AnalyticsWindow, true); setChoice('unset'); }
+      }
       if (event.key !== META_CONSENT_KEY && event.key !== null) return;
       try {
         const value = localStorage.getItem(META_CONSENT_KEY);
@@ -185,25 +198,33 @@ export default function StoreAnalytics() {
 
   function chooseMarketing(value: 'allow' | 'deny') {
     const saved = persistMarketingChoice(value);
-    setMarketingError(!saved);
-    setMarketing(saved ? value : 'unset');
+    setMarketingError(!saved && value === 'allow');
+    setMarketing(value === 'deny' ? 'deny' : saved ? value : 'unset');
     // Retry activation even if Allow was already selected and the SDK failed to load.
     if (saved && value === 'allow') { try { activateMeta(); } catch {} }
   }
 
+  function acceptOptional() {
+    applyOptionalConsent('allow', choose, chooseMarketing);
+    setPreferencesOpen(false);
+  }
+
   function declineOptional() {
-    choose('deny');
-    chooseMarketing('deny');
+    applyOptionalConsent('deny', choose, chooseMarketing);
     setPreferencesOpen(false);
   }
 
   function choose(value: 'allow' | 'deny') {
     if (value === 'deny') disableAnalytics(window as AnalyticsWindow, true);
-    try { localStorage.setItem(ANALYTICS_CHOICE_KEY, value); } catch { /* session only */ }
-    setChoice(value);
+    let saved = false;
+    try { localStorage.setItem(ANALYTICS_CHOICE_KEY, value); saved = localStorage.getItem(ANALYTICS_CHOICE_KEY) === value; } catch { /* Fail closed. */ }
+    setAnalyticsError(!saved && value === 'allow');
+    if (!saved && value === 'allow') disableAnalytics(window as AnalyticsWindow, true);
+    setChoice(value === 'deny' ? 'deny' : saved ? value : 'unset');
   }
 
   if (!page) return null;
+  const needsChoice = choice === 'unset' || marketing === 'unset';
   return (
     <>
       <div className="bg-[#faf6ed] text-center px-4 py-2">
@@ -211,24 +232,29 @@ export default function StoreAnalytics() {
           Privacy preferences
         </button>
       </div>
-      {(choice === 'unset' || marketing === 'unset' || preferencesOpen) && (
-        <aside aria-label="Optional analytics and advertising" className="fixed bottom-3 left-3 z-[9998] w-[calc(100%-3.5rem)] max-w-sm max-h-[50vh] overflow-y-auto rounded-xl border border-[#e2d2b4] bg-white p-4 text-[#29241c] shadow-xl sm:bottom-5 sm:left-5">
-          <h2 className="text-sm font-semibold">Help us improve your shopping experience</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#62594a]">Optional analytics measure product views, cart activity, WhatsApp clicks and completed purchases using pseudonymous order data. You can shop without allowing analytics. <a href="/privacy" className="underline">Privacy policy</a></p>
-          <ConsentChoice kind="analytics" value={choice} onChoose={choose} />
-          <h3 className="mt-3 text-sm font-semibold">Optional Facebook and Instagram advertising</h3>
-          <p className="text-xs leading-relaxed text-[#62594a]">With your separate permission, Meta measures store visits, product interest, carts and paid orders using browser identifiers and purchase information. Your choice does not affect checkout.</p>
-          <ConsentChoice kind="advertising" value={marketing} onChoose={chooseMarketing} />
-          {marketingError && <p role="alert" className="mt-2 text-xs font-semibold text-red-800">Unable to save your advertising preference. Advertising is paused on this page. Please check your browser storage settings and try again.</p>}
-          {choice === 'unset' || marketing === 'unset' ? (
-            <p className="mt-3 text-xs text-[#62594a]">Choose Allow or Decline for each option to close this panel. The choices are independent.</p>
-          ) : null}
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={declineOptional} className="text-xs underline underline-offset-2 text-[#62594a]">Decline all optional tracking</button>
-            {preferencesOpen && choice !== 'unset' && marketing !== 'unset' && (
-              <button type="button" onClick={() => setPreferencesOpen(false)} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Done</button>
-            )}
+      {(needsChoice || preferencesOpen) && (
+        <aside aria-label="Cookie preferences" className="khf-consent-banner" data-expanded={preferencesOpen ? 'true' : 'false'}>
+          <div className="khf-consent-heading">
+            <div className="khf-consent-icon"><ShieldCheck size={17} strokeWidth={1.7} /></div>
+            <div>
+              <h2>Your privacy matters</h2>
+              <p className="khf-consent-caption">Kamadhenu Honey Farms</p>
+            </div>
           </div>
+          <p className="khf-consent-description">We use optional Google Analytics and Meta advertising cookies to improve your shopping experience and measure ads. You can shop without them. <a href="/privacy">Privacy policy</a></p>
+          {preferencesOpen && (
+            <div className="khf-consent-options">
+              <div><h3>Essential</h3><p>Required for cart, secure checkout and account access.</p><span className="khf-consent-essential">Always active</span></div>
+              <div><h3>Analytics</h3><p>Measures shop visits, product interest, carts and purchases.</p><ConsentChoice kind="analytics" value={choice} onChoose={choose}/></div>
+              <div><h3>Advertising</h3><p>Measures Facebook and Instagram advertising using browser and purchase information.</p><ConsentChoice kind="advertising" value={marketing} onChoose={chooseMarketing}/></div>
+            </div>
+          )}
+          {(marketingError || analyticsError) && <p role="alert" className="khf-consent-error">Your browser could not save an optional preference. Tracking remains paused for that preference.</p>}
+          <div className="khf-consent-actions">
+            <button type="button" onClick={declineOptional} className="khf-consent-decline">Decline all</button>
+            <button type="button" onClick={acceptOptional} className="khf-consent-accept">Accept all</button>
+          </div>
+          <button type="button" className="khf-consent-settings" onClick={() => setPreferencesOpen(!preferencesOpen)}><SlidersHorizontal size={13}/>{preferencesOpen ? (needsChoice ? 'Back to quick choices' : 'Done') : 'Manage preferences'}</button>
         </aside>
       )}
     </>
