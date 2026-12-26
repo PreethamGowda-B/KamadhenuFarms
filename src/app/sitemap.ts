@@ -9,9 +9,11 @@ const PUBLIC_PATHS = [
   '/privacy',
   '/terms',
   '/careers',
+  '/experience',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (process.env.VERCEL_ENV === 'preview') return [];
   const productPaths = merchantOffers([])
     .filter((offer) => !offer.pendingPhotoReview)
     .map((offer) => offer.path);

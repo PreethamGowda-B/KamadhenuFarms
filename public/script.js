@@ -5197,6 +5197,40 @@ ${points}
     checkCustomerSession();
     syncRealtimeStock();
     initSocialProofToasts();
+    // Consume a shopper's explicit basket choice exactly once. Shared URLs never add items.
+    const premiumParams = new URLSearchParams(window.location.search);
+    if (premiumParams.get('premiumAccount') === '1') {
+      premiumParams.delete('premiumAccount');
+      history.replaceState(null, '', window.location.pathname + (premiumParams.size ? '?' + premiumParams : '') + window.location.hash);
+      openOrders();
+    }
+    if (premiumParams.get('premiumBasket') === '1') {
+      premiumParams.delete('premiumBasket');
+      history.replaceState(null, '', window.location.pathname + (premiumParams.size ? '?' + premiumParams : '') + window.location.hash);
+      let intent = null;
+      try {
+        const stored = sessionStorage.getItem('khf_premium_basket');
+        sessionStorage.removeItem('khf_premium_basket');
+        intent = JSON.parse(stored || 'null');
+      } catch {}
+      if (intent && Number.isFinite(intent.createdAt) && Date.now() - intent.createdAt >= 0 && Date.now() - intent.createdAt < 120000 && Array.isArray(intent.items) && intent.items.length > 0 && intent.items.length <= 12) {
+        const lines = intent.items;
+        const valid = lines.every(line => line && typeof line.id === 'string' && Object.prototype.hasOwnProperty.call(productDatabase, line.id) && typeof line.size === 'string' && Number.isFinite(productDatabase[line.id].prices[line.size]) && Number.isSafeInteger(line.qty) && line.qty >= 1 && line.qty <= 12);
+        if (valid) {
+          fetch('/api/premium?view=stock', { cache: 'no-store' }).then(res => {
+            if (!res.ok) throw new Error('Inventory unavailable');
+            return res.json();
+          }).then(data => {
+            if (!data.success || !Array.isArray(data.available) || !lines.every(line => data.available.includes(line.id + '-' + line.size))) {
+              showToast('Some selected honey is unavailable. Please review the shop.', 'error');
+              return;
+            }
+            lines.forEach(line => { productDatabase[line.id].stockStatus = 'IN_STOCK'; addItemToCart(line.id, line.size, line.qty, false); });
+            openCart();
+          }).catch(() => showToast('Unable to check stock. Please add your jars from the shop.', 'error'));
+        }
+      }
+    }
 
     // Deep-link scroll handling for shared products (e.g. #product-p1, #products, #our-honey)
     const handleDeepLinkHash = () => {

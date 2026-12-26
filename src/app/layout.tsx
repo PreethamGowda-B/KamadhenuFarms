@@ -29,6 +29,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  ...(process.env.VERCEL_ENV === 'preview' ? { robots: { index: false, follow: false } } : {}),
   metadataBase: new URL('https://www.kamadhenuhoneyfarms.in'),
   title: 'Kamadhenu Honey Farms | Pure Raw Honey Bangalore',
   description: 'Buy Pure Raw Honey in Bangalore direct from beekeepers at Kamadhenu Honey Farms. Try our flagship Pure Raw Honey and Dry Fruits Honey.',
@@ -85,8 +86,8 @@ export default function RootLayout({
     <html lang="en" className={`scroll-smooth ${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-white" suppressHydrationWarning>
         {children}
-        <Analytics />
-        <Suspense fallback={null}><StoreAnalytics /></Suspense>
+        {process.env.VERCEL_ENV !== 'preview' && <Analytics />}
+        <Suspense fallback={null}><StoreAnalytics preview={process.env.VERCEL_ENV === 'preview'} /></Suspense>
       </body>
     </html>
   );

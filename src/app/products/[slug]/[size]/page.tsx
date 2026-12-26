@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import ProductGallery from './ProductGallery';
+import { PRODUCTS } from '@/lib/products';
 import { notFound } from 'next/navigation';
 import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
@@ -53,9 +54,7 @@ export default async function ProductPage({ params }: Props) {
       <div className="mx-auto max-w-6xl px-5 py-8 sm:py-12">
         <nav aria-label="Breadcrumb" className="mb-6 text-sm text-[#6c604b]"><a href="/">Home</a> / <a href="/#products">Honey</a> / {offer.title}</nav>
         <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
-          <div className="overflow-hidden rounded-3xl border border-[#e8ddc4] bg-white">
-            <Image src={offer.imagePath} alt={offer.title} width={800} height={800} unoptimized priority className="aspect-square w-full object-contain" />
-          </div>
+          <ProductGallery key={offer.id} images={offer.pendingPhotoReview ? [offer.imagePath] : [...new Set([offer.imagePath, ...(PRODUCTS[offer.productId]?.images || []).map(src=>'/'+src.replace(/^\/+/,''))])]} title={offer.title} />
           <section className="rounded-3xl border border-[#e8ddc4] bg-white p-6 sm:p-9">
             <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#805b18]">{offer.brand}</p>
             <h1 className="mb-4 text-3xl font-bold sm:text-4xl" style={{fontFamily:'var(--font-playfair), Georgia, serif'}}>{offer.title}</h1>
@@ -76,6 +75,12 @@ export default async function ProductPage({ params }: Props) {
             </p>
             {available ? <BuyButton productId={offer.productId} size={offer.size} /> : <button disabled className="w-full rounded-xl bg-[#e8e2d7] px-6 py-4 font-semibold text-[#62594a]">Currently unavailable</button>}
             <p className="mt-4 text-sm text-[#655b4d]">Secure online payment via Cashfree. Free delivery in Karnataka on cart subtotals of ₹999 or more; ₹99 outside Karnataka for qualifying orders.</p>
+            <div className="mt-6 grid gap-3 border-t border-[#e8ddc4] pt-5 sm:grid-cols-2">
+              <a href="/experience?view=guide" className="rounded-xl border border-[#e8ddc4] p-3 text-sm font-semibold text-[#805b18]">Compare honey sizes →</a>
+              <a href="/experience?view=gift" className="rounded-xl border border-[#e8ddc4] p-3 text-sm font-semibold text-[#805b18]">Build a honey gift →</a>
+              <a href="/experience?view=trace" className="rounded-xl border border-[#e8ddc4] p-3 text-sm font-semibold text-[#805b18]">Trace your jar →</a>
+              <a href="/experience?view=delivery" className="rounded-xl border border-[#e8ddc4] p-3 text-sm font-semibold text-[#805b18]">Explore delivery plans →</a>
+            </div>
             <a href="/#products" className="mt-5 inline-block text-sm font-semibold text-[#805b18] underline">Explore our other products</a>
           </section>
         </div>

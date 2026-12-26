@@ -97,6 +97,13 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       active: pathname.startsWith('/admin/customers') || pathname.startsWith('/customers'),
     },
     {
+      label: 'Honey Experience',
+      sub: 'Batch QR & Delivery Plans',
+      href: '/admin/honey-experience',
+      icon: ShieldCheck,
+      active: pathname.startsWith('/admin/honey-experience'),
+    },
+    {
       label: 'Referrals & Offers',
       sub: 'Discounts & Reward Codes',
       href: '/admin/referrals',

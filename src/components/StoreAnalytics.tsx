@@ -68,7 +68,7 @@ function disableAnalytics(w: AnalyticsWindow, revoke: boolean) {
   }
 }
 
-export default function StoreAnalytics() {
+export default function StoreAnalytics({ preview = false }: { preview?: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const [origin, setOrigin] = useState('');
@@ -82,6 +82,15 @@ export default function StoreAnalytics() {
 
   useEffect(() => {
     setOrigin(window.location.origin);
+    if (preview) {
+      try {
+        const a = sessionStorage.getItem('khf_preview_analytics');
+        const m = sessionStorage.getItem('khf_preview_marketing');
+        if (a === 'allow' || a === 'deny') setChoice(a);
+        if (m === 'allow' || m === 'deny') setMarketing(m);
+      } catch {}
+      return;
+    }
     try {
       const savedMarketing = localStorage.getItem(META_CONSENT_KEY);
       if (savedMarketing === 'allow' || savedMarketing === 'deny') setMarketing(savedMarketing);
@@ -90,13 +99,13 @@ export default function StoreAnalytics() {
       else if (localStorage.getItem(PREVIOUS_ANALYTICS_CHOICE_KEY) === 'deny') setChoice('deny');
       // Old permission covered page views only. Request fresh affirmative choice for ecommerce analytics.
     } catch { /* No persistent storage: wait for a session choice. */ }
-  }, []);
+  }, [preview]);
 
-  const page = analyticsPage(origin, pathname);
+  const page = analyticsPage(preview && origin ? 'https://www.kamadhenuhoneyfarms.in' : origin, pathname);
   const pageLocation = page?.page_location;
   const pageTitle = page?.page_title;
   useEffect(() => {
-    if (!origin) return;
+    if (!origin || preview) return;
     const w = window as AnalyticsWindow;
     if (choice !== 'allow' || !pageLocation || !pageTitle) {
       disableAnalytics(w, choice === 'deny');
@@ -154,10 +163,11 @@ export default function StoreAnalytics() {
       if (w.khfTrackGaEvent === track) delete w.khfTrackGaEvent;
       document.removeEventListener('click', onWhatsApp, true);
     };
-  }, [origin, choice, pathname, pageLocation, pageTitle]);
+  }, [origin, choice, pathname, pageLocation, pageTitle, preview]);
 
   // Shared public storefront hook; Meta consent is independent of GA consent.
   useEffect(() => {
+    if (preview) return;
     const w = window as AnalyticsWindow;
     const track = (name: string, items?: unknown) => {
       try { w.khfTrackGaEvent?.(name, items); } catch {}
@@ -190,13 +200,15 @@ export default function StoreAnalytics() {
       window.removeEventListener('popstate', refresh);
       suspendMeta();
     };
-  }, []);
+  }, [preview]);
 
   useEffect(() => {
+    if (preview) return;
     try { if (marketing === 'allow') activateMeta(); else suspendMeta(); } catch {}
-  }, [marketing, pathname, search]);
+  }, [marketing, pathname, search, preview]);
 
   function chooseMarketing(value: 'allow' | 'deny') {
+    if (preview) { try { sessionStorage.setItem('khf_preview_marketing', value); } catch {} setMarketing(value); return; }
     const saved = persistMarketingChoice(value);
     setMarketingError(!saved && value === 'allow');
     setMarketing(value === 'deny' ? 'deny' : saved ? value : 'unset');
@@ -215,6 +227,7 @@ export default function StoreAnalytics() {
   }
 
   function choose(value: 'allow' | 'deny') {
+    if (preview) { try { sessionStorage.setItem('khf_preview_analytics', value); } catch {} setChoice(value); return; }
     if (value === 'deny') disableAnalytics(window as AnalyticsWindow, true);
     let saved = false;
     try { localStorage.setItem(ANALYTICS_CHOICE_KEY, value); saved = localStorage.getItem(ANALYTICS_CHOICE_KEY) === value; } catch { /* Fail closed. */ }
