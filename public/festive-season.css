@@ -142,6 +142,7 @@ html:not([data-holiday-cart]) .winter-note::after {content:" · Replaced by your
 html[data-festive-active] body:is(.overflow-hidden,:has(.winter-scene),:has(.khf-consent-banner)) :is(.farm-reel-dock,.back-to-top,.mobile-floating-cart-bar,.mobile-bottom-bar) {display:none!important}
 html[data-festive-active] body .farm-reel-dock {
   position:absolute!important;top:104px;bottom:auto!important;right:3%!important;
+  transform:none!important;width:max-content;
 }
 html[data-festive-active] .farm-reel-dock .farm-reel-video-frame {display:none}
 html[data-festive-active] .farm-reel-dock .farm-reel-compact-trigger {display:flex;min-height:42px;background:#092b20df}
@@ -149,7 +150,8 @@ html[data-festive-active] body:has(.khf-consent-banner) .winter-scene {display:n
 @media (min-width:761px) and (max-width:1060px) {
   .winter-hero {padding-left:5%;min-height:560px}
   .winter-copy {width:55%}
-  .winter-hero img {object-position:57% center}
+  .winter-hero img {object-position:67% center}
+  html[data-festive-active] body .farm-reel-dock {right:41%!important;top:92px}
   .winter-hero picture::after {background:linear-gradient(90deg,#021b10 0%,#021b10c4 42%,transparent 70%)}
   .winter-links a {font-size:13px}
 }
