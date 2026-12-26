@@ -6,6 +6,7 @@ import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEA
 
 import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
 
+import ConsentChoice from './ConsentChoice';
 import { META_CONSENT_KEY } from '../lib/meta-pixel';
 import { activateMeta, persistMarketingChoice, suspendMeta, trackMetaStoreEvent } from '../lib/meta-pixel-browser';
 
@@ -69,6 +70,7 @@ export default function StoreAnalytics() {
   const [choice, setChoice] = useState<Choice>('unset');
   const [marketing, setMarketing] = useState<Choice>('unset');
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [marketingError, setMarketingError] = useState(false);
   const lastPage = useRef<string | null>(null);
   const configured = useRef(false);
 
@@ -182,21 +184,23 @@ export default function StoreAnalytics() {
   }, [marketing, pathname, search]);
 
   function chooseMarketing(value: 'allow' | 'deny') {
-    persistMarketingChoice(value);
-    setMarketing(value);
-    setPreferencesOpen(false);
+    const saved = persistMarketingChoice(value);
+    setMarketingError(!saved);
+    setMarketing(saved ? value : 'unset');
+    // Retry activation even if Allow was already selected and the SDK failed to load.
+    if (saved && value === 'allow') { try { activateMeta(); } catch {} }
   }
 
   function declineOptional() {
     choose('deny');
     chooseMarketing('deny');
+    setPreferencesOpen(false);
   }
 
   function choose(value: 'allow' | 'deny') {
     if (value === 'deny') disableAnalytics(window as AnalyticsWindow, true);
     try { localStorage.setItem(ANALYTICS_CHOICE_KEY, value); } catch { /* session only */ }
     setChoice(value);
-    setPreferencesOpen(false);
   }
 
   if (!page) return null;
@@ -211,17 +215,20 @@ export default function StoreAnalytics() {
         <aside aria-label="Optional analytics and advertising" className="fixed bottom-3 left-3 z-[9998] w-[calc(100%-3.5rem)] max-w-sm max-h-[50vh] overflow-y-auto rounded-xl border border-[#e2d2b4] bg-white p-4 text-[#29241c] shadow-xl sm:bottom-5 sm:left-5">
           <h2 className="text-sm font-semibold">Help us improve your shopping experience</h2>
           <p className="mt-1 text-xs leading-relaxed text-[#62594a]">Optional analytics measure product views, cart activity, WhatsApp clicks and completed purchases using pseudonymous order data. You can shop without allowing analytics. <a href="/privacy" className="underline">Privacy policy</a></p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" aria-pressed={choice === 'allow'} onClick={() => choose('allow')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Allow analytics</button>
-            <button type="button" aria-pressed={choice === 'deny'} onClick={() => choose('deny')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Decline analytics</button>
-          </div>
+          <ConsentChoice kind="analytics" value={choice} onChoose={choose} />
           <h3 className="mt-3 text-sm font-semibold">Optional Facebook and Instagram advertising</h3>
           <p className="text-xs leading-relaxed text-[#62594a]">With your separate permission, Meta measures store visits, product interest, carts and paid orders using browser identifiers and purchase information. Your choice does not affect checkout.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" aria-pressed={marketing === 'allow'} onClick={() => chooseMarketing('allow')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Allow advertising</button>
-            <button type="button" aria-pressed={marketing === 'deny'} onClick={() => chooseMarketing('deny')} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Decline advertising</button>
+          <ConsentChoice kind="advertising" value={marketing} onChoose={chooseMarketing} />
+          {marketingError && <p role="alert" className="mt-2 text-xs font-semibold text-red-800">Unable to save your advertising preference. Advertising is paused on this page. Please check your browser storage settings and try again.</p>}
+          {choice === 'unset' || marketing === 'unset' ? (
+            <p className="mt-3 text-xs text-[#62594a]">Choose Allow or Decline for each option to close this panel. The choices are independent.</p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={declineOptional} className="text-xs underline underline-offset-2 text-[#62594a]">Decline all optional tracking</button>
+            {preferencesOpen && choice !== 'unset' && marketing !== 'unset' && (
+              <button type="button" onClick={() => setPreferencesOpen(false)} className="rounded-lg border border-[#947238] px-3 py-2 text-xs font-semibold text-[#68491c]">Done</button>
+            )}
           </div>
-          <button type="button" onClick={declineOptional} className="mt-3 text-xs underline underline-offset-2 text-[#62594a]">Decline all optional tracking</button>
         </aside>
       )}
     </>

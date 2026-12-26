@@ -71,3 +71,18 @@ it('drops queued events if the visitor withdraws marketing consent', async()=>{
   m.activateMeta();
   expect(w.fbq?.queue.filter(x=>x[2]==='AddToCart')).toHaveLength(0);
 });
+it('reports a successful saved preference independently of GA', async()=>{
+  const m=await import('../src/lib/meta-pixel-browser');
+  expect(m.persistMarketingChoice('allow')).toBe(true);
+  expect(m.marketingAllowed()).toBe(true);
+  expect(m.persistMarketingChoice('deny')).toBe(true);
+  expect(m.marketingAllowed()).toBe(false);
+});
+it('fails closed when the browser cannot save advertising consent', async()=>{
+  const m=await import('../src/lib/meta-pixel-browser');
+  vi.stubGlobal('localStorage',{getItem:()=>null,setItem:()=>{throw Error('storage blocked')}});
+  expect(m.persistMarketingChoice('allow')).toBe(false);
+  m.activateMeta();
+  expect(append).not.toHaveBeenCalled();
+  expect(m.marketingAllowed()).toBe(false);
+});

@@ -11,25 +11,36 @@ let active = false;
 let lastPage = '';
 let loading = false;
 let sdkReady = false;
+let consentStorageFailed = false;
 type StorePayload = NonNullable<ReturnType<typeof metaStoreEvent>>;
 let pendingEvents: Array<{ page: string; event: StorePayload }> = [];
 
 export function marketingAllowed() {
-  try { return localStorage.getItem(META_CONSENT_KEY) === 'allow'; } catch { return false; }
+  try { return !consentStorageFailed && localStorage.getItem(META_CONSENT_KEY) === 'allow'; } catch { return false; }
 }
 
 export function persistMarketingChoice(choice: 'allow' | 'deny') {
-  try { localStorage.setItem(META_CONSENT_KEY, choice); } catch { if (choice === 'allow') return; }
-  document.cookie = META_CONSENT_COOKIE + (choice === 'allow'
-    ? '=allow; Max-Age=31536000; Path=/; Secure; SameSite=Lax'
-    : '=; Max-Age=0; Path=/; Secure; SameSite=Lax');
-  if (choice === 'deny') {
+  let saved = false;
+  try {
+    localStorage.setItem(META_CONSENT_KEY, choice);
+    saved = localStorage.getItem(META_CONSENT_KEY) === choice;
+  } catch { /* Browser storage unavailable. Fail closed. */ }
+  consentStorageFailed = !saved;
+  try {
+    document.cookie = META_CONSENT_COOKIE + (choice === 'allow' && saved
+      ? '=allow; Max-Age=31536000; Path=/; Secure; SameSite=Lax'
+      : '=; Max-Age=0; Path=/; Secure; SameSite=Lax');
+  } catch { /* Server-side consent is unavailable when cookies are blocked. */ }
+  if (choice === 'deny' || !saved) {
     suspendMeta();
     for (const name of ['_fbp', '_fbc']) {
-      document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
-      document.cookie = name + '=; Max-Age=0; Path=/; Domain=.kamadhenuhoneyfarms.in; Secure; SameSite=Lax';
+      try {
+        document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+        document.cookie = name + '=; Max-Age=0; Path=/; Domain=.kamadhenuhoneyfarms.in; Secure; SameSite=Lax';
+      } catch {}
     }
   }
+  return saved;
 }
 
 function eligible() { return marketingAllowed() && safeMetaUrl(location.href, document.referrer); }
