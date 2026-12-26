@@ -300,39 +300,13 @@
        Hero Section
        ========================================================================== -->
   <section class="hero" id="home">
-    <div class="mobile-hero-art" aria-hidden="true">
-      <picture>
-        <source media="(max-width: 768px)" srcset="assets/mobile-honey-forest.jpg?v=20261211_v2">
-        <img src="assets/hero_honey.jpg" alt="" width="941" height="1671" fetchpriority="high" decoding="async">
-      </picture>
-    </div>
     <div class="container hero-grid">
       <div class="depth-particles"></div>
       <!-- Hero Text left -->
       <div class="hero-content reveal reveal-fade-up">
-        <div class="hero-label" style="display: flex; align-items: center; margin-bottom: 18px; color: var(--primary-gold);">
-          <span class="badge-luxury">
-            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" style="width: 16px; height: 16px; flex-shrink: 0;">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-.778.099-1.533.284-2.253" />
-            </svg>
-            <span>Direct From Our Bee Boxes</span>
-          </span>
-        </div>
-        <div class="hero-subtitle">Premium Farm Fresh Honey</div>
-        <h1 class="gold-foil-text">PURE NATURAL<br><span>RAW HONEY</span></h1>
-        <p class="hero-desc">Pure Raw Honey. Straight from our bee colonies to your family's table. Taste honest honey retaining natural enzymes and nutrients.</p>
-
-        <div class="mobile-hero-assurances" aria-label="Honey quality assurances">
-          <div class="mobile-hero-assurance">
-            <span class="mobile-hero-assurance-icon" aria-hidden="true">⌁</span>
-            <span><strong>100%</strong> Natural</span>
-          </div>
-          <div class="mobile-hero-assurance">
-            <span class="mobile-hero-assurance-icon" aria-hidden="true">✓</span>
-            <span><strong>No Added</strong> Sugar</span>
-          </div>
-        </div>
-        
+        <div class="editorial-origin"><span aria-hidden="true"></span> TAVEREKERE, BENGALURU · EST. 2016</div>
+        <h1 class="editorial-title">Pure honey,<br><span>from our hives.</span></h1>
+        <p class="hero-desc">Raw, unheated honey from our own bee boxes. Carefully harvested at our farm and delivered straight to your table.</p>
         <div class="hero-buttons">
           <a href="https://wa.me/919980114675?text=Hi%20Kamadhenu%20Honey%20Farms%2C%20I%20would%20like%20to%20know%20more%20about%20your%20pure%20raw%20honey!" class="btn btn-gold">
             <svg fill="currentColor" style="width:18px; height:18px; margin-right: 8px;" viewBox="0 0 24 24">
@@ -341,20 +315,16 @@
             Order on WhatsApp
           </a>
           <a href="#products" class="btn btn-glass" style="color: var(--luxury-charcoal); border-color: rgba(46,46,46,0.15)">
-            <span class="mobile-shop-label">Shop Products</span>
+            <span class="mobile-shop-label">Shop the harvest <span aria-hidden="true">↗</span></span>
           </a>
         </div>
 
-        <p class="mobile-shop-hint" id="mobileShopHint" role="status">
-          <span aria-hidden="true">↓</span> Scroll down to view products &amp; order online
-        </p>
-
-        <div class="mobile-hero-provenance" aria-label="Direct from our bee boxes">
-          <span aria-hidden="true">🐝</span>
-          <span>Direct From Our Bee Boxes</span>
-        </div>
-
+        <div class="editorial-qualities"><span>Unheated</span><span>No added sugar</span><span>Direct from the farm</span></div>
       </div>
+      <a class="editorial-mobile-photo" href="#products" aria-label="Shop Kamadhenu pure raw honey">
+        <img src="/assets/opt/raw_honey_banner.webp" alt="Kamadhenu Honey Farms pure raw honey" fetchpriority="high" decoding="async">
+        <span>From our own bee boxes <span aria-hidden="true">↗</span></span>
+      </a>
 
       <!-- Hero Media right (Interactive Secret Honey Treasure Flip Card) -->
       <div class="hero-media reveal reveal-fade-right" id="heroTreasureMedia" style="transition-delay: 0.2s;">
@@ -368,15 +338,16 @@
               tabindex="0"
               aria-expanded="false"
               aria-controls="treasureCardBack"
-              aria-label="Kamadhenu Raw Honey Pouring. Tap or click to reveal Secret Honey Treasure 5% off code."
+              aria-label="Kamadhenu pure raw honey. Reveal the Secret Honey Treasure 5% off code."
             >
-              <img src="assets/hero_honey.jpg" alt="Kamadhenu Raw Honey Pouring" fetchpriority="high" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+              <img src="/assets/opt/raw_honey_banner.webp" alt="Kamadhenu Honey Farms pure raw honey" fetchpriority="high" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
               <div class="media-placeholder">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3" />
                 </svg>
                 <span>Kamadhenu Honey Farms</span>
               </div>
+              <span class="editorial-reward-label"><span>From our own bee boxes</span><strong>Reveal farm reward <span aria-hidden="true">↗</span></strong></span>
             </div>
 
             <!-- Back Face: Revealed 5% OFF + KHF-OFF (Luxury Heritage Design) -->
@@ -565,6 +536,270 @@
           </svg>
           Bangalore Based Farm
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="products" id="products">
+    <div class="container">
+      <div class="products-header reveal reveal-fade-up">
+        <h2>The honey collection.</h2>
+        <p class="editorial-collection-description">Choose your favourite harvest, select a jar size, and order direct from the farm.</p>
+        
+        <!-- Search & Category Filters -->
+        <div class="shop-controls">
+          <div class="search-box">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="text" id="productSearch" placeholder="Search our honey collection...">
+          </div>
+          <div class="filter-tabs">
+            <button class="filter-tab active" data-filter="all">All Honey</button>
+            <button class="filter-tab" data-filter="raw">Raw Varieties</button>
+            <button class="filter-tab" data-filter="infused">Premium Infusions</button>
+            <button class="filter-tab" data-filter="honeycomb">Raw Honeycomb</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instant Pincode Delivery Estimator -->
+      <div class="pincode-estimator-card reveal reveal-fade-up" id="pincodeEstimatorCard">
+        <div class="estimator-header">
+          <div class="estimator-icon-box">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+            </svg>
+          </div>
+          <div class="estimator-text">
+            <h4>Check Delivery Speed to Your Doorstep</h4>
+            <p>Dispatched directly from our apiary in Taverekere, Bangalore South</p>
+          </div>
+        </div>
+
+        <div class="estimator-action-group">
+          <div class="estimator-input-wrapper">
+            <input type="text" id="estimatorPincodeInput" placeholder="Enter 6-digit Pincode" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="postal-code">
+            <button type="button" class="btn btn-gold" id="btnCheckPincode">Check Speed</button>
+          </div>
+        </div>
+
+        <div class="estimator-result-box" id="estimatorResultBox" style="display: none;"></div>
+      </div>
+
+      <!-- Reactive Product Grid -->
+      <div class="products-grid" id="productGrid">
+        <!-- Rendered Dynamically via script.js to support sizes and wishlist states -->
+      </div>
+
+      <!-- ==========================================================================
+           Heavy Premium Flagship Launch Advertisement Banner
+           ========================================================================== -->
+      <div class="announcement-marquee-wrapper heavy-premium-launch" aria-label="New products flagship launch">
+        <!-- Static / Sticky Launch Tag -->
+        <div class="launch-sticky-tag">
+          <span class="pulsing-gold-dot"></span>
+          <span class="launch-tag-icon">✨</span>
+          <div class="launch-tag-text">
+            <span class="launch-tag-title">NEW ARRIVALS</span>
+            <span class="launch-tag-sub">FLAGSHIP LAUNCH</span>
+          </div>
+        </div>
+
+        <!-- Scrolling Marquee Stream -->
+        <div class="marquee-track">
+          <!-- Marquee Group 1 -->
+          <div class="marquee-group">
+            <!-- Product Item 1: Honeycomb Jar -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🍯</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Bee-Crafted Honeycomb in Glass Jar</span>
+                  <span class="launch-item-badge new">NEW INVENT</span>
+                </div>
+                <span class="launch-item-desc">Built Naturally by Bees Inside Jar · 500g · ₹749</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 2: Honeycomb Box -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🐝</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Raw Virgin Honeycomb Box</span>
+                  <span class="launch-item-badge fresh">100% RAW</span>
+                </div>
+                <span class="launch-item-desc">Pure Edible Hexagonal Wax · 500g · ₹1,199</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 3: Dry Fruits Honey -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">👑</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Royal Dry Fruits Honey</span>
+                  <span class="launch-item-badge deluxe">DELUXE</span>
+                </div>
+                <span class="launch-item-desc">Almonds, Cashews, Pistachios & Walnuts · From ₹449</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 4: Pure Raw Honey -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🌿</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Pure Raw Honey</span>
+                  <span class="launch-item-badge organic">PURE APIARY</span>
+                </div>
+                <span class="launch-item-desc">Raw, Unheated Honey · From ₹250</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Perk / Offer -->
+            <div class="marquee-segment launch-item-card perk-card">
+              <span class="launch-item-icon">🚚</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Delivery Offer</span>
+                  <span class="launch-item-badge offer">LIMITED OFFER</span>
+                </div>
+                <span class="launch-item-desc">₹999+ subtotal: Free Karnataka delivery · ₹99 outside Karnataka</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+          </div>
+
+          <!-- Marquee Group 2 (Exact Duplicate for Infinite Seamless Loop) -->
+          <div class="marquee-group" aria-hidden="true">
+            <!-- Product Item 1: Honeycomb Jar -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🍯</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Bee-Crafted Honeycomb in Glass Jar</span>
+                  <span class="launch-item-badge new">NEW INVENT</span>
+                </div>
+                <span class="launch-item-desc">Built Naturally by Bees Inside Jar · 500g · ₹749</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 2: Honeycomb Box -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🐝</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Raw Virgin Honeycomb Box</span>
+                  <span class="launch-item-badge fresh">100% RAW</span>
+                </div>
+                <span class="launch-item-desc">Pure Edible Hexagonal Wax · 500g · ₹1,199</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 3: Dry Fruits Honey -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">👑</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Royal Dry Fruits Honey</span>
+                  <span class="launch-item-badge deluxe">DELUXE</span>
+                </div>
+                <span class="launch-item-desc">Almonds, Cashews, Pistachios & Walnuts · From ₹449</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Product Item 4: Pure Raw Honey -->
+            <div class="marquee-segment launch-item-card">
+              <span class="launch-item-icon">🌿</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Pure Raw Honey</span>
+                  <span class="launch-item-badge organic">PURE APIARY</span>
+                </div>
+                <span class="launch-item-desc">Raw, Unheated Honey · From ₹250</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+
+            <!-- Perk / Offer -->
+            <div class="marquee-segment launch-item-card perk-card">
+              <span class="launch-item-icon">🚚</span>
+              <div class="launch-item-details">
+                <div class="launch-item-title-row">
+                  <span class="launch-item-name">Delivery Offer</span>
+                  <span class="launch-item-badge offer">LIMITED OFFER</span>
+                </div>
+                <span class="launch-item-desc">₹999+ subtotal: Free Karnataka delivery · ₹99 outside Karnataka</span>
+              </div>
+            </div>
+
+            <span class="marquee-diamond">✦</span>
+          </div>
+        </div>
+
+        <!-- Sticky Right CTA Button -->
+        <a href="#products" class="launch-sticky-cta" onclick="document.querySelector('.filter-tab[data-filter=\'honeycomb\']')?.click();">
+          <span>Explore</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Bulk Orders / Wholesale Banner -->
+      <div class="bulk-order-banner reveal reveal-fade-up" style="margin-top: 24px; padding: 22px 28px; background: linear-gradient(135deg, rgba(216,166,79,0.12), rgba(28,26,24,0.04)); border: 1px solid rgba(216,166,79,0.35); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+        <div class="bulk-banner-text" style="max-width: 650px;">
+          <span style="display: inline-block; font-size: 0.75rem; font-weight: 700; color: var(--dark-gold); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px;">Direct Farm Apiary Supply</span>
+          <h4 style="margin: 0; font-family: var(--font-display); font-size: 1.25rem; color: #1c1a18; font-weight: 700;">Bulk Orders / Wholesale Pricing</h4>
+          <p style="margin: 6px 0 0 0; font-size: 0.88rem; color: #555; line-height: 1.5;">Ordering in bulk quantities (10kg+, corporate gifting, retail or ayurvedic preparations)? Connect with us on WhatsApp for negotiated wholesale pricing and direct apiary supply.</p>
+        </div>
+        <a href="https://wa.me/919980114675?text=Hello%20Kamadhenu%20Honey%20Farms%2C%20I%20am%20interested%20in%20placing%20a%20bulk%2Fwholesale%20honey%20order.%20Please%20share%20your%20bulk%20pricing%20and%20details." target="_blank" rel="noopener noreferrer" class="btn btn-gold" id="bulkOrderEnquiryBtn" style="padding: 12px 24px; font-size: 0.92rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(216,166,79,0.25);">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.244 8.477 3.513 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.501-5.734-1.453L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.623-1.023-5.09-2.885-6.956C16.63 2.029 14.162.999 11.536.999c-5.438 0-9.863 4.372-9.867 9.802-.001 1.767.487 3.491 1.415 5.011L2.091 22.09l6.556-1.714z" />
+          </svg>
+          Bulk Enquiry on WhatsApp
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="editorial-discovery" aria-labelledby="editorial-farm-title">
+    <div class="container">
+      <div class="editorial-farm-grid">
+        <div class="editorial-farm-image">
+          <img src="/assets/farm_purity.jpg" alt="Kamadhenu Honey Farms apiary in Taverekere" loading="lazy" decoding="async">
+        </div>
+        <div class="editorial-farm-story">
+          <p class="editorial-kicker">OUR FARM · TAVEREKERE</p>
+          <h2 id="editorial-farm-title">Every jar has<br><em>a journey.</em></h2>
+          <p>Meet the people, the bees and the care that go into every harvest. Explore how honey travels from our apiary to your home.</p>
+          <a class="editorial-farm-link" href="#about">Discover our farm <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="editorial-experience-grid" aria-label="Explore the honey experience">
+        <a href="/experience?view=guide"><span class="editorial-tile-label">TASTE</span><h3>Find your honey</h3><span class="editorial-tile-arrow" aria-hidden="true">↗</span></a>
+        <a href="/experience?view=gift"><span class="editorial-tile-label">GIFT</span><h3>Build a gift</h3><span class="editorial-tile-arrow" aria-hidden="true">↗</span></a>
+        <a href="/experience?view=trace"><span class="editorial-tile-label">ORIGIN</span><h3>Trace your jar</h3><span class="editorial-tile-arrow" aria-hidden="true">↗</span></a>
+        <a href="/experience?view=club"><span class="editorial-tile-label">REWARDS</span><h3>Honey Club</h3><span class="editorial-tile-arrow" aria-hidden="true">↗</span></a>
       </div>
     </div>
   </section>
@@ -929,247 +1164,7 @@
   <!-- ==========================================================================
        Featured Products Section (E-Commerce Suite)
        ========================================================================== -->
-  <section class="products" id="products">
-    <div class="container">
-      <!-- ==========================================================================
-           Heavy Premium Flagship Launch Advertisement Banner
-           ========================================================================== -->
-      <div class="announcement-marquee-wrapper heavy-premium-launch" aria-label="New products flagship launch">
-        <!-- Static / Sticky Launch Tag -->
-        <div class="launch-sticky-tag">
-          <span class="pulsing-gold-dot"></span>
-          <span class="launch-tag-icon">✨</span>
-          <div class="launch-tag-text">
-            <span class="launch-tag-title">NEW ARRIVALS</span>
-            <span class="launch-tag-sub">FLAGSHIP LAUNCH</span>
-          </div>
-        </div>
 
-        <!-- Scrolling Marquee Stream -->
-        <div class="marquee-track">
-          <!-- Marquee Group 1 -->
-          <div class="marquee-group">
-            <!-- Product Item 1: Honeycomb Jar -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🍯</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Bee-Crafted Honeycomb in Glass Jar</span>
-                  <span class="launch-item-badge new">NEW INVENT</span>
-                </div>
-                <span class="launch-item-desc">Built Naturally by Bees Inside Jar · 500g · ₹749</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 2: Honeycomb Box -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🐝</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Raw Virgin Honeycomb Box</span>
-                  <span class="launch-item-badge fresh">100% RAW</span>
-                </div>
-                <span class="launch-item-desc">Pure Edible Hexagonal Wax · 500g · ₹1,199</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 3: Dry Fruits Honey -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">👑</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Royal Dry Fruits Honey</span>
-                  <span class="launch-item-badge deluxe">DELUXE</span>
-                </div>
-                <span class="launch-item-desc">Almonds, Cashews, Pistachios & Walnuts · From ₹449</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 4: Pure Raw Honey -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🌿</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Pure Raw Honey</span>
-                  <span class="launch-item-badge organic">PURE APIARY</span>
-                </div>
-                <span class="launch-item-desc">Raw, Unheated Honey · From ₹250</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Perk / Offer -->
-            <div class="marquee-segment launch-item-card perk-card">
-              <span class="launch-item-icon">🚚</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Delivery Offer</span>
-                  <span class="launch-item-badge offer">LIMITED OFFER</span>
-                </div>
-                <span class="launch-item-desc">₹999+ subtotal: Free Karnataka delivery · ₹99 outside Karnataka</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-          </div>
-
-          <!-- Marquee Group 2 (Exact Duplicate for Infinite Seamless Loop) -->
-          <div class="marquee-group" aria-hidden="true">
-            <!-- Product Item 1: Honeycomb Jar -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🍯</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Bee-Crafted Honeycomb in Glass Jar</span>
-                  <span class="launch-item-badge new">NEW INVENT</span>
-                </div>
-                <span class="launch-item-desc">Built Naturally by Bees Inside Jar · 500g · ₹749</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 2: Honeycomb Box -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🐝</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Raw Virgin Honeycomb Box</span>
-                  <span class="launch-item-badge fresh">100% RAW</span>
-                </div>
-                <span class="launch-item-desc">Pure Edible Hexagonal Wax · 500g · ₹1,199</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 3: Dry Fruits Honey -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">👑</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Royal Dry Fruits Honey</span>
-                  <span class="launch-item-badge deluxe">DELUXE</span>
-                </div>
-                <span class="launch-item-desc">Almonds, Cashews, Pistachios & Walnuts · From ₹449</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Product Item 4: Pure Raw Honey -->
-            <div class="marquee-segment launch-item-card">
-              <span class="launch-item-icon">🌿</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Pure Raw Honey</span>
-                  <span class="launch-item-badge organic">PURE APIARY</span>
-                </div>
-                <span class="launch-item-desc">Raw, Unheated Honey · From ₹250</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-
-            <!-- Perk / Offer -->
-            <div class="marquee-segment launch-item-card perk-card">
-              <span class="launch-item-icon">🚚</span>
-              <div class="launch-item-details">
-                <div class="launch-item-title-row">
-                  <span class="launch-item-name">Delivery Offer</span>
-                  <span class="launch-item-badge offer">LIMITED OFFER</span>
-                </div>
-                <span class="launch-item-desc">₹999+ subtotal: Free Karnataka delivery · ₹99 outside Karnataka</span>
-              </div>
-            </div>
-
-            <span class="marquee-diamond">✦</span>
-          </div>
-        </div>
-
-        <!-- Sticky Right CTA Button -->
-        <a href="#products" class="launch-sticky-cta" onclick="document.querySelector('.filter-tab[data-filter=\'honeycomb\']')?.click();">
-          <span>Explore</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-          </svg>
-        </a>
-      </div>
-
-      <div class="products-header reveal reveal-fade-up">
-        <span class="section-subtitle">Farm Honey Collection</span>
-        <h2>Our Premium Honey Collection</h2>
-        
-        <!-- Search & Category Filters -->
-        <div class="shop-controls">
-          <div class="search-box">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input type="text" id="productSearch" placeholder="Search our honey collection...">
-          </div>
-          <div class="filter-tabs">
-            <button class="filter-tab active" data-filter="all">All Honey</button>
-            <button class="filter-tab" data-filter="raw">Raw Varieties</button>
-            <button class="filter-tab" data-filter="infused">Premium Infusions</button>
-            <button class="filter-tab" data-filter="honeycomb">Raw Honeycomb</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Instant Pincode Delivery Estimator -->
-      <div class="pincode-estimator-card reveal reveal-fade-up" id="pincodeEstimatorCard">
-        <div class="estimator-header">
-          <div class="estimator-icon-box">
-            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-            </svg>
-          </div>
-          <div class="estimator-text">
-            <h4>Check Delivery Speed to Your Doorstep</h4>
-            <p>Dispatched directly from our apiary in Taverekere, Bangalore South</p>
-          </div>
-        </div>
-
-        <div class="estimator-action-group">
-          <div class="estimator-input-wrapper">
-            <input type="text" id="estimatorPincodeInput" placeholder="Enter 6-digit Pincode" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="postal-code">
-            <button type="button" class="btn btn-gold" id="btnCheckPincode">Check Speed</button>
-          </div>
-        </div>
-
-        <div class="estimator-result-box" id="estimatorResultBox" style="display: none;"></div>
-      </div>
-
-      <!-- Reactive Product Grid -->
-      <div class="products-grid" id="productGrid">
-        <!-- Rendered Dynamically via script.js to support sizes and wishlist states -->
-      </div>
-
-      <!-- Bulk Orders / Wholesale Banner -->
-      <div class="bulk-order-banner reveal reveal-fade-up" style="margin-top: 24px; padding: 22px 28px; background: linear-gradient(135deg, rgba(216,166,79,0.12), rgba(28,26,24,0.04)); border: 1px solid rgba(216,166,79,0.35); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
-        <div class="bulk-banner-text" style="max-width: 650px;">
-          <span style="display: inline-block; font-size: 0.75rem; font-weight: 700; color: var(--dark-gold); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px;">Direct Farm Apiary Supply</span>
-          <h4 style="margin: 0; font-family: var(--font-display); font-size: 1.25rem; color: #1c1a18; font-weight: 700;">Bulk Orders / Wholesale Pricing</h4>
-          <p style="margin: 6px 0 0 0; font-size: 0.88rem; color: #555; line-height: 1.5;">Ordering in bulk quantities (10kg+, corporate gifting, retail or ayurvedic preparations)? Connect with us on WhatsApp for negotiated wholesale pricing and direct apiary supply.</p>
-        </div>
-        <a href="https://wa.me/919980114675?text=Hello%20Kamadhenu%20Honey%20Farms%2C%20I%20am%20interested%20in%20placing%20a%20bulk%2Fwholesale%20honey%20order.%20Please%20share%20your%20bulk%20pricing%20and%20details." target="_blank" rel="noopener noreferrer" class="btn btn-gold" id="bulkOrderEnquiryBtn" style="padding: 12px 24px; font-size: 0.92rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(216,166,79,0.25);">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.244 8.477 3.513 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.501-5.734-1.453L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.623-1.023-5.09-2.885-6.956C16.63 2.029 14.162.999 11.536.999c-5.438 0-9.863 4.372-9.867 9.802-.001 1.767.487 3.491 1.415 5.011L2.091 22.09l6.556-1.714z" />
-          </svg>
-          Bulk Enquiry on WhatsApp
-        </a>
-      </div>
-    </div>
-  </section>
 
 
 

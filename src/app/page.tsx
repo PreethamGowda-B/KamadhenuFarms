@@ -28,7 +28,6 @@ export default function RootHomePage() {
     });
     // Premium features are independent routes; all actual purchases use the established checkout.
     htmlContent = htmlContent.replace('<li><a href="/track-order">Track Order & Invoices</a></li>', '<li><a href="/track-order">Track Order & Invoices</a></li><li><a href="/experience?view=club">Honey Club</a></li><li><a href="/experience?view=gift">Honey Gifts</a></li><li><a href="/experience?view=trace">Trace Your Jar</a></li>');
-    htmlContent = htmlContent.replace('<section class="gallery" id="gallery">', '<section class="khf-experience-strip"><div class="khf-experience-inner"><div><span class="section-subtitle">Beyond the jar</span><h2>Discover the honey experience.</h2><p>Find your perfect honey, create a gift, and explore the journey from our farm to your home.</p></div><div class="khf-experience-links"><a href="/experience?view=guide">Find your honey <span aria-hidden="true">→</span></a><a href="/experience?view=gift">Build a gift <span aria-hidden="true">→</span></a><a href="/experience?view=club">Honey Club <span aria-hidden="true">→</span></a><a href="/experience?view=trace">Trace your jar <span aria-hidden="true">→</span></a></div></div></section><section class="gallery" id="gallery">');
     // Strip any nested <script> tags to prevent duplicate script execution
     htmlContent = htmlContent.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   } catch (e) {
@@ -54,6 +53,7 @@ export default function RootHomePage() {
       <link rel="stylesheet" href="/styles.css?v=farm-reviews-2" />
       <link rel="stylesheet" href="/farm-reel-dock.css?v=1" />
       <link rel="stylesheet" href="/premium-storefront-phase1.css?v=2" />
+      <link rel="stylesheet" href="/premium-editorial-v3.css?v=1" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(merchantOrganizationSchema()) }} />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
