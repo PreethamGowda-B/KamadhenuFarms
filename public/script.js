@@ -756,6 +756,39 @@ function initKamadhenuApp() {
     }
   };
   window.updateMobileFloatingCart = updateMobileFloatingCart;
+  // Some mobile browsers resize only the visual viewport when the keyboard opens.
+  // Keep the drawer and its focused field inside that space without moving the page.
+  const viewport = window.visualViewport;
+  let viewportFrame;
+  function fitMobileForm() {
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => {
+      const field = document.activeElement;
+      const pane = field?.closest('#cartDrawer .cart-scroll-body, #checkoutModalOverlay .checkout-body');
+      const mobile = window.innerWidth <= 768 || (window.innerWidth <= 1024 && window.innerHeight <= 500);
+      const editing = mobile && pane && field.matches('input,textarea') && (!viewport || viewport.scale === 1);
+      const root = document.documentElement;
+      if (!editing) {
+        root.style.removeProperty('--shop-visible-height');
+        root.style.removeProperty('--shop-visible-top');
+        return;
+      }
+      root.style.setProperty('--shop-visible-height', (viewport?.height || window.innerHeight) + 'px');
+      root.style.setProperty('--shop-visible-top', (viewport?.offsetTop || 0) + 'px');
+      const area = pane.getBoundingClientRect();
+      const box = field.getBoundingClientRect();
+      if (box.top < area.top + 20 || box.bottom > area.bottom - 10) {
+        pane.scrollTop += box.top + box.height / 2 - area.top - area.height / 2;
+      }
+    });
+  }
+  for (const formOverlay of [cartDrawer, checkoutModalOverlay]) {
+    formOverlay?.addEventListener('focusin', fitMobileForm);
+    formOverlay?.addEventListener('focusout', fitMobileForm);
+  }
+  viewport?.addEventListener('resize', fitMobileForm);
+  viewport?.addEventListener('scroll', fitMobileForm);
+  window.addEventListener('resize', fitMobileForm);
   let lastResizeViewportWidth = window.innerWidth;
   window.addEventListener('resize', () => {
     // Ignore vertical-only resizes caused by mobile browser address bar collapse during scroll
@@ -1377,9 +1410,8 @@ function initKamadhenuApp() {
     document.documentElement.classList.add('overflow-hidden');
     updateMobileFloatingCart();
     requestAnimationFrame(() => {
-      const cartItems = document.getElementById('cartItems');
-      if (cartItems) cartItems.scrollTop = 0;
-      if (cartDrawer) cartDrawer.scrollTop = 0;
+      const pane = cartDrawer?.querySelector('.cart-scroll-body');
+      if (pane) pane.scrollTop = 0;
     });
   }
 
@@ -2419,8 +2451,12 @@ function initKamadhenuApp() {
           if (!festiveAnimated) requestAnimationFrame(() => openCart());
 
           // Existing celebration is the fallback when the festive scene is unavailable.
-          if (added && !festiveActive() && !festiveAnimated && window.CartCelebration) {
-            window.CartCelebration.trigger(addToCartBtn, product, e, isFirstItem);
+          if (added && !festiveAnimated && window.CartCelebration) {
+            if (!festiveActive()) {
+              window.CartCelebration.trigger(addToCartBtn, product, e, isFirstItem);
+            } else {
+              window.CartCelebration.playChime(isFirstItem);
+            }
           }
           
           setTimeout(() => {
@@ -4411,8 +4447,12 @@ ${points}
       const festiveAnimated = added && playFestiveCartScene({ ...productDatabase[pid], size, source: btn }, openCart);
       if (!festiveAnimated) openCart();
 
-      if (added && !festiveActive() && !festiveAnimated && window.CartCelebration && productDatabase[pid]) {
-        window.CartCelebration.trigger(btn, productDatabase[pid], e, isFirstItem);
+      if (added && !festiveAnimated && window.CartCelebration && productDatabase[pid]) {
+        if (!festiveActive()) {
+          window.CartCelebration.trigger(btn, productDatabase[pid], e, isFirstItem);
+        } else {
+          window.CartCelebration.playChime(isFirstItem);
+        }
       }
 
       setTimeout(() => {
@@ -5305,7 +5345,13 @@ ${points}
 
       if (targetEl) {
         setTimeout(() => {
-          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (location.hash !== hash) return;
+          const card = targetEl.matches('.product-card,.upcoming-card');
+          const fits = targetEl.offsetHeight < innerHeight - (header?.offsetHeight || 0) - 80;
+          targetEl.scrollIntoView({
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+            block: card && fits ? 'center' : 'start',
+          });
           if (targetEl.classList.contains('product-card') || targetEl.classList.contains('upcoming-card')) {
             targetEl.style.transition = 'box-shadow 0.6s ease, border-color 0.6s ease';
             targetEl.style.boxShadow = '0 0 0 3px var(--primary-gold), 0 20px 40px rgba(216,166,79,0.35)';

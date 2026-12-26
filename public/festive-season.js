@@ -13,7 +13,60 @@
   let timer;
   let finishScene;
   let previous = active();
+  let audioCtx;
+  let audioTimers = [];
   const labels = new Map();
+
+  function clearAudioTimers() {
+    audioTimers.forEach(id => clearTimeout(id));
+    audioTimers = [];
+  }
+
+  function playTone(ctx, freq, startOffset, duration, vol, type = 'sine') {
+    const t0 = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.03);
+  }
+
+  // Synthesized sleigh bells + warm holiday chime (zero-asset Web Audio, safe on mobile).
+  function playFestiveBells() {
+    try {
+      clearAudioTimers();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
+      // Arrival sleigh-bell jingle (plays immediately inside the tap gesture)
+      [
+        [1318.51, 0, 0.16, 0.045],
+        [1975.53, 0.02, 0.14, 0.03],
+        [1318.51, 0.13, 0.16, 0.045],
+        [1975.53, 0.15, 0.14, 0.03],
+        [1567.98, 0.27, 0.24, 0.05],
+        [2349.32, 0.29, 0.22, 0.032],
+      ].forEach(([f, o, d, v]) => playTone(audioCtx, f, o, d, v, 'triangle'));
+
+      // Warm holiday arpeggio as Santa collects the honey jar
+      audioTimers.push(setTimeout(() => {
+        try {
+          if (!audioCtx) return;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(audioCtx, f, idx * 0.07, 0.34, 0.055, 'sine');
+          });
+        } catch (_) {}
+      }, 780));
+    } catch (_) {}
+  }
 
   function seasonalLabel(selector, text) {
     const el = document.querySelector(selector);
@@ -49,7 +102,7 @@
           icon('M6 3H3Q1 11 9 17q6 5 11 4l1-4-5-3-3 2q-4-2-6-6l2-3z'));
         insert(home, 'winter-hero', `
           <picture>
-            <source media="(max-width: 760px)" srcset="/assets/holiday-mobile.webp?v=3">
+            <source media="(max-width: 539px), (max-width: 760px) and (min-height: 501px)" srcset="/assets/holiday-mobile.webp?v=3">
             <img src="/assets/holiday.webp?v=3" alt="Kamadhenu raw honey and dry fruits honey with a Christmas gift" fetchpriority="high">
           </picture>
           <div class="winter-copy">
@@ -187,6 +240,7 @@
       if (finishScene !== finish) return;
       finishScene = null;
       clearTimeout(timeout);
+      clearAudioTimers();
       document.removeEventListener('keydown', escape);
       scene.remove();
       lastFocus?.focus({ preventScroll: true });
@@ -201,6 +255,7 @@
     skip.onclick = finish;
     scene.addEventListener('error', finish, true);
     document.body.append(scene);
+    playFestiveBells();
     timeout = setTimeout(finish, 2700);
     packProduct(jar, product.id, url.href);
     skip.focus({ preventScroll: true });

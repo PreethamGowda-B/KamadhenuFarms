@@ -50,7 +50,7 @@ export default function RootHomePage() {
 
   return (
     <>
-      <link rel="stylesheet" href="/styles.css?v=farm-reviews-2" />
+      <link rel="stylesheet" href="/styles.css?v=mobile-shop-3" />
       <link rel="stylesheet" href="/farm-reel-dock.css?v=1" />
       <link rel="stylesheet" href="/premium-storefront-phase1.css?v=2" />
       <link rel="stylesheet" href="/premium-editorial-v3.css?v=1" />
@@ -61,7 +61,7 @@ export default function RootHomePage() {
       <FloatingFarmReel />
       <link rel="preconnect" href="https://sdk.cashfree.com" />
       <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=festive-season-2" defer />
+      <script src="/script.js?v=festive-season-3" defer />
       <script src="/merchant-shop-link.js?v=1" defer />
       <script src="/product-review-links.js?v=1" defer />
     </>
