@@ -6,6 +6,7 @@ import { getAdminSessionFromRequestAsync } from '@/lib/auth';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
 import { clubProgress, DELIVERY_INTERVALS, normalizeBatchCode, validDate, validSelection } from '@/lib/premium-experience';
 import { PRODUCTS } from '@/lib/products';
+import { guideIntent, webAiEnabled } from '@/lib/kmd-web-guide';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,7 +55,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   // Same-origin JSON only. Session credentials are never accepted from request bodies.
   if (req.headers.get('origin') !== req.nextUrl.origin || !req.headers.get('content-type')?.startsWith('application/json')) return error('Invalid request origin or format.', 403);
-  if (!writesEnabled()) return error('Preview is read-only. No customer or farm records were changed.', 403);
   try {
     const length = Number(req.headers.get('content-length') || '0');
     if (length > 8000) return error('Request too large.', 413);
@@ -62,6 +62,14 @@ export async function POST(req: NextRequest) {
     if (raw.length > 8000) return error('Request too large.', 413);
     const body = JSON.parse(raw);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return error('Invalid request.', 400);
+    if (body.action === 'guide-question') {
+      const question = typeof body.question === 'string' ? body.question.trim() : '';
+      if (!question || question.length > 180) return error('Enter a question up to 180 characters.', 400);
+      // The optional model runs only for a signed-in customer who explicitly opts in.
+      const permitted = body.allowAi === true && webAiEnabled() && !!await getCustomerSessionFromRequest(req);
+      return reply({ success: true, ...await guideIntent(question, permitted) });
+    }
+    if (!writesEnabled()) return error('Preview is read-only. No customer or farm records were changed.', 403);
     if (body.action === 'batch-save' || body.action === 'batch-publish' || body.action === 'plan-activate') {
       if (!await getAdminSessionFromRequestAsync(req)) return error('Administrator sign-in required.', 401);
       if (body.action === 'plan-activate') {

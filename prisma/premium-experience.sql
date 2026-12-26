@@ -21,3 +21,10 @@ CREATE TABLE IF NOT EXISTS "HoneyDeliveryPlan" (
 CREATE UNIQUE INDEX IF NOT EXISTS "HoneyDeliveryPlan_one_open_offer" ON "HoneyDeliveryPlan"("customerId", "offerId") WHERE "status" IN ('REQUESTED', 'ACTIVE');
 ALTER TABLE "HoneyBatch" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "HoneyDeliveryPlan" ENABLE ROW LEVEL SECURITY;
+
+-- Optional website AI has a hard atomic daily reservation cap. No text is stored.
+CREATE TABLE IF NOT EXISTS "KmdWebAiDaily" (
+  "day" DATE PRIMARY KEY,
+  "attempted" INTEGER NOT NULL DEFAULT 0 CHECK ("attempted" >= 0)
+);
+ALTER TABLE "KmdWebAiDaily" ENABLE ROW LEVEL SECURITY;

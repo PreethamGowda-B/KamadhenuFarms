@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
 import { merchantOffers, type MerchantOffer } from '@/lib/merchant-catalog';
 import Experience from './Experience';
+import { webAiEnabled } from '@/lib/kmd-web-guide';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -16,5 +17,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ [
   let stockAvailable = false;
   try { offers = await readMerchantOffers(); stockAvailable = true; } catch { /* Never advertise uncertain availability. */ }
   return <Experience offers={offers.filter(o => !o.pendingPhotoReview)} stockAvailable={stockAvailable}
-    initialView={typeof query.view === 'string' ? query.view : 'discover'} initialBatch={typeof query.batch === 'string' ? query.batch : ''} />;
+    aiEnabled={webAiEnabled()} initialView={typeof query.view === 'string' ? query.view : 'discover'} initialBatch={typeof query.batch === 'string' ? query.batch : ''} />;
 }

@@ -31,3 +31,23 @@ export function guideProducts(offers: readonly MerchantOffer[], goal: string) {
   if (goal === 'nuts') return available.filter(o => o.productId === 'p1');
   return available.filter(o => o.productId === 'p1' || o.productId === 'p2');
 }
+
+export const GUIDE_INTENTS = ['try','family','gift','nuts','compare','shipping','returns','orders','contact'] as const;
+export type GuideIntent = typeof GUIDE_INTENTS[number];
+export function isGuideIntent(value: unknown): value is GuideIntent {
+  return typeof value === 'string' && GUIDE_INTENTS.some(intent=>intent===value);
+}
+// Medical, financial, account-specific and unrecognized questions are directed to a person.
+export function classifyGuideQuestion(value: string): GuideIntent | null {
+  const text=value.toLowerCase();
+  if (/allerg|diabet|cure|treat|pregnan|infant|baby|medic|disease|health|otp|password|upi|bank|card|refund status/.test(text)) return 'contact';
+  if (/refund|return|damage|broken/.test(text)) return 'returns';
+  if (/order|track|invoice|payment status/.test(text)) return 'orders';
+  if (/shipping|delivery|pincode|pin code|courier|dispatch/.test(text)) return 'shipping';
+  if (/no nuts|without nuts|avoid nuts|nut.free/.test(text)) return 'nuts';
+  if (/gift|birthday|wedding|festival|corporate|dry fruit/.test(text)) return 'gift';
+  if (/family|1 ?kg|large|pantry/.test(text)) return 'family';
+  if (/try|small|250 ?g|first time|sample/.test(text)) return 'try';
+  if (/compare|price|size|honey|product|cost/.test(text)) return 'compare';
+  return null;
+}
