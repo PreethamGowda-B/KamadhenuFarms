@@ -12,6 +12,7 @@ import {
   ORDER_ACCESS_COOKIE_NAME,
 } from '@/lib/customerAuth';
 import { verifyCashfreeOrderStatus } from '@/lib/cashfreeVerify';
+import { scheduleMetaPurchaseFromVerifiedCheckout } from '@/lib/meta-purchase-server';
 
 function formatOrderResponse(order: any, paymentDetails?: any) {
   const latestPayment = paymentDetails || (order.payments && order.payments[0]) || null;
@@ -343,6 +344,14 @@ export async function POST(req: NextRequest) {
 
     const updatedOrder = verification.order;
     const successfulPayment = verification.successfulPayment;
+
+    // Independent, non-blocking backup for the browser's purchase report.
+    // Admin-only verification is never a customer advertising conversion.
+    if ((isOwnerBySession || isOwnerByOrderToken) &&
+        updatedOrder.paymentMethod === 'CASHFREE' &&
+        ['PAID', 'FULLY_PAID'].includes(updatedOrder.paymentStatus)) {
+      scheduleMetaPurchaseFromVerifiedCheckout(req, updatedOrder.orderNumber, bodyOrderToken);
+    }
 
     if (verification.alreadyConfirmed && !successfulPayment) {
       const response = NextResponse.json({

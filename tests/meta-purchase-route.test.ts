@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  findUnique: vi.fn(), session: vi.fn(), token: vi.fn(), claim: vi.fn(), release: vi.fn(), limit: vi.fn(), cashfree: vi.fn(),
+  after: vi.fn(), findUnique: vi.fn(), session: vi.fn(), token: vi.fn(), claim: vi.fn(), release: vi.fn(), limit: vi.fn(), cashfree: vi.fn(),
 }));
+vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), after: mocks.after }));
 vi.mock('@/lib/prisma', () => ({ prisma: { order: { findUnique: mocks.findUnique } } }));
 vi.mock('@/lib/cashfree', () => ({ getCashfreeConfig: mocks.cashfree }));
 vi.mock('@/lib/auth', () => ({ getClientIp: () => 'test', checkRateLimitDistributed: mocks.limit }));
 vi.mock('@/lib/customerAuth', () => ({ getCustomerSessionFromRequest: mocks.session, verifyOrderAccessToken: mocks.token, ORDER_ACCESS_COOKIE_NAME: 'test_token' }));
 vi.mock('@/lib/distributedSecurity', () => ({ claimCheckoutIdempotencyKey: mocks.claim, releaseCheckoutIdempotencyKey: mocks.release }));
 import { POST } from '@/app/api/analytics/meta-purchase/route';
+import { scheduleMetaPurchaseFromVerifiedCheckout } from '@/lib/meta-purchase-server';
 
 const origin = 'https://www.kamadhenuhoneyfarms.in';
 const now = Date.now();
@@ -114,4 +116,29 @@ it('logs fixed reasons and numeric provider errors, never private payloads', asy
     expect(info).toHaveBeenCalledWith('[meta-purchase]',{sent:false,status:502,reason:'meta_delivery_failed'});
     expect(JSON.stringify([info.mock.calls,warn.mock.calls])).not.toMatch(/private|owner|internal-order-id|KHF-ORD|fake-test-secret/);
   } finally { info.mockRestore(); warn.mockRestore(); }
+});
+
+it('verified checkout schedules a non-blocking server report using the same checks', async()=>{
+  const req = request();
+  await req.json(); // Verify handler already consumed the request body.
+  scheduleMetaPurchaseFromVerifiedCheckout(req,order.orderNumber,'private-token');
+  expect(mocks.after).toHaveBeenCalledTimes(1);
+  expect(fetchMock).not.toHaveBeenCalled();
+  await mocks.after.mock.calls[0][0]();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).data[0].event_name).toBe('Purchase');
+});
+it('backup report does not bypass missing advertising consent or deduplication', async()=>{
+  scheduleMetaPurchaseFromVerifiedCheckout(request(''),order.orderNumber,'private-token');
+  await mocks.after.mock.calls[0][0]();
+  expect(fetchMock).not.toHaveBeenCalled();
+  mocks.claim.mockResolvedValue(false);
+  scheduleMetaPurchaseFromVerifiedCheckout(request(),order.orderNumber,'private-token');
+  await mocks.after.mock.calls[1][0]();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+it('scheduling errors never throw into checkout verification', ()=>{
+  mocks.after.mockImplementationOnce(()=>{throw Error('unavailable');});
+  expect(()=>scheduleMetaPurchaseFromVerifiedCheckout(request(),order.orderNumber,'private-token')).not.toThrow();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
