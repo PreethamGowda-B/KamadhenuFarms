@@ -87,7 +87,7 @@ export default function RootLayout({
     <html lang="en" data-festive-start={FESTIVE_SEASON.startsAt} data-festive-end={FESTIVE_SEASON.endsAt} data-festive-code={FESTIVE_SEASON.enabled ? FESTIVE_SEASON.code : undefined} data-festive-percent={FESTIVE_SEASON.percent} className={`scroll-smooth ${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
       <body className="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-white" suppressHydrationWarning>
         <link rel="stylesheet" href="/festive-season.css?v=7" />
-        <script src="/festive-season.js?v=7" defer />
+        <script src="/festive-season.js?v=8" defer />
         {children}
         {process.env.VERCEL_ENV !== 'preview' && <Analytics />}
         <Suspense fallback={null}><StoreAnalytics preview={process.env.VERCEL_ENV === 'preview'} /></Suspense>

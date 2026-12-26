@@ -4,10 +4,23 @@ type Eligible = { id: string; size: string; title: string; path: string; status:
 export default function ReviewOrdersPage() {
   const [items, setItems] = useState<Eligible[] | null>(null);
   const [message, setMessage] = useState('Checking your purchases…');
-  useEffect(() => { fetch('/api/product-reviews', { cache: 'no-store' }).then(async r => {
-    const data = await r.json();
-    if (r.ok) { setItems(data.eligibility); setMessage(''); } else setMessage(data.message || 'Unable to load your purchases.');
-  }).catch(() => setMessage('Please try again later.')); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/customer/me', { cache: 'no-store' })
+      .then(async (meRes) => {
+        const me = meRes.ok ? await meRes.json() : null;
+        if (!me?.authenticated) {
+          if (!cancelled) setMessage('Open My Orders and sign in to review your delivered purchases.');
+          return;
+        }
+        const r = await fetch('/api/product-reviews', { cache: 'no-store' });
+        const data = await r.json();
+        if (cancelled) return;
+        if (r.ok) { setItems(data.eligibility); setMessage(''); } else setMessage(data.message || 'Unable to load your purchases.');
+      })
+      .catch(() => { if (!cancelled) setMessage('Please try again later.'); });
+    return () => { cancelled = true; };
+  }, []);
   return <main className="min-h-screen bg-[#faf6ed] px-4 py-10 text-[#29241c]"><div className="mx-auto max-w-2xl">
     <a href="/" className="text-sm font-semibold text-[#805b18] underline">← Kamadhenu Honey Farms</a>
     <h1 className="mt-5 text-3xl font-bold" style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}>Review your honey</h1>

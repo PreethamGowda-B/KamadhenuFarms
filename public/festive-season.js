@@ -263,8 +263,11 @@
   }
 
   window.KHFFestive = { collect };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
-  else install();
+  // Apply DOM mutations strictly after React hydration to prevent hydration mismatch (#418).
+  if (active()) root.dataset.festiveActive = 'true';
+  const scheduleInstall = () => requestAnimationFrame(() => setTimeout(install, 0));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleInstall, { once: true });
+  else scheduleInstall();
   window.addEventListener('pageshow', install);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) install(); });
   motion.addEventListener('change', () => { if (motion.matches) finishScene?.(); install(); });

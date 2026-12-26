@@ -327,13 +327,13 @@ function initKamadhenuApp() {
       prices: {
         '500g': 1199
       },
-      image: 'assets/ChatGPT Image Jun 13, 2026, 07_39_22 PM.png',
+      image: 'assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp',
       images: [
-        'assets/ChatGPT Image Jun 13, 2026, 07_39_22 PM.png',
-        'assets/ChatGPT Image Jun 13, 2026, 07_42_34 PM.png',
-        'assets/ChatGPT Image Jun 13, 2026, 07_43_33 PM.png',
-        'assets/ChatGPT Image Jun 13, 2026, 07_46_15 PM.png',
-        'assets/ChatGPT Image Jun 13, 2026, 07_47_14 PM.png'
+        'assets/opt/chatgpt_image_jun_13_2026_07_39_22_pm.webp',
+        'assets/opt/chatgpt_image_jun_13_2026_07_42_34_pm.webp',
+        'assets/opt/chatgpt_image_jun_13_2026_07_43_33_pm.webp',
+        'assets/opt/chatgpt_image_jun_13_2026_07_46_15_pm.webp',
+        'assets/opt/chatgpt_image_jun_13_2026_07_47_14_pm.webp'
       ],
       placeholderIcon: `
         <svg viewBox="0 0 100 100" class="luxury-box-svg">

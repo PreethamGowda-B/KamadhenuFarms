@@ -21,14 +21,20 @@ export default function ProductReviews({ data, productId, size }: { data: Produc
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/product-reviews', { cache: 'no-store' }).then(async r => {
-      if (!r.ok) return;
-      const result = await r.json();
-      if (!cancelled) {
-        setEligible(result.eligibility?.find((r: Eligible) => r.id === productId && r.size === size) ?? null);
-        setAuthor(result.author ?? '');
-      }
-    }).catch(() => {});
+    fetch('/api/customer/me', { cache: 'no-store' })
+      .then(async (meRes) => {
+        if (!meRes.ok) return;
+        const me = await meRes.json();
+        if (!me?.authenticated || cancelled) return;
+        const r = await fetch('/api/product-reviews', { cache: 'no-store' });
+        if (!r.ok || cancelled) return;
+        const result = await r.json();
+        if (!cancelled) {
+          setEligible(result.eligibility?.find((r: Eligible) => r.id === productId && r.size === size) ?? null);
+          setAuthor(result.author ?? '');
+        }
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [productId, size]);
   async function preparePhoto(file: File | undefined) {
