@@ -3693,6 +3693,16 @@ ${points}
 
             if (retryRes.ok && retryData.success && retryData.paymentSessionId) {
               createData = retryData;
+            } else if (retryRes.status === 404 || retryRes.status === 403) {
+              // Stale local reference (deleted test order or missing/foreign token): clear it and start fresh.
+              try {
+                localStorage.removeItem('kamadhenu_pending_order');
+                localStorage.removeItem('kamadhenu_pending_order_time');
+                const draft = JSON.parse(localStorage.getItem(CHECKOUT_DRAFT_KEY) || '{}');
+                delete draft.activeRetryOrder;
+                localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+              } catch {}
+              activeRetryOrder = null;
             } else if (!(retryRes.ok && retryData.requiresNewOrder === true && retryData.safeToCreateNewOrder === true)) {
               closeCheckout();
               redirectToPendingPayment(activeRetryOrder.orderNumber, activeRetryOrder.orderAccessToken);

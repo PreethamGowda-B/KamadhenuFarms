@@ -14,6 +14,7 @@ import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
 import { calculateShippingCharge } from '@/lib/shipping';
 import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
+import { FESTIVE_SEASON } from '@/lib/festive-season';
 
 function buildItemSignature(
   items: Array<{ productId: string; weightVariant: string; quantity: number }>
@@ -132,7 +133,8 @@ export async function POST(req: NextRequest) {
       .replace(/\D/g, '')
       .slice(-10);
     const cleanEmail = String(body?.email || order.customer?.email || '').trim().toLowerCase();
-    const couponCode = typeof body?.couponCode === 'string' ? body.couponCode : '';
+    const requestedCoupon = typeof body?.couponCode === 'string' ? body.couponCode.trim() : '';
+    const couponCode = requestedCoupon || (order.referralCode === FESTIVE_SEASON.code ? FESTIVE_SEASON.code : '');
 
     let canReuse =
       order.orderStatus === 'NEW' &&

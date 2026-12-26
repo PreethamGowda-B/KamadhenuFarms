@@ -188,8 +188,17 @@ html[data-festive-active] :is(#checkoutBtn,#checkoutSubmitBtn,#mobileStickyPayBt
 }
 html[data-festive-active] #products .product-actions-primary-row .btn,
 html[data-festive-active] :is(#checkoutBtn,#checkoutSubmitBtn,#mobileStickyPayBtn,#applyCouponBtn,#couponInput) {border-radius:5px!important}
-html[data-festive-active] footer {background:linear-gradient(120deg,#0b2c21,#12392e)!important;border-top:2px solid #c8a962}
-html[data-festive-active] footer :is(p,a,li,span) {color:#f7ecd6}
+html[data-festive-active] footer {
+  background:linear-gradient(120deg,#0b2c21,#12392e)!important;
+  border-top:2px solid #c8a962!important;
+  width:100%!important;max-width:none!important;margin-inline:0!important;
+}
+html[data-festive-active] footer.max-w-6xl,
+html[data-festive-active] footer.hx-footer {
+  padding:24px max(20px,calc((100% - 1120px)/2))!important;
+  box-sizing:border-box;
+}
+html[data-festive-active] footer :is(p,a,li,span) {color:#f7ecd6!important}
 html[data-festive-active] footer :is(h3,h4) {color:var(--champagne)}
 html[data-festive-active] :is(#cartDrawer .cart-header,#checkoutModalOverlay .checkout-header) {
   background:linear-gradient(115deg,#26040b,#5f0f1b)!important;border-bottom:1px solid #c39551;
@@ -460,10 +469,15 @@ html[data-festive-active] .editorial-farm-link {
   transition:color .25s,border-color .25s,transform .25s;
 }
 html[data-festive-active] .editorial-farm-link:hover {color:#fff6de!important;border-color:var(--champagne)!important;transform:translateX(3px)}
-html[data-festive-active] .editorial-experience-grid {gap:16px!important;margin-top:clamp(28px,4vw,52px)!important}
-html[data-festive-active] .editorial-experience-grid > a {
+html[data-festive-active] .editorial-experience-grid {
+  gap:16px!important;margin-top:clamp(28px,4vw,52px)!important;
+  border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;
+}
+html[data-festive-active] .editorial-experience-grid > a,
+html[data-festive-active] .editorial-experience-grid > a + a,
+html[data-festive-active] .editorial-experience-grid > a:nth-child(n+3) {
   background:linear-gradient(155deg,#134032ee,#09241bee)!important;
-  border:1px solid #e4c17a4d!important;border-radius:10px!important;color:#fff6e2!important;
+  border:1px solid #e4c17a55!important;border-radius:10px!important;color:#fff6e2!important;
   box-shadow:0 12px 30px #02120c44!important;transition:transform .3s ease,border-color .3s ease,box-shadow .3s ease!important;
 }
 html[data-festive-active] .editorial-experience-grid > a:hover {
