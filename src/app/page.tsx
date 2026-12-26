@@ -18,6 +18,14 @@ export default function RootHomePage() {
     // Keep review entry points with the shopper's own orders and the footer.
     htmlContent = htmlContent.replace('<div class="orders-items-container" id="customerOrdersContainer">', '<a href="/product-reviews" class="btn btn-outline" style="margin: 8px 16px; display: inline-flex;">Review your delivered purchases</a><div class="orders-items-container" id="customerOrdersContainer">');
     htmlContent = htmlContent.replace('<a href="/shipping-policy">Shipping Policy</a>', '<a href="/shipping-policy">Shipping Policy</a> <a href="/product-reviews">Product reviews</a>');
+    // Shop is the primary storefront action. Preserve WhatsApp and existing destinations.
+    htmlContent = htmlContent.replace(/(<div class="hero-buttons">)([\s\S]*?)(<\/div>)/, (_match, open, actions, close) => {
+      const anchors = actions.match(/<a\b[\s\S]*?<\/a>/g);
+      if (!anchors || anchors.length !== 2 || !anchors[1].includes('href="#products"')) return open + actions + close;
+      const shop = anchors[1].replace('class="btn btn-glass" style="color: var(--luxury-charcoal); border-color: rgba(46,46,46,0.15)"', 'class="btn btn-gold"');
+      const whatsapp = anchors[0].replace('class="btn btn-gold"', 'class="btn btn-glass"');
+      return open + shop + whatsapp + close;
+    });
     // Strip any nested <script> tags to prevent duplicate script execution
     htmlContent = htmlContent.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   } catch (e) {
@@ -42,6 +50,7 @@ export default function RootHomePage() {
     <>
       <link rel="stylesheet" href="/styles.css?v=farm-reviews-2" />
       <link rel="stylesheet" href="/farm-reel-dock.css?v=1" />
+      <link rel="stylesheet" href="/premium-storefront-phase1.css?v=1" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(merchantOrganizationSchema()) }} />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
