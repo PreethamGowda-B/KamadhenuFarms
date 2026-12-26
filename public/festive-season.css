@@ -1,178 +1,302 @@
 /* Only the campaign script creates winter-* elements. All overrides expire with it. */
 html[data-festive-active] {
-  --pine: #07382d;
-  --berry: #941e32;
-  --champagne: #f7d391;
-  --porcelain: #fffaf0;
+  --pine:#12392e; --berry:#66142a; --champagne:#f6d391; --porcelain:#fcf8ef;
+  --winter-nav:108px; --winter-line:#d8c8ac; --winter-serif:var(--font-display,Georgia),Georgia,serif;
 }
-html[data-festive-active] #mainHeader,
-html[data-festive-active] #mainHeader.scrolled {
-  background: #fffbf2fa !important;
-  border-bottom: 2px solid #c69446;
-  box-shadow: 0 5px 20px #190e001a;
+html[data-festive-active] #mainHeader {
+  background:#280509!important; height:var(--winter-nav)!important;
+  border-bottom:1px solid #efc7804d!important;box-shadow:none!important;
 }
-html[data-festive-active] #mainHeader .nav-menu a.active,
-html[data-festive-active] #mainHeader .logo-highlight {color:var(--berry)!important}
-html[data-festive-active] #mainHeader .header-cta .btn-gold {background:var(--berry);color:white}
+html[data-festive-active] #mainHeader::before {display:none}
+.winter-offer {height:32px;background:linear-gradient(110deg,#deb874,#ffebbe,#deb877);display:grid;place-items:center}
+.winter-offer a {
+  display:flex;align-items:center;gap:10px;color:#431018;font:500 12px var(--font-body);
+  letter-spacing:.035em;
+}
+.winter-offer strong {font-weight:700}
+.winter-offer svg {width:17px}
+html[data-festive-active] #mainHeader .nav-container {height:calc(100% - 32px);max-width:1740px;padding:0 5vw}
+html[data-festive-active] #headerLogo .logo-bee {display:none}
+.winter-bee {width:39px;color:var(--champagne)}
+.winter-bee svg {width:100%;stroke-width:.95}
+html[data-festive-active] #mainHeader .logo-text span:first-child {font:500 18px/1.1 var(--winter-serif);letter-spacing:.08em;color:var(--porcelain)}
+html[data-festive-active] #mainHeader .logo-highlight {color:var(--champagne);letter-spacing:.32em;font-size:10px;margin-top:4px}
+html[data-festive-active] #mainHeader .nav-menu {gap:clamp(12px,1.65vw,31px)}
+html[data-festive-active] #mainHeader .nav-menu a {color:#fff7e8!important;font-size:clamp(12px,1vw,16px);font-weight:500!important}
+html[data-festive-active] #mainHeader .nav-menu a:is(:hover,.active) {color:var(--champagne)!important}
+html[data-festive-active] #mainHeader .nav-menu a::after {height:1px;background:var(--champagne)}
+html[data-festive-active] #mainHeader .nav-right {gap:7px}
+html[data-festive-active] #mainHeader .nav-icon-btn {
+  background:transparent;color:#ffedc7;border:none;box-shadow:none;width:42px;height:44px
+}
+html[data-festive-active] #mainHeader .nav-icon-btn svg {width:23px;height:23px;color:inherit}
+html[data-festive-active] #mainHeader .badge-count {color:#37070d;background:#ffda96;border-color:#37070d;right:0;top:0}
+html[data-festive-active] #mainHeader .hamburger {gap:5px}
+html[data-festive-active] #mainHeader .hamburger span {height:2px;background:#ffedce}
+html[data-festive-active] #mainHeader .header-cta {margin:0;gap:0}
+html[data-festive-active] #mainHeader .header-cta a:first-child {display:none}
+html[data-festive-active] #mainHeader .header-cta a[href^="tel:"] {
+  padding:0!important;font-size:0;min-width:42px;width:42px;height:44px;gap:0;
+  border:none;box-shadow:none;background:transparent;color:#ffedc7
+}
+.winter-call svg {width:21px;height:21px}
+html[data-festive-active] #socialProofToast {display:none!important}
 html[data-festive-active] #home {
-  display:block!important; padding:0!important; margin:0!important;
-  min-height:0!important; height:auto!important; width:100%; max-width:none;
-  background:#031c10!important;
+  display:block!important; padding:0!important; margin:0!important; min-height:0!important;
+  height:auto!important;width:100%;max-width:none;background:#270304!important;
 }
 html[data-festive-active] #home > :not(.winter-hero) {display:none!important}
 .winter-hero {
-  position:relative; isolation:isolate; display:flex; align-items:center;
-  min-height:clamp(615px,48vw,900px); padding:135px 6.5% 66px;
-  color:var(--porcelain); text-align:left;
+  position:relative;isolation:isolate;display:flex;align-items:center;
+  min-height:calc(var(--winter-nav) + 42vw);padding:calc(var(--winter-nav) + 3.7vw) 0 4vw 8.4%;
+  color:var(--porcelain);text-align:left;
 }
-.winter-hero picture {
-  position:absolute; inset:65px 0 0; z-index:-1; overflow:hidden;
+.winter-hero picture {position:absolute;inset:var(--winter-nav) 0 0;z-index:-1;overflow:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  .winter-hero picture::before {
+    content:"";position:absolute;width:6%;aspect-ratio:1;top:9.5%;left:69%;z-index:1;
+    background:radial-gradient(circle,#fff 0%,#ffd271aa 9%,#ffac352c 32%,transparent 66%);
+    animation:winter-light 4s ease-in-out infinite;pointer-events:none
+  }
+  @keyframes winter-light {
+    0%,42%,100% {opacity:0;transform:translate(-50%,-50%) scale(.3)}
+    69% {opacity:1;transform:translate(-50%,-50%) scale(1)}
+  }
 }
-.winter-hero img {
-  width:100%;height:100%;object-fit:cover;object-position:68% center;
-}
+.winter-hero img {width:100%;height:100%;object-fit:cover;object-position:60% center}
 .winter-hero picture::after {
   content:"";position:absolute;inset:0;
-  background:linear-gradient(90deg,#021b10aa 0%,#03201344 39%,transparent 62%);
+  background:linear-gradient(90deg,#20000577,#2f030541 37%,transparent 57%);
 }
-.winter-copy {width:53%; max-width:810px}
+.winter-copy {position:relative;z-index:1}
 .winter-eyebrow {
-  color:var(--champagne);font:600 clamp(11px,1vw,15px)/1.4 var(--font-body);
-  letter-spacing:.21em;text-transform:uppercase;display:flex;align-items:center;gap:14px;
+  display:flex;align-items:center;gap:14px;text-transform:uppercase;font:600 clamp(11px,.9vw,17px)/1.45 var(--font-body);
+  letter-spacing:.23em;color:var(--champagne)
 }
-.winter-eyebrow::before,.winter-eyebrow::after {content:"";width:32px;height:1px;background:#d6ab69}
+.winter-eyebrow svg {width:1.95em;stroke-width:1.1}
+.winter-eyebrow::after {content:"";width:54px;height:1px;background:linear-gradient(90deg,#f7ce82,transparent)}
 #home .winter-copy h1 {
-  font:500 clamp(54px,6.4vw,118px)/1.04 var(--font-headings)!important;
-  letter-spacing:-.045em!important; margin:22px 0 24px!important; color:var(--porcelain)!important;
-  text-transform:none; text-shadow:0 3px 20px #07160e77; background:none!important;
-  -webkit-text-fill-color:currentColor!important;
+  font:400 clamp(64px,6.65vw,148px)/1.01 var(--winter-serif)!important;
+  letter-spacing:-.045em!important;margin:1.3vw 0 2.8vw!important;color:#fff9ea!important;
+  text-transform:none;text-shadow:none;background:none!important;-webkit-text-fill-color:currentColor!important;
 }
-.winter-copy h1 em {color:var(--champagne);font-weight:400}
-.winter-desc {font:400 clamp(16px,1.3vw,21px)/1.65 var(--font-body);color:#fff9ec}
-.winter-desc strong {color:var(--champagne)}
-.winter-links {display:flex;align-items:center;gap:clamp(16px,2vw,36px);margin-top:30px;flex-wrap:wrap}
+.winter-copy h1 em {
+  display:inline-block;position:relative;font-weight:400;color:var(--champagne);
+  letter-spacing:-.04em;font-size:1.07em;
+}
+.winter-copy h1 em svg {position:absolute;width:90%;height:auto;bottom:-.282em;right:-.14em;color:#f4c36c}
+.winter-desc {font:400 clamp(15px,1.2vw,24px)/1.63 var(--font-body);color:#f3e3d4}
+.winter-desc strong {color:#ffe1a3;font-weight:600}
+.winter-links {display:flex;align-items:center;gap:clamp(18px,2.2vw,50px);margin-top:2vw}
 .winter-links a {
-  font-weight:600;font-size:15px;display:inline-flex;gap:20px;align-items:center;
-  min-height:46px;color:#ffedce;border-bottom:1px solid #efd39d90;
+  display:inline-flex;align-items:center;gap:10px;font:600 clamp(13px,1vw,20px)/1 var(--font-body);
+  min-height:48px;letter-spacing:.02em;color:#ffe9c4;transition:transform .3s,filter .3s;
 }
+.winter-links svg {width:1.45em;stroke-width:1.5}
 .winter-links a:first-child {
-  background:linear-gradient(120deg,#ffdfa1,#eab45c);color:#291907;padding:14px 24px;
-  border:1px solid #ffe3ab;border-radius:40px;box-shadow:0 6px 25px #0003;
+  background:linear-gradient(110deg,#ffebba,#efc37b);color:#3d0b0c;padding:1.12em 1.95em;gap:1.6em;
+  border:1px solid #ffdda1;border-radius:4px;box-shadow:0 5px 24px #0c010351;
 }
-.winter-links span {font-size:20px;line-height:1}
 .winter-links a:hover {transform:translateY(-2px);filter:brightness(1.1)}
 html[data-festive-active] .premium-trust-bar {
-  background:var(--berry)!important; border-block:1px solid #d5a661;
+  padding:0!important;background:#103328!important;border-block:1px solid #b5965c;
 }
-html[data-festive-active] .premium-trust-bar .trust-item {color:var(--porcelain)!important}
-html[data-festive-active] .premium-trust-bar .trust-item svg {color:var(--champagne)!important}
-.winter-ribbon {
-  background:var(--berry);color:#fff6db;padding:12px 22px;text-align:center;
-  font:500 .88rem/1.45 var(--font-body,system-ui);display:flex;align-items:center;justify-content:center;
-  gap:6px 18px;flex-wrap:wrap;
+html[data-festive-active] .premium-trust-bar > .container {display:none}
+.winter-origin {display:grid;grid-template-columns:repeat(4,1fr);margin:auto;max-width:1500px;padding:24px 4%}
+.winter-origin span {
+  display:flex;justify-content:center;align-items:center;gap:14px;
+  color:#fff5dd;font:400 clamp(14px,1.16vw,21px)/1.25 var(--winter-serif);
 }
-#products .winter-ribbon {
-  background:transparent; color:#7d2132; padding:0; margin-bottom:20px;justify-content:flex-start;
+.winter-origin span + span {border-left:1px solid #e8c47b47}
+.winter-origin svg {width:1.65em;color:var(--champagne);stroke-width:1.13}
+html[data-festive-active] body .farm-reel-dock {
+  position:absolute!important;top:calc(var(--winter-nav) + 42vw - 68px);bottom:auto!important;
+  right:4%!important;width:max-content;transform:none!important;
 }
-.winter-ribbon strong {background:var(--berry);padding:8px 17px;color:#fff4df;border-radius:4px}
+html[data-festive-active] .farm-reel-dock .farm-reel-video-frame {display:none}
+html[data-festive-active] .farm-reel-dock .farm-reel-compact-trigger {
+  display:flex;min-height:42px;background:#230406b8;border:1px solid #ffefc77a;border-radius:30px;
+  color:#fff5e3;backdrop-filter:blur(8px);padding:8px 17px;gap:9px;box-shadow:none
+}
+html[data-festive-active] .farm-reel-compact-trigger svg {display:none}
+html[data-festive-active] .farm-reel-compact-trigger::before {content:"";border:5px solid transparent;border-right:0;border-left:8px solid var(--champagne)}
+html[data-festive-active] .floating-wa-btn {background:var(--pine)!important;border:1px solid #eac685;color:#fff5da;box-shadow:0 5px 18px #35180a22}
+html[data-festive-active] body:is(.overflow-hidden,:has(.winter-scene),:has(.khf-consent-banner)) :is(.farm-reel-dock,.back-to-top,.mobile-floating-cart-bar,.mobile-bottom-bar) {display:none!important}
+html[data-festive-active] body:has(.khf-consent-banner) .winter-scene {display:none}
+.winter-ribbon {background:var(--berry);color:var(--porcelain);text-align:center;padding:10px 15px;font-size:14px}
 .holiday-price {color:var(--berry);font-weight:700}
 .holiday-price del {color:#755f46;font-size:.72em;font-weight:400}
 .holiday-price small {display:block;font:600 .78rem/1.5 system-ui;color:var(--pine)}
-html[data-festive-active] #products {background:linear-gradient(#fff9ec,#faf1e4 70%,#fffcf5)}
+html[data-festive-active] #products {background:var(--porcelain);padding-top:clamp(35px,3.8vw,84px)}
+html[data-festive-active] #products .products-header {align-items:center;text-align:center;margin-bottom:22px}
+html[data-festive-active] #products .products-header > :is(h2,.editorial-collection-description) {display:none}
+#products .winter-ribbon {padding:0;background:none;margin:0 auto 24px}
+#products .winter-ribbon span {display:flex;align-items:center;gap:15px;justify-content:center;color:#976832;margin-bottom:10px}
+#products .winter-ribbon span::before,#products .winter-ribbon span::after {content:"";height:1px;width:60px;background:#caaa75}
+#products .winter-ribbon svg {width:30px;stroke-width:1}
+html[data-festive-active] #products .winter-ribbon h2 {font:400 clamp(33px,4.1vw,78px)/1.14 var(--winter-serif);letter-spacing:-.045em;margin:0;color:var(--pine)}
+#products .winter-ribbon em {color:var(--berry)}
+html[data-festive-active] #products .shop-controls {padding:8px 0;background:transparent;border:0;border-bottom:1px solid var(--winter-line);box-shadow:none;border-radius:0}
+html[data-festive-active] #products #productSearch {background:transparent;min-height:42px}
+html[data-festive-active] #products .wishlist-btn:not(.active) svg {fill:none}
+html[data-festive-active] #products .filter-tab {background:none;box-shadow:none;color:#463c32;font-weight:500;border-radius:0;border:0;border-bottom:2px solid transparent}
+html[data-festive-active] #products .filter-tab.active {color:var(--berry);border-color:var(--berry)}
+html[data-festive-active] #products .pincode-estimator-card {background:transparent;border:0;box-shadow:none;padding:0 0 18px;margin-bottom:16px}
+html[data-festive-active] #products .pincode-estimator-card::before {display:none}
+html[data-festive-active] #products :is(#btnCheckPincode,#estimatorPincodeInput) {border-radius:4px}
+html[data-festive-active] #products #btnCheckPincode {background:var(--pine);color:white;box-shadow:none}
 html[data-festive-active] #products .product-card {
-  background:#fffefa;border-radius:22px;border:1px solid #e3d1b4;box-shadow:0 12px 32px #55311012;
+  border-radius:8px;background:#fffdf8;border:1px solid #e8ddcf;box-shadow:0 10px 36px #49250509;overflow:hidden;
 }
 html[data-festive-active] #products .product-media {
-  background:radial-gradient(ellipse,#fffdf8,#f6e8cd);border-bottom:1px solid #e7d5b8;
+  background:radial-gradient(ellipse at 50% 43%,#fffef9 14%,#f6ecd8 66%,#dfc7a4);
+  border-bottom:1px solid #dfceb0;
+}
+html[data-festive-active] #products .product-media:has(> img:is([src$="/raw_honey.webp"],[src$="/dry_fruits_honey_details.webp"])) {
+  background:#f8ebda url('/assets/holiday-studio.webp') center / 100% 100% no-repeat;
 }
 html[data-festive-active] #products .product-maple-layer {display:none}
-html[data-festive-active] #products .product-media > img {mix-blend-mode:multiply;padding:35px 22px 22px}
-html[data-festive-active] #products .product-media::before {
-  content:""!important;display:block!important;animation:none; position:absolute; inset:0 0 auto auto; width:100%; height:100%;
-  background:url('/assets/holiday-fir.webp') center top -4px / 100% auto no-repeat;
-  pointer-events:none; opacity:1; z-index:2; transform:none;
-}
-html[data-festive-active] #products .product-media .thumb-nav-btn {z-index:3}
-html[data-festive-active] #products .product-actions-primary-row .add-to-cart-trigger {
-  background:var(--pine)!important;color:#fff7e5!important;border-color:var(--pine)!important;
-}
+html[data-festive-active] #products .product-media > img {padding:30px 16px 54px}
+html[data-festive-active] #products .product-media > img:is([src$="/raw_honey.webp"],[src$="/dry_fruits_honey_details.webp"]) {mix-blend-mode:multiply}
+html[data-festive-active] #products .product-media .card-thumb-nav {background:#fffaf0bb;border:1px solid #fff7;box-shadow:none;border-radius:5px}
+html[data-festive-active] #products .product-media .thumb-nav-btn {border-radius:4px}
+html[data-festive-active] #products .product-badge {background:var(--berry);border:0;border-radius:2px;color:#ffe5af;box-shadow:none;letter-spacing:.12em;font-size:10px}
+html[data-festive-active] #products :is(.wishlist-btn,.share-product-btn) {box-shadow:none;color:var(--berry);background:#ffffffc9}
+html[data-festive-active] #products .product-info {background:#fffdf8}
+html[data-festive-active] #products .product-subtitle-tag {font-size:10px;letter-spacing:.18em;color:var(--berry)}
+html[data-festive-active] #products .product-title {font:500 clamp(25px,2.25vw,42px)/1.2 var(--winter-serif);letter-spacing:-.035em}
+html[data-festive-active] #products :is(.product-chips-row,.apiary-fresh-pill,.price-label) {display:none}
+html[data-festive-active] #products .khf-product-review-link {font-weight:500;color:#845319;text-underline-offset:4px}
+html[data-festive-active] #products .product-details-toggle {border:0;border-block:1px solid #e8ddcf;background:none;border-radius:0;padding-inline:0}
+html[data-festive-active] #products .weight-pill {border:1px solid var(--winter-line);box-shadow:none;border-radius:4px;min-width:68px}
 html[data-festive-active] #products .weight-pill.active {background:var(--pine)!important;color:white!important;border-color:var(--pine)!important}
 html[data-festive-active] #products .card-price-text,
 html[data-holiday-cart] #cartDrawer .cart-item-price {
   color:var(--berry)!important;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;
 }
-html[data-festive-active] :is(.card-price-text,.cart-item-price) del {font:400 .83rem var(--font-body);color:#766752}
-html[data-festive-active] :is(.card-price-text,.cart-item-price) small {font:600 .74rem var(--font-body);color:#196047}
+html[data-festive-active] #products .card-price-text {font-size:1.75rem}
+html[data-festive-active] :is(.card-price-text,.cart-item-price) del {font:400 .9rem var(--font-body);color:#766752}
+html[data-festive-active] :is(.card-price-text,.cart-item-price) small {font:600 .78rem var(--font-body);color:#16543a}
+html[data-festive-active] #products .product-actions-primary-row .add-to-cart-trigger {
+  color:var(--berry)!important;background:transparent!important;border-color:var(--berry)!important;
+}
 html[data-festive-active] #products .product-actions-primary-row .btn-gold,
 html[data-festive-active] :is(#checkoutBtn,#checkoutSubmitBtn,#mobileStickyPayBtn,.floating-cart-checkout-btn) {
-  background:linear-gradient(115deg,#b52a3c,#831429)!important;color:#fff9ec!important;
-  border:1px solid #d68d70!important;box-shadow:0 5px 16px #81243424!important;
+  background:linear-gradient(115deg,#801c31,#520c1e)!important;color:#fff8e5!important;
+  border:1px solid #691629!important;box-shadow:0 4px 12px #651a2321!important;
 }
-html[data-festive-active] footer,
-html[data-festive-active] #cartDrawer .cart-header,
-html[data-festive-active] #checkoutModalOverlay .checkout-header {
-  background:linear-gradient(115deg,#05291f,#105641)!important;
-  color:var(--porcelain);border-block:1px solid #c39551;
-}
+html[data-festive-active] #products .product-actions-primary-row .btn,
+html[data-festive-active] :is(#checkoutBtn,#checkoutSubmitBtn,#mobileStickyPayBtn,#applyCouponBtn,#couponInput) {border-radius:5px!important}
+html[data-festive-active] footer {background:linear-gradient(120deg,#0b2c21,#12392e)!important;border-top:2px solid #c8a962}
 html[data-festive-active] footer :is(p,a,li,span) {color:#f7ecd6}
 html[data-festive-active] footer :is(h3,h4) {color:var(--champagne)}
-html[data-festive-active] :is(#cartDrawer .cart-header h3,#cartDrawer .cart-header h3 svg,#checkoutModalOverlay .checkout-header h2) {color:#fff4dd!important}
-html[data-festive-active] :is(#cartDrawer,#checkoutModalOverlay) :is(.checkout-close-btn,.cart-close-btn) {background:#fff6e6!important;color:var(--pine)!important}
-html[data-festive-active] :is(#cartDrawer,.checkout-modal,.checkout-body,.cart-footer,.cart-checkout-actions) {background:#fff9ee!important}
+html[data-festive-active] :is(#cartDrawer .cart-header,#checkoutModalOverlay .checkout-header) {
+  background:linear-gradient(115deg,#26040b,#5f0f1b)!important;border-bottom:1px solid #c39551;
+}
+html[data-festive-active] :is(#cartDrawer .cart-header h3,#checkoutModalOverlay .checkout-header h2) {
+  color:#fff4dd!important;font:400 clamp(21px,2vw,30px)/1.2 var(--winter-serif)!important;letter-spacing:-.02em
+}
+html[data-festive-active] #cartDrawer .cart-header h3 svg {color:var(--champagne)!important}
+html[data-festive-active] :is(#cartDrawer,#checkoutModalOverlay) :is(.checkout-close-btn,.cart-close-btn) {background:transparent!important;color:#fff9e4!important;border:1px solid #ffe8ad73}
+html[data-festive-active] :is(#cartDrawer,.checkout-modal,.checkout-body,.cart-footer,.cart-checkout-actions) {background:#fffdf8!important}
 html[data-festive-active] #cartDrawer .cart-item {
-  background:#fffefb;border:1px solid #eadac1;border-radius:16px;box-shadow:0 5px 18px #4823080a;
+  background:transparent;border:0;border-bottom:1px solid var(--winter-line);border-radius:0;box-shadow:none;padding-inline:2px;animation:unwrap .26s ease-out
 }
 html[data-festive-active] #cartDrawer .cart-item-details {min-width:0}
 html[data-festive-active] #cartDrawer .cart-item-bottom {flex-wrap:wrap;gap:8px}
-html[data-festive-active] #cartDrawer .cart-item-title {color:var(--pine)}
-html[data-festive-active] #checkoutModalOverlay :is(.checkout-summary-card,.payment-option-card.active) {border:1px solid #ceac6d;background:#fffef9}
-html[data-festive-active] :is(#cartDiscountRow,#checkoutDiscountRow) {color:#15573b!important;gap:10px}
-.winter-note,.winter-check {background:#f7e8c8 url('/assets/holiday-fir.webp') right -6px top -7px / 138px auto no-repeat;color:#6a2030;padding:18px 48px 12px 18px;font-size:.9rem}
-.winter-note strong {font-family:var(--font-headings);font-size:1.07rem}
-html[data-festive-active] #checkoutModalOverlay .checkout-header h2::after {display:none}
-html[data-festive-active] footer {background: url('/assets/holiday-fir.webp') right top / min(40%,460px) auto no-repeat,linear-gradient(110deg,#05291f,#105641)!important}
+html[data-festive-active] #cartDrawer .cart-item-title {font:500 1.22rem var(--winter-serif);color:var(--pine)}
 html[data-festive-active] #cartDrawer .cart-upsell-price del {color:#755f46;font-weight:400}
-html[data-festive-active] #cartDrawer .cart-item {animation:unwrap .26s ease-out}
-@keyframes unwrap {from{opacity:.4;transform:translateY(5px)}}
-.winter-note small {display:block;margin-top:3px;color:#573f28;line-height:1.45}
-.winter-check {border-radius:8px;margin-bottom:12px;font-weight:600}
-html:not([data-holiday-cart]) .winter-check {display:none}
-html:not([data-holiday-cart]) .winter-note small {display:none}
-html:not([data-holiday-cart]) .winter-note::after {content:" · Replaced by your code"}
-html[data-festive-active] body:is(.overflow-hidden,:has(.winter-scene),:has(.khf-consent-banner)) :is(.farm-reel-dock,.back-to-top,.mobile-floating-cart-bar,.mobile-bottom-bar) {display:none!important}
-html[data-festive-active] body .farm-reel-dock {
-  position:absolute!important;top:104px;bottom:auto!important;right:3%!important;
-  transform:none!important;width:max-content;
+html[data-festive-active] #cartDrawer .cart-upsell-badge {display:none}
+html[data-festive-active] #checkoutSummaryToggle .toggle-cart-icon {display:none!important}
+.winter-shop {width:21px}
+html[data-festive-active] #cartDrawer .btn-cart-upsell-add,html[data-festive-active] #applyCouponBtn {background:var(--pine);color:white;border-radius:4px;box-shadow:none}
+html[data-festive-active] #checkoutModalOverlay :is(.checkout-summary-card,.payment-option-card.active,#checkoutSummaryToggle) {border:1px solid var(--winter-line);background:#fbf5e9;border-radius:6px}
+html[data-festive-active] #checkoutModalOverlay .form-control {background:white;box-shadow:none;border:1px solid #d9ccb9;border-radius:4px}
+html[data-festive-active] #checkoutModalOverlay .form-control:focus {border-color:#9b6733;outline:1px solid #ae7123}
+html[data-festive-active] #checkoutForm .checkout-form-grid .form-group {margin-bottom:6px}
+html[data-festive-active] #checkoutForm .form-group:has(#chkPhone,#chkEmail) {align-self:end}
+@media (min-width:769px) {
+  html[data-festive-active] #checkoutForm .checkout-form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-festive-active] #checkoutForm .form-control {min-width:0;padding-inline:12px;font-size:14px}
 }
-html[data-festive-active] .farm-reel-dock .farm-reel-video-frame {display:none}
-html[data-festive-active] .farm-reel-dock .farm-reel-compact-trigger {display:flex;min-height:42px;background:#092b20df}
-html[data-festive-active] body:has(.khf-consent-banner) .winter-scene {display:none}
-@media (min-width:761px) and (max-width:1060px) {
-  .winter-hero {padding-left:5%;min-height:560px}
-  .winter-copy {width:55%}
-  .winter-hero img {object-position:67% center}
-  html[data-festive-active] body .farm-reel-dock {right:41%!important;top:92px}
-  .winter-hero picture::after {background:linear-gradient(90deg,#021b10 0%,#021b10c4 42%,transparent 70%)}
-  .winter-links a {font-size:13px}
+html[data-festive-active] :is(#cartDiscountRow,#checkoutDiscountRow) {color:#15573b!important;gap:10px}
+html[data-festive-active] #checkoutModalOverlay .checkout-header h2::after {display:none}
+.winter-note,.winter-check {background:#f5ead6;color:var(--berry);display:flex;align-items:center;gap:16px;padding:14px 5%;font-size:.9rem}
+.winter-note svg,.winter-check svg {width:30px;flex-shrink:0;stroke-width:1.1}
+.winter-note strong {font:500 1.22rem var(--winter-serif)}
+.winter-note small {display:block;margin-top:3px;color:#573f28;line-height:1.45}
+.winter-check {border-radius:5px;margin-bottom:12px;font-weight:600}
+html:not([data-holiday-cart]) .winter-check,html:not([data-holiday-cart]) .winter-note {display:none}
+@keyframes unwrap {from{opacity:.4;transform:translateY(5px)}}
+@media (max-width:1120px) {
+  html[data-festive-active] #products > .container {width:94%;margin-inline:auto}
+  html[data-festive-active] #mainHeader .nav-container {padding-inline:2.8%}
+  html[data-festive-active] #mainHeader .nav-menu {gap:9px}
+  .winter-hero {min-height:calc(var(--winter-nav) + 455px);padding-left:5%}
+  .winter-hero img {object-position:66% center}
+  .winter-hero picture::after {background:linear-gradient(90deg,#230004dd,#23000499 39%,transparent 59%)}
+  .winter-desc {font-size:14px}
+  .winter-origin {padding-inline:1%}
+  .winter-origin span {gap:9px}
+  html[data-festive-active] body .farm-reel-dock {top:calc(var(--winter-nav) + 391px)}
+}
+@media (max-width:900px) {
+  .winter-hero img {object-position:72% center}
+  #home .winter-copy h1 {font-size:58px!important;margin:16px 0 30px!important}
+  .winter-links a:first-child {padding:14px;gap:10px}
+  .winter-origin span {font-size:13px}
+}
+@media (max-width:768px) {
+  html[data-festive-active] #mobileBottomBar {background:#fffaf1!important;border-top:1px solid #d7b884}
+  html[data-festive-active] #mobileBottomBar :is(button,a) {color:var(--pine)!important;background:transparent!important;border:0;box-shadow:none}
+  html[data-festive-active] #mobileBottomBar :is(.mobile-bar-label,svg) {color:inherit!important}
+  html[data-festive-active] #mobileBottomBar .sticky-cart-bottom-btn {color:var(--berry)!important}
+  html[data-festive-active] #mobileBottomBar .sticky-shop-btn .mobile-bar-icon-wrap > span {display:none}
 }
 @media (max-width:760px) {
-  .winter-hero {min-height:auto;display:block;padding:0 0 32px;text-align:center}
-  .winter-hero picture {display:block;position:relative;inset:auto;height:clamp(245px,78vw,365px);margin-top:64px}
-  .winter-hero img {object-position:center 47%}
-  .winter-hero picture::after {background:linear-gradient(transparent 65%,#031c10)}
-  .winter-copy {width:100%;padding:0 15px;margin-top:-12px}
-  .winter-eyebrow {justify-content:center;gap:9px;font-size:10px}
-  #home .winter-copy h1 {font-size:clamp(39px,11vw,58px)!important;margin:13px 0 15px!important}
-  .winter-desc {font-size:14px;line-height:1.55;text-wrap:balance}
-  .winter-links {justify-content:center;gap:6px 16px;margin-top:19px}
-  .winter-links a {font-size:13px;gap:8px}
-  .winter-links a:first-child {padding:12px 16px}
-  html[data-festive-active] body .farm-reel-dock {top:96px;left:12px;right:auto!important}
+  html[data-festive-active] {--winter-nav:94px}
+  html[data-festive-active] #mainHeader .nav-container {padding-inline:4%}
+  html[data-festive-active] #mainHeader .logo-text span:first-child {font-size:15px}
+  html[data-festive-active] #mainHeader .logo-highlight {font-size:8px}
+  html[data-festive-active] #mainHeader .nav-icon-btn {width:38px}
+  html[data-festive-active] #mainHeader .nav-right {gap:2px}
+  .winter-bee {width:31px}
+  .winter-offer a {font-size:11px;gap:7px}
+  .winter-hero {display:flex;flex-direction:column;min-height:0;padding:var(--winter-nav) 0 0;text-align:center}
+  .winter-hero picture {position:relative;display:block;inset:auto;width:100%;height:clamp(245px,73vw,390px);order:2}
+  .winter-hero img {object-position:60% center}
+  .winter-hero picture::after {background:linear-gradient(#270304,transparent 10%)}
+  .winter-copy {width:100%;padding:28px 12px 15px;background:radial-gradient(ellipse at center,#570a16,#270304 72%)}
+  .winter-eyebrow {justify-content:center;gap:10px;font-size:10px;letter-spacing:.19em}
+  .winter-eyebrow::after {display:none}
+  #home .winter-copy h1 {font-size:clamp(47px,13.8vw,73px)!important;margin:10px 0 23px!important}
+  .winter-desc {font-size:13px;line-height:1.55}
+  .winter-links {justify-content:center;gap:20px;margin-top:17px}
+  .winter-links a {font-size:13px;gap:8px;min-height:44px}
+  .winter-links a:first-child {padding:12px 17px}
+  html[data-festive-active] body .farm-reel-dock {top:calc(var(--winter-nav) + 18px);right:4%!important}
+  html[data-festive-active] .farm-reel-dock .farm-reel-compact-trigger {min-height:38px;width:38px;padding:0;justify-content:center;gap:0}
+  html[data-festive-active] .farm-reel-compact-trigger span {display:none}
+  .winter-hero picture::before {left:46.5%;width:10%}
+  .winter-origin {grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 0;padding:21px 0}
+  .winter-origin span {font-size:clamp(11px,3vw,16px);gap:7px}
+  .winter-origin span:nth-child(3) {border:0}
+  html[data-festive-active] #products .product-media > img {padding:22px 8px 41px}
+  html[data-festive-active] #products .product-badge {top:6px;left:6px;font-size:9px;letter-spacing:.05em;padding:4px 7px}
+  html[data-festive-active] #products .filter-tab {font-size:12px}
   html[data-festive-active] #cartDrawer .cart-item-bottom {justify-content:space-between}
   html[data-festive-active] #cartDrawer .cart-item-price small {display:none}
   html[data-festive-active] #cartDrawer .cart-item-price {font-size:1rem;gap:5px}
   html[data-festive-active] #cartDrawer .cart-item-price del {font-size:.74rem}
-  #products .winter-ribbon {font-size:.8rem}
+}
+@media (max-width:365px) {
+  .winter-links {gap:13px}
+  .winter-links a {font-size:12px}
+  .winter-links a:first-child {padding:10px}
+  .winter-eyebrow {font-size:9px}
+  .winter-desc {font-size:12px}
+  html[data-festive-active] #mainHeader .nav-container {padding-inline:9px}
+  html[data-festive-active] #mainHeader .logo {gap:4px}
 }
 .winter-snow,.winter-scene {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8}
 .winter-snow i {position:absolute;top:-10px;aspect-ratio:1;border-radius:50%;background:white;box-shadow:0 0 4px #ffebbe88;animation:drift linear infinite}
