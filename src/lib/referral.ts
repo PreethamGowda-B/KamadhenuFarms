@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { AUTHORITATIVE_PRICES } from '@/lib/products';
+import { FESTIVE_SEASON, isFestiveSeasonActive } from '@/lib/festive-season';
 
 export interface StaticCouponConfig {
   type: 'percent' | 'fixed';
@@ -127,6 +128,22 @@ export async function validateDiscountOrReferralCode(
 
   const code = rawCode.trim().toUpperCase();
   const totalWeightKg = calculateTotalWeightKg(items);
+
+  // Temporary storewide festive coupon: use the existing authoritative subtotal
+  // and whole-rupee rounding, without changing payment or delivery calculations.
+  if (code === FESTIVE_SEASON.code) {
+    const active = isFestiveSeasonActive();
+    return {
+      valid: active,
+      code,
+      discountType: 'percent',
+      discountValue: FESTIVE_SEASON.percent,
+      calculatedDiscount: active ? Math.max(0, Math.round(subtotal * FESTIVE_SEASON.percent / 100)) : 0,
+      message: active ? 'Festive offer: 10% off products.' : 'The festive offer has ended or is not yet available.',
+      source: 'STATIC_COUPON',
+      totalWeightKg,
+    };
+  }
 
   // 1. Check Existing Static Coupons (Backwards Compatibility)
   if (STATIC_VALID_COUPONS[code]) {

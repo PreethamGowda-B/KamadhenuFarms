@@ -64,7 +64,17 @@ function initKamadhenuApp() {
     cart = [];
   }
   let wishlist = JSON.parse(localStorage.getItem('kamadhenu_wishlist')) || [];
-  let currentCoupon = null;
+  const festiveCode = document.documentElement.dataset.festiveCode || '';
+  const festiveActive = () => {
+    const now = Date.now();
+    return Boolean(festiveCode) && now >= Date.parse(document.documentElement.dataset.festiveStart || '') &&
+      now < Date.parse(document.documentElement.dataset.festiveEnd || '');
+  };
+  let currentCoupon = festiveActive() ? festiveCode : null;
+  const playFestiveCartScene = (product, onComplete) => {
+    try { return festiveActive() && window.KHFFestive?.collect(product, onComplete) === true; }
+    catch (_) { return false; } // Visual effects must never block shopping.
+  };
   let isCheckoutSubmitting = false;
 
   // Request timeout wrapper to protect against network drops and freezing
@@ -417,7 +427,8 @@ function initKamadhenuApp() {
 
   // Coupons Database (single source of truth for static client-side preview)
   const validCoupons = {
-    'KHF-OFF': { type: 'percent', value: 5, eligibleProductIds: ['p1', 'p2'], minEligibleKg: 1 }
+    'KHF-OFF': { type: 'percent', value: 5, eligibleProductIds: ['p1', 'p2'], minEligibleKg: 1 },
+    ...(festiveCode ? { [festiveCode]: { type: 'percent', value: Number(document.documentElement.dataset.festivePercent) || 10 } } : {})
   };
 
   function getCartItemWeightKg(item) {
@@ -436,7 +447,7 @@ function initKamadhenuApp() {
    */
   function calculateCouponDiscount(items, couponCode) {
     const subtotal = items.reduce((sum, item) => sum + (item.price * item.qty), 0);
-    if (!couponCode || !validCoupons[couponCode]) {
+    if (!couponCode || !validCoupons[couponCode] || (couponCode === festiveCode && !festiveActive())) {
       return { valid: false, ineligibleOnly: false, belowMinWeight: false, eligibleWeightKg: 0, minEligibleKg: 0, isPartial: false, subtotal, eligibleSubtotal: 0, discount: 0 };
     }
 
@@ -996,6 +1007,7 @@ function initKamadhenuApp() {
     }
 
     // Coupon Calculations (single shared calculator)
+    if (currentCoupon === festiveCode && !festiveActive()) currentCoupon = null;
     const couponCalc = calculateCouponDiscount(cart, currentCoupon);
     const discount = couponCalc.discount;
     const cartDiscountLabelEl = document.getElementById('cartDiscountLabel');
@@ -1186,6 +1198,13 @@ function initKamadhenuApp() {
         }
       }
 
+      if (code === festiveCode && !festiveActive()) {
+        couponFeedback.textContent = 'The festive offer is no longer available.';
+        couponFeedback.classList.add('error');
+        revealCouponFeedbackOnMobile();
+        return;
+      }
+
       // 1. Instant check for local static coupons (single active coupon, no stacking)
       if (validCoupons[code]) {
         const codeData = validCoupons[code];
@@ -1327,6 +1346,7 @@ function initKamadhenuApp() {
     if (openDrawer) {
       openCart();
     }
+    return true;
   };
 
   /* ==========================================================================
@@ -2378,11 +2398,12 @@ function initKamadhenuApp() {
           const isFirstItem = cart.length === 0;
           
           // 1. Add item to cart and defer drawer slide into next frame so tap feedback never stutters
-          addItemToCart(product.id, selectedSize, 1, false);
-          requestAnimationFrame(() => openCart());
-          
-          // 2. Trigger silky smooth celebration (lightweight on mobile so drawer slide never stutters)
-          if (window.CartCelebration) {
+          const added = addItemToCart(product.id, selectedSize, 1, false);
+          const festiveAnimated = added && playFestiveCartScene(product, openCart);
+          if (!festiveAnimated) requestAnimationFrame(() => openCart());
+
+          // Existing celebration is the fallback when the festive scene is unavailable.
+          if (added && !festiveAnimated && window.CartCelebration) {
             window.CartCelebration.trigger(addToCartBtn, product, e, isFirstItem);
           }
           
@@ -2781,7 +2802,7 @@ ${points}
             if (el && typeof val === 'string' && val) el.value = val;
           });
           if (draft.couponCode) {
-            currentCoupon = draft.couponCode;
+            currentCoupon = draft.couponCode === festiveCode && !festiveActive() ? null : draft.couponCode;
           }
           if (draft.paymentMethod) {
             const cards = document.querySelectorAll('.payment-option-card');
@@ -3525,6 +3546,7 @@ ${points}
         return;
       }
 
+      if (currentCoupon === festiveCode && !festiveActive()) { currentCoupon = null; renderCart(); renderCheckoutSummary(); }
       cart = sanitizeCart(cart);
       if (cart.length === 0) {
         isCheckoutSubmitting = false;
@@ -4364,9 +4386,11 @@ ${points}
       btn.classList.add('btn-added-state');
 
       const isFirstItem = cart.length === 0;
-      addItemToCart(pid, size, 1, true);
+      const added = addItemToCart(pid, size, 1, false);
+      const festiveAnimated = added && playFestiveCartScene(productDatabase[pid], openCart);
+      if (!festiveAnimated) openCart();
 
-      if (window.CartCelebration && productDatabase[pid]) {
+      if (added && !festiveAnimated && window.CartCelebration && productDatabase[pid]) {
         window.CartCelebration.trigger(btn, productDatabase[pid], e, isFirstItem);
       }
 
