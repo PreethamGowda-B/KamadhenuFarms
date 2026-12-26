@@ -6,6 +6,7 @@ html[data-festive-active] {
 html[data-festive-active] #mainHeader {
   background:#280509!important; height:var(--winter-nav)!important;
   border-bottom:1px solid #efc7804d!important;box-shadow:none!important;
+  z-index:1000!important;transform:translateZ(0);will-change:transform;
 }
 html[data-festive-active] #mainHeader::before {display:none}
 .winter-offer {height:32px;background:linear-gradient(110deg,#deb874,#ffebbe,#deb877);display:grid;place-items:center}
@@ -576,10 +577,17 @@ html[data-festive-active] .gallery {
   background:linear-gradient(180deg,#fcf8ef 0%,#f5ecda 100%)!important;
   padding:clamp(56px,6.5vw,104px) 0!important;
 }
+html[data-festive-active] .gallery .gallery-filters button[role="tab"],
 html[data-festive-active] .gallery .gallery-tab {
-  background:transparent!important;color:#4a3d31!important;border:1px solid #dac8a9!important;
-  border-radius:999px!important;font-weight:600;transition:all .25s ease!important;
+  background:#fffdf8!important;color:#3d2f22!important;border:1px solid #d5c19e!important;
+  border-radius:999px!important;font-weight:600;transition:background .25s ease,color .25s ease,border-color .25s ease!important;
+  overflow:hidden;
 }
+html[data-festive-active] .gallery .gallery-filters button[role="tab"] > span:first-child:not(:last-child) {
+  background:var(--pine)!important;
+}
+html[data-festive-active] .gallery .gallery-filters button[role="tab"][aria-selected="true"],
+html[data-festive-active] .gallery .gallery-filters button[role="tab"]:hover,
 html[data-festive-active] .gallery .gallery-tab.active,
 html[data-festive-active] .gallery .gallery-tab:hover {
   background:var(--pine)!important;color:#fff8e8!important;border-color:var(--pine)!important;
@@ -587,9 +595,15 @@ html[data-festive-active] .gallery .gallery-tab:hover {
 html[data-festive-active] .gallery .gallery-item {
   border-radius:12px!important;overflow:hidden;border:1px solid #dfd0b4!important;
   box-shadow:0 12px 30px #3c1e070f!important;transition:transform .3s ease,box-shadow .3s ease,border-color .3s ease!important;
+  background:#f5ecda!important;
 }
 html[data-festive-active] .gallery .gallery-item:hover {
   transform:translateY(-4px);border-color:#c8a45c!important;box-shadow:0 20px 44px #3c1e071a!important;
+}
+html[data-festive-active] .gallery .gallery-item img {object-position:center;}
+@media (max-width:760px) {
+  html[data-festive-active] .gallery .gallery-filters {gap:8px!important;margin:1.75rem 0 2rem!important;}
+  html[data-festive-active] .gallery .gallery-filters button[role="tab"] {padding:8px 13px!important;font-size:12px!important;}
 }
 
 /* 8. Hive to Home Journey — Deep Pine Editorial Steps */
@@ -634,23 +648,52 @@ html[data-festive-active] .benefits .benefit-card p {color:#55473a!important}
 /* 10. Customer Reviews — Gilded Velvet & Cream Split */
 html[data-festive-active] .testimonials {
   background:linear-gradient(180deg,#f5ecda 0%,#fcf8ef 100%)!important;
-  padding:clamp(52px,6vw,96px) 0!important;border-top:1px solid #e2d1b2;
+  padding:clamp(52px,6vw,96px) 16px!important;border-top:1px solid #e2d1b2;
 }
 html[data-festive-active] .testimonials .farm-reviews {
-  background:#fffdf8!important;border:1px solid #dfd0b4!important;border-radius:16px!important;
+  background:#fffdf8!important;border:1px solid #dfd0b4!important;border-radius:18px!important;
   box-shadow:0 24px 60px #3e190612!important;overflow:hidden;
+  padding:clamp(20px,3vw,34px)!important;gap:clamp(24px,4vw,52px)!important;
+  box-sizing:border-box;width:100%;max-width:1220px;margin-inline:auto;
+}
+html[data-festive-active] .testimonials .review-photo {
+  border-radius:14px!important;min-height:360px;align-items:flex-start!important;
+  padding:clamp(18px,2.5vw,28px)!important;
+}
+html[data-festive-active] .testimonials .review-panel {
+  padding:clamp(8px,1.5vw,18px) clamp(4px,1vw,14px) clamp(8px,1.5vw,18px) 0!important;
+  min-width:0;display:flex;flex-direction:column;justify-content:center;
 }
 html[data-festive-active] .testimonials .review-kicker {color:var(--berry)!important;letter-spacing:.22em}
 html[data-festive-active] .testimonials #reviewTitle {font-family:var(--winter-serif)!important;color:var(--pine)!important}
 html[data-festive-active] .testimonials #reviewTitle em {color:var(--berry)!important}
 html[data-festive-active] .testimonials .review-rating {
-  background:#280509e6!important;color:var(--champagne)!important;border:1px solid #f6d39177!important;
+  background:#280509eb!important;color:var(--champagne)!important;border:1px solid #f6d39177!important;
+  width:fit-content!important;max-width:100%!important;display:inline-flex!important;align-items:center!important;
+  gap:10px!important;padding:8px 18px!important;border-radius:999px!important;
+  font-size:clamp(1.65rem,2.4vw,2.2rem)!important;line-height:1.1!important;
+  backdrop-filter:blur(8px);box-shadow:0 8px 22px #0f010355;
 }
+html[data-festive-active] .testimonials .review-rating span {font-size:1rem!important;letter-spacing:2px!important;}
 html[data-festive-active] .testimonials .review-source {
-  background:#12392ee6!important;color:#fff8e8!important;border:1px solid #f6d39166!important;
+  background:#12392eeb!important;color:#fff8e8!important;border:1px solid #f6d39166!important;
+  width:fit-content!important;max-width:100%!important;display:inline-flex!important;align-items:center!important;
+  padding:7px 14px!important;border-radius:999px!important;margin-top:10px!important;
+  font-size:.82rem!important;line-height:1.2!important;backdrop-filter:blur(8px);
 }
 html[data-festive-active] .testimonials figcaption span {
   background:var(--pine)!important;color:var(--champagne)!important;border:1px solid #d4af6666!important;
+}
+html[data-festive-active] .testimonials .review-tools {
+  padding-right:4px;gap:12px 16px;
+}
+html[data-festive-active] .testimonials .review-tools a {white-space:nowrap;}
+@media (max-width:760px) {
+  html[data-festive-active] .testimonials .farm-reviews {padding:16px!important;gap:20px!important;}
+  html[data-festive-active] .testimonials .review-photo {min-height:220px;}
+  html[data-festive-active] .testimonials .review-panel {padding:0!important;}
+  html[data-festive-active] .testimonials .review-rating {font-size:1.55rem!important;padding:6px 14px!important;}
+  html[data-festive-active] .testimonials .review-source {font-size:.76rem!important;padding:5px 12px!important;}
 }
 
 /* 11. FAQ — Editorial Lookbook Accordion */
@@ -673,6 +716,7 @@ html[data-festive-active] .contact {
   background:radial-gradient(ellipse at 20% 10%,#17483a 0%,#0d2e23 65%,#082018 100%)!important;
   color:var(--porcelain)!important;border-top:1px solid #d4af6666!important;
   padding:clamp(56px,6.5vw,104px) 0!important;
+  position:relative;isolation:isolate;z-index:0!important;
 }
 html[data-festive-active] .contact .section-subtitle {color:var(--champagne)!important;letter-spacing:.26em}
 html[data-festive-active] .contact h2 {font-family:var(--winter-serif)!important;color:#fff8e8!important;font-weight:400;letter-spacing:-.03em}
@@ -689,6 +733,10 @@ html[data-festive-active] .contact .instagram-qr-wrapper a {color:var(--champagn
 html[data-festive-active] .contact .map-wrapper {
   border-radius:14px!important;overflow:hidden;border:1px solid #e4c17a55!important;
   box-shadow:0 18px 42px #02120c55!important;
+  position:relative;isolation:isolate;z-index:0!important;background:#0d2e23;
+}
+html[data-festive-active] .contact .map-wrapper iframe {
+  position:relative;z-index:0!important;display:block;width:100%;height:100%;min-height:220px;border:0;
 }
 html[data-festive-active] .contact .contact-form-container {
   background:#fffdf8!important;color:#2c2219!important;border:1px solid #e3d1b0!important;
@@ -733,6 +781,27 @@ html[data-festive-active] .final-cta .btn-glass:hover {background:#f6d39124!impo
   html[data-festive-active] .contact .contact-details[style*="margin-left"] {margin-left:0!important}
   html[data-festive-active] .final-cta-buttons {flex-direction:column;align-items:stretch;max-width:340px;margin-inline:auto}
   html[data-festive-active] .final-cta-buttons .btn {justify-content:center;width:100%}
+}
+
+/* Ensure bottom footer links clear the floating WhatsApp button on desktop & mobile */
+html[data-festive-active] footer {
+  padding-bottom:max(96px,env(safe-area-inset-bottom,0px))!important;
+}
+html[data-festive-active] footer .footer-bottom-links {
+  display:flex!important;flex-wrap:wrap!important;gap:10px 18px!important;
+}
+html[data-festive-active] footer .footer-bottom-links a {
+  white-space:nowrap!important;
+}
+@media (max-width:768px) {
+  html[data-festive-active] footer .footer-bottom-links {
+    justify-content:center!important;
+  }
+}
+@media (min-width:769px) {
+  html[data-festive-active] footer .footer-bottom {
+    padding-right:84px!important;
+  }
 }
 
 @media (prefers-reduced-motion:reduce) {
