@@ -22,6 +22,16 @@ describe('public Meta events', () => {
     expect(safeMetaUrl(home + '/products/pure-raw-honey/500g')).toBe(true);
     expect(safeMetaUrl(home + '/?fbclid=example123','https://www.facebook.com/')).toBe(true);
   });
+  it('allows only valid public product-selection route parameters and known anchors', () => {
+    expect(safeMetaUrl(home + '/?merchantProduct=p1&merchantSize=500g#product-p1')).toBe(true);
+    expect(safeMetaUrl(home + '/#benefits')).toBe(true);
+    expect(safeMetaUrl(home + '/#how-to-buy')).toBe(true);
+    expect(safeMetaUrl(home + '/?merchantProduct=p1&merchantSize=500g&token=secret')).toBe(false);
+    expect(safeMetaUrl(home + '/?merchantProduct=p1&merchantSize=500g#product-p2')).toBe(false);
+    expect(safeMetaUrl(home + '/?merchantProduct=p1')).toBe(false);
+    expect(safeMetaUrl(home + '/?merchantProduct=p1&merchantProduct=p2&merchantSize=500g')).toBe(false);
+    expect(safeMetaUrl(home + '/?merchantProduct=private&merchantSize=500g')).toBe(false);
+  });
   it('rejects unknown URL fields, private routes, previews and sensitive referrers', () => {
     for (const url of [home+'/order-confirmation?token=secret',home+'/?email=private',home+'/#private123',home+'/?fbclid=foo%40bar', 'https://example.vercel.app/']) expect(safeMetaUrl(url)).toBe(false);
     expect(safeMetaUrl(home+'/',home+'/order-confirmation?token=secret')).toBe(false);

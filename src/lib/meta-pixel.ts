@@ -11,10 +11,18 @@ export function safeMetaUrl(raw: string, referrer = ''): boolean {
   try {
     const url = new URL(raw);
     if (!analyticsPage(url.origin, url.pathname) || url.username || url.password) return false;
-    if (url.hash && !/^#(?:home|products|about|gallery|reviews|contact|faq|shop|testimonials)$/.test(url.hash)) return false;
+    if (url.hash && !/^#(?:home|products|about|gallery|reviews|contact|faq|shop|testimonials|benefits|how-to-buy|our-honey|product-p[12])$/.test(url.hash)) return false;
+    const seen = new Set<string>();
     for (const [key, value] of url.searchParams) {
-      if (key !== 'fbclid' || !/^[a-zA-Z0-9_-]{1,500}$/.test(value)) return false;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      if (key === 'fbclid' && /^[a-zA-Z0-9_-]{1,500}$/.test(value)) continue;
+      if (url.pathname === '/' && key === 'merchantProduct' && /^p[12]$/.test(value)) continue;
+      if (url.pathname === '/' && key === 'merchantSize' && /^(250g|500g|1kg)$/.test(value)) continue;
+      return false;
     }
+    if (seen.has('merchantProduct') !== seen.has('merchantSize')) return false;
+    if (seen.has('merchantProduct') && url.hash.startsWith('#product-') && url.hash !== '#product-' + url.searchParams.get('merchantProduct')) return false;
     if (!referrer) return true;
     const ref = new URL(referrer);
     if (ref.origin === url.origin) return safeMetaUrl(referrer);

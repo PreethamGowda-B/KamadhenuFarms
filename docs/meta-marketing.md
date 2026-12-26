@@ -2,7 +2,7 @@
 Dataset/pixel 1543505327593335. Existing KMD AI dataset and Google Analytics are untouched.
 Separate advertising opt-in is disabled by default; no noscript tracker or automatic advanced matching.
 The browser tag is limited to the production public store and six public variant pages.
-Unexpected query parameters and nonpublic referrers prevent activation (fbclid is allowed).
+Unexpected query parameters and nonpublic referrers prevent activation (fbclid and strictly validated public product/size selections are allowed).
 Disable automatic advanced matching and automatic events without code in Events Manager before the production test.
 Do not enable automatic events/form collection on the store.
 
@@ -23,4 +23,4 @@ and check no Pixel activity; reopen Privacy preferences and allow advertising on
 to a product, add to cart, and start checkout. Confirm events and correct IDs/INR values; withdraw
 consent and check no further events. GA consent remains separate. Verify Meta ad account assigned
 and catalogue IDs match before launching paid campaigns. Check attribution with a real ad click
-before paid scaling; URLs with parameters other than fbclid deliberately do not activate Meta.
+before paid scaling; URLs with parameters other than fbclid and validated product/size selections deliberately do not activate Meta.

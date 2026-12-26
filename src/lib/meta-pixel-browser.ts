@@ -11,6 +11,8 @@ let active = false;
 let lastPage = '';
 let loading = false;
 let sdkReady = false;
+type StorePayload = NonNullable<ReturnType<typeof metaStoreEvent>>;
+let pendingEvents: Array<{ page: string; event: StorePayload }> = [];
 
 export function marketingAllowed() {
   try { return localStorage.getItem(META_CONSENT_KEY) === 'allow'; } catch { return false; }
@@ -36,6 +38,7 @@ export function suspendMeta() {
   if (active) (window as MetaWindow).fbq?.('consent', 'revoke');
   active = false;
   lastPage = '';
+  pendingEvents = [];
 }
 
 export function activateMeta() {
@@ -66,11 +69,12 @@ export function activateMeta() {
       loading = false;
       // It may finish loading after a visitor leaves the shop or withdraws consent.
       sdkReady = true;
-      if (!eligible()) { fbq('consent', 'revoke'); return; }
+      if (!eligible()) { pendingEvents = []; fbq('consent', 'revoke'); return; }
       activateMeta();
     };
     script.onerror = () => {
       loading = false;
+      pendingEvents = [];
       script.remove();
       if (w.fbq === fbq) { delete w.fbq; delete w._fbq; }
     };
@@ -85,11 +89,23 @@ export function activateMeta() {
     const items = productView(location.pathname);
     if (items) trackMetaStoreEvent('view_item', items);
   }
+  const queued = pendingEvents;
+  pendingEvents = [];
+  for (const entry of queued) {
+    if (entry.page === location.href && eligible()) w.fbq?.('trackSingle', META_PIXEL_ID, entry.event.name, entry.event.params);
+  }
 }
 
 export function trackMetaStoreEvent(name: string, items: unknown) {
   if (!eligible()) { suspendMeta(); return; }
-  if (!active || !initialized) return;
   const event = metaStoreEvent(name, items);
-  if (event) (window as MetaWindow).fbq?.('trackSingle', META_PIXEL_ID, event.name, event.params);
+  if (!event) return;
+  if (!active || !initialized) {
+    // On merchant Buy Now the user action may happen before the asynchronous
+    // Pixel finishes loading. Keep only bounded, sanitized events in memory.
+    if (pendingEvents.length < 20) pendingEvents.push({page: location.href, event});
+    activateMeta();
+    return;
+  }
+  (window as MetaWindow).fbq?.('trackSingle', META_PIXEL_ID, event.name, event.params);
 }

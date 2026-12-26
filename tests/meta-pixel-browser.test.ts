@@ -50,3 +50,24 @@ it('does not initialize if consent is withdrawn or page becomes private during l
   m.activateMeta();
   expect(w.fbq?.queue.some(x=>x[0]==='init')).toBe(true);
 });
+it('queues a validated cart event during SDK load on merchant product links', async()=>{
+  const m=await import('../src/lib/meta-pixel-browser');
+  location.href=origin+'/?merchantProduct=p1&merchantSize=500g#product-p1';
+  m.persistMarketingChoice('allow');
+  m.trackMetaStoreEvent('add_to_cart',[{id:'p1',size:'500g',qty:1}]);
+  expect(append).toHaveBeenCalledTimes(1);
+  script.onload?.();
+  expect(w.fbq?.queue.filter(x=>x[2]==='AddToCart')).toHaveLength(1);
+  m.activateMeta();
+  expect(w.fbq?.queue.filter(x=>x[2]==='AddToCart')).toHaveLength(1);
+});
+it('drops queued events if the visitor withdraws marketing consent', async()=>{
+  const m=await import('../src/lib/meta-pixel-browser');
+  m.persistMarketingChoice('allow');
+  m.trackMetaStoreEvent('add_to_cart',[{id:'p1',size:'500g',qty:1}]);
+  m.persistMarketingChoice('deny');
+  script.onload?.();
+  m.persistMarketingChoice('allow');
+  m.activateMeta();
+  expect(w.fbq?.queue.filter(x=>x[2]==='AddToCart')).toHaveLength(0);
+});
