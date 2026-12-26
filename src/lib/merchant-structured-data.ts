@@ -1,0 +1,66 @@
+import { MERCHANT_BRAND, MERCHANT_ORIGIN, type MerchantOffer } from './merchant-catalog';
+import { FREE_SHIPPING_THRESHOLD, OUTSIDE_STATE_SUBSIDIZED_FEE } from './shipping';
+
+const CONTEXT = 'https://schema.org';
+const MERCHANT_ID = MERCHANT_ORIGIN + '/#organization';
+const shippingDestination = { '@type': 'DefinedRegion', addressCountry: 'IN' };
+const cappedRate = { '@type': 'MonetaryAmount', currency: 'INR', maxValue: OUTSIDE_STATE_SUBSIDIZED_FEE };
+const duration = (minValue: number, maxValue: number) =>
+  ({ '@type': 'QuantitativeValue', minValue, maxValue, unitCode: 'DAY' });
+const handlingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function merchantOrganizationSchema() {
+  return {
+    '@context': CONTEXT, '@type': 'OnlineStore', '@id': MERCHANT_ID,
+    name: MERCHANT_BRAND, url: MERCHANT_ORIGIN,
+    // The published policy includes specific damage/incorrect-item remedies.
+    // Link to the actual policy instead of declaring an unverified general return window.
+    hasMerchantReturnPolicy: {
+      '@type': 'MerchantReturnPolicy', merchantReturnLink: MERCHANT_ORIGIN + '/refund-policy',
+    },
+    hasShippingService: {
+      '@type': 'ShippingService', name: 'Standard India delivery',
+      url: MERCHANT_ORIGIN + '/shipping-policy',
+      description: 'For product subtotals of ₹999 or more before discounts, free delivery to eligible Karnataka PIN codes and ₹99 elsewhere in India. Below ₹999, delivery charges are calculated at checkout by PIN code and package weight.',
+      handlingTime: {
+        '@type': 'ServicePeriod', duration: duration(0, 1),
+        businessDays: handlingDays.map(day => CONTEXT + '/' + day),
+      },
+      shippingConditions: {
+        '@type': 'ShippingConditions', shippingDestination,
+        orderValue: { '@type': 'MonetaryAmount', currency: 'INR', minValue: FREE_SHIPPING_THRESHOLD },
+        shippingRate: cappedRate,
+        transitTime: { '@type': 'ServicePeriod', duration: duration(1, 6) },
+      },
+    },
+  };
+}
+
+export function merchantProductSchema(offer: MerchantOffer, available: boolean) {
+  return {
+    '@context': CONTEXT, '@type': 'Product', name: offer.title,
+    description: offer.description, image: offer.imageLink, sku: offer.id, size: offer.size,
+    brand: { '@type': 'Brand', name: offer.brand },
+    offers: {
+      '@type': 'Offer', url: offer.link, priceCurrency: 'INR', price: offer.price.toFixed(2),
+      availability: CONTEXT + '/' + (available ? 'InStock' : 'OutOfStock'),
+      itemCondition: CONTEXT + '/NewCondition',
+      seller: { '@type': 'OnlineStore', '@id': MERCHANT_ID, name: MERCHANT_BRAND },
+      // An individual item at/above the threshold qualifies for the capped fee.
+      // Lower-price offers have variable shipping fees; don't invent a flat rate.
+      ...(offer.price >= FREE_SHIPPING_THRESHOLD ? {
+        shippingDetails: {
+          '@type': 'OfferShippingDetails', shippingDestination, shippingRate: cappedRate,
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            handlingTime: duration(0, 1), transitTime: duration(1, 6),
+          },
+        },
+      } : {}),
+    },
+  };
+}
+
+export function serializeMerchantSchema(schema: object): string {
+  return JSON.stringify(schema).replace(/</g, '\\u003c');
+}

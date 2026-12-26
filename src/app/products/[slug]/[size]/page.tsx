@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
+import { merchantProductSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
 import BuyButton from './BuyButton';
 
 export const runtime = 'nodejs';
@@ -35,16 +36,10 @@ export default async function ProductPage({ params }: Props) {
   }
   const offer = offers.find((o) => o.slug === slug && o.size === size) ?? base;
   const available = !inventoryUnavailable && offer.availability === 'in_stock';
-  const structured = {
-    '@context': 'https://schema.org', '@type': 'Product', name: offer.title,
-    description: offer.description, image: offer.imageLink, sku: offer.id, size: offer.size,
-    brand: { '@type': 'Brand', name: offer.brand },
-    offers: { '@type': 'Offer', url: offer.link, priceCurrency: 'INR', price: offer.price.toFixed(2),
-      availability: 'https://schema.org/' + (available ? 'InStock' : 'OutOfStock'), itemCondition: 'https://schema.org/NewCondition' },
-  };
+  const structured = merchantProductSchema(offer, available);
   return (
     <main className="min-h-screen bg-[#faf6ed] text-[#29241c]">
-      {!inventoryUnavailable && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />}
+      {!inventoryUnavailable && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(structured) }} />}
       <header className="border-b border-[#e8ddc4] bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <a href="/" className="text-lg font-bold text-[#805b18]">{MERCHANT_BRAND}</a>

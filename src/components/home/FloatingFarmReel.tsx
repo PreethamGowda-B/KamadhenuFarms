@@ -20,6 +20,35 @@ export function FloatingFarmReel() {
   const [isMuted, setIsMuted] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isBlockedByModal, setIsBlockedByModal] = useState(false);
+  const [isCompactScreen, setIsCompactScreen] = useState(false);
+
+  // Allow the mini controls to keep clear of the real cart height, including
+  // large text and other viewport-dependent sizing.
+  useEffect(() => {
+    const cart = document.getElementById('mobileFloatingCartBar');
+    if (!cart || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const height = cart.offsetHeight;
+      if (height > 0) {
+        document.body.style.setProperty('--farm-mobile-cart-height', Math.max(72, height) + 'px');
+      }
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(cart);
+    update();
+    return () => {
+      observer.disconnect();
+      document.body.style.removeProperty('--farm-mobile-cart-height');
+    };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-height: 480px)');
+    const sync = () => setIsCompactScreen(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
 
   // Sync with body overflow-hidden when cart, checkout, or gallery lightbox opens
   useEffect(() => {
@@ -36,7 +65,11 @@ export function FloatingFarmReel() {
   // Ensure muted autoplay kicks in reliably on mount & visibility restore
   useEffect(() => {
     const vid = miniVideoRef.current;
-    if (!vid || !isVisible || isExpanded || isBlockedByModal) return;
+    if (!vid) return;
+    if (!isVisible || isExpanded || isBlockedByModal || isCompactScreen) {
+      vid.pause();
+      return;
+    }
     vid.muted = isMuted;
     const playPromise = vid.play();
     if (playPromise && typeof playPromise.catch === 'function') {
@@ -47,7 +80,7 @@ export function FloatingFarmReel() {
         vid.play().catch(() => {});
       });
     }
-  }, [isVisible, isExpanded, isBlockedByModal, isMuted]);
+  }, [isVisible, isExpanded, isBlockedByModal, isMuted, isCompactScreen]);
 
   const handleHide = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -120,8 +153,17 @@ export function FloatingFarmReel() {
                 : { opacity: 0, x: 48, scale: 0.86 }
             }
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed right-2.5 bottom-[76px] sm:bottom-[84px] md:right-[30px] md:bottom-[104px] z-[965] select-none"
+            className="farm-reel-dock farm-reel-card fixed z-[965] select-none"
           >
+            <button
+              type="button"
+              onClick={handleExpand}
+              aria-label="Watch Farm Reel"
+              className="farm-reel-compact-trigger items-center gap-1.5 px-3 py-2 rounded-xl border border-[#d8a64f]/70 bg-[#180e06] text-[#fef3d6] shadow-lg"
+            >
+              <Film className="w-3.5 h-3.5 text-[#f5bd45]" />
+              <span className="text-[11px] font-semibold">Watch reel</span>
+            </button>
             <div
               onClick={handleExpand}
               role="button"
@@ -133,7 +175,7 @@ export function FloatingFarmReel() {
                 }
               }}
               aria-label="Watch Kamadhenu Honey Farms reel in full view"
-              className="group relative w-[98px] sm:w-[116px] md:w-[152px] lg:w-[164px] aspect-[9/16] rounded-2xl overflow-hidden bg-[#160c04] border border-[#d8a64f]/55 shadow-[0_14px_38px_rgba(20,10,2,0.42)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] hover:border-[#f5bd45]"
+              className="farm-reel-video-frame group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#160c04] border border-[#d8a64f]/55 shadow-[0_14px_38px_rgba(20,10,2,0.42)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] hover:border-[#f5bd45]"
             >
               <video
                 ref={miniVideoRef}
@@ -217,7 +259,7 @@ export function FloatingFarmReel() {
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             style={{ background: 'rgba(24, 14, 6, 0.94)', color: '#fef3d6' }}
-            className="fixed right-0 bottom-[82px] sm:bottom-[90px] md:bottom-[108px] z-[965] flex items-center gap-1.5 pl-3 pr-2.5 py-2 rounded-l-xl border border-r-0 border-[#d8a64f]/70 shadow-[0_10px_28px_rgba(20,10,2,0.3)] hover:brightness-110 transition-all duration-200"
+            className="farm-reel-dock farm-reel-reopen fixed z-[965] flex items-center gap-1.5 pl-3 pr-2.5 py-2 rounded-l-xl border border-r-0 border-[#d8a64f]/70 shadow-[0_10px_28px_rgba(20,10,2,0.3)] hover:brightness-110 transition-all duration-200"
           >
             <Film className="w-3.5 h-3.5 text-[#f5bd45]" />
             <span className="text-[11px] font-semibold tracking-wide">Farm Reel</span>

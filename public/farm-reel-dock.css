@@ -1,0 +1,58 @@
+/* The reel, back-to-top and cart controls have separate fixed docking spaces. */
+.farm-reel-dock {
+  --farm-reel-bottom: 104px;
+  --farm-reel-width: 152px;
+  bottom: var(--farm-reel-bottom);
+  right: 30px;
+}
+.farm-reel-reopen { right: 0; }
+.farm-reel-compact-trigger { display: none; }
+/* Back-to-top occupies bottom:100px through 144px on desktop. */
+body:has(:where(.back-to-top.visible)) .farm-reel-dock {
+  --farm-reel-bottom: 158px;
+}
+.farm-reel-video-frame {
+  width: min(var(--farm-reel-width), max(88px, calc((100dvh - var(--farm-reel-bottom) - 105px) * .5625)));
+}
+@media (min-width: 1024px) {
+  .farm-reel-dock { --farm-reel-width: 164px; }
+}
+@media (max-width: 768px) {
+  /* The bottom navigation is 56px high; the quick-cart sits above it. */
+  .farm-reel-dock,
+  body:has(:where(.back-to-top.visible)) .farm-reel-dock {
+    --farm-reel-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    --farm-reel-width: 98px;
+    right: 10px;
+  }
+  .farm-reel-reopen,
+  body:has(:where(.back-to-top.visible)) .farm-reel-reopen { right: 0; }
+  body.has-floating-cart .farm-reel-dock {
+    --farm-reel-bottom: calc(76px + var(--farm-mobile-cart-height, 72px) + env(safe-area-inset-bottom, 0px));
+  }
+  /* Put the scroll arrow in its own left-hand lane on small screens. */
+  .back-to-top {
+    left: 16px;
+    right: auto;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    width: 44px;
+    height: 44px;
+    transition-property: opacity, transform, background-color, color, box-shadow;
+  }
+  body.has-floating-cart .back-to-top {
+    bottom: calc(76px + var(--farm-mobile-cart-height, 72px) + env(safe-area-inset-bottom, 0px));
+  }
+  body.overflow-hidden .back-to-top { visibility: hidden; }
+}
+@media (min-width: 640px) and (max-width: 768px) {
+  .farm-reel-dock, body:has(:where(.back-to-top.visible)) .farm-reel-dock { --farm-reel-width: 116px; }
+}
+@media (max-height: 480px) {
+  /* Keep a compact entry point instead of placing video over the header. */
+  .farm-reel-video-frame { display: none; }
+  .farm-reel-compact-trigger { display: flex; }
+}
+/* Avoid a second moving element crossing the shopping controls when docking changes. */
+@media (prefers-reduced-motion: reduce) {
+  .farm-reel-dock, .back-to-top { transition: none; }
+}

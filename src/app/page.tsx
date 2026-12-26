@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { GalleryLightboxSection } from '@/components/home/GalleryLightboxSection';
 import { FloatingFarmReel } from '@/components/home/FloatingFarmReel';
+import { merchantOrganizationSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
 
 export default function RootHomePage() {
   const htmlPath = path.join(process.cwd(), 'index.html');
@@ -37,6 +38,8 @@ export default function RootHomePage() {
   return (
     <>
       <link rel="stylesheet" href="/styles.css?v=farm-reviews-2" />
+      <link rel="stylesheet" href="/farm-reel-dock.css?v=1" />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(merchantOrganizationSchema()) }} />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
