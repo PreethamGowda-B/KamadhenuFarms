@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { after } from 'next/server';
 import {
   CashfreePaymentEntity,
+  CashfreeOrderResponse,
   getCashfreeOrder,
   getCashfreeOrderPayments,
 } from '@/lib/cashfree';
@@ -25,6 +26,9 @@ export type CashfreeVerificationOutcome =
       outcome: 'PENDING';
       order: any;
       message: string;
+      // An explicitly ACTIVE, matching original session with no recorded attempts.
+      // Never use this as authority to create a replacement order.
+      resumableSession?: CashfreeOrderResponse;
     }
   | {
       outcome: 'CANCELLED';
@@ -178,7 +182,28 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
   if (!cfOrderStatus || !['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(cfOrderStatus)) {
     return pendingVerification(order);
   }
-  if (!latestAttempt && cfOrderStatus === 'ACTIVE') return pendingVerification(order);
+  if (!latestAttempt && cfOrderStatus === 'ACTIVE') {
+    const expectedAmount = order.paymentMethod === 'COD' ? order.advanceAmount : order.total;
+    const expiresAt = cfOrder.order_expiry_time ? Date.parse(cfOrder.order_expiry_time) : null;
+    if (order.orderStatus === 'NEW' &&
+        ['PAYMENT_PENDING', 'COD_ADVANCE_PENDING'].includes(order.paymentStatus) &&
+        typeof cfOrder.payment_session_id === 'string' && cfOrder.payment_session_id.trim() &&
+        cfOrder.order_id === targetOrderId &&
+        Number.isFinite(Number(expectedAmount)) && Number(expectedAmount) > 0 &&
+        Math.round(Number(cfOrder.order_amount) * 100) === Math.round(Number(expectedAmount) * 100) &&
+        cfOrder.order_currency === (order.currency || 'INR') &&
+        (expiresAt === null || (Number.isFinite(expiresAt) && expiresAt > Date.now()))) {
+      // A second, fresh verification is required on the user's explicit resume click.
+      // Reopen only this exact gateway session; don't label an unknown payment failed.
+      return {
+        outcome: 'PENDING',
+        order,
+        message: 'Cashfree has no recorded payment attempt for this active order. You can continue the same payment session if your account was not debited.',
+        resumableSession: cfOrder,
+      };
+    }
+    return pendingVerification(order);
+  }
   if (latestAttempt && !['FAILED', 'USER_DROPPED', 'CANCELLED'].includes(latestAttempt.payment_status)) return pendingVerification(order);
   if (latestAttempt && latestAttempt.payment_status === 'FAILED') {
     const failedClaim = await prisma.order.updateMany({

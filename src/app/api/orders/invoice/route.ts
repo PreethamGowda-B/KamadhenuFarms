@@ -123,6 +123,7 @@ export async function GET(req: NextRequest) {
         },
         items: order.items.map((item) => ({
           id: item.id,
+          productId: item.productId,
           productName: item.productNameSnapshot,
           weightVariant: item.weightVariant,
           quantity: item.quantity,

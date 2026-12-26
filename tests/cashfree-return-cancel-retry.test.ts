@@ -257,6 +257,95 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
   });
 
+  it('distinguishes an unstarted ACTIVE order and only reopens its original session on explicit request', async () => {
+    const order = makePendingOrder({ total: 1698 });
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockResolvedValue([]);
+    getCashfreeOrderMock.mockResolvedValue({
+      order_id: order.orderNumber,
+      order_status: 'ACTIVE',
+      order_amount: 1698,
+      order_currency: 'INR',
+      payment_session_id: 'original_only',
+      order_expiry_time: new Date(Date.now() + 600_000).toISOString(),
+    });
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    const check = (body: Record<string, unknown>) => checkoutVerifyPost(new NextRequest(
+      'https://www.kamadhenuhoneyfarms.in/api/checkout/verify', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orderNumber: order.orderNumber, token, ...body }),
+      }));
+    const before = await check({});
+    expect(before.status).toBe(202);
+    const beforeJson = await before.json();
+    expect(beforeJson).toMatchObject({ status: 'NOT_STARTED', pending: true, canResume: true, amount: 1698, currency: 'INR' });
+    expect(beforeJson.paymentSessionId).toBeUndefined();
+    const unauthorized = await check({ token: 'invalid', resumeExisting: true });
+    expect(unauthorized.status).toBe(403);
+    const explicit = await check({ resumeExisting: true });
+    expect(explicit.status).toBe(200);
+    expect(await explicit.json()).toMatchObject({ status: 'NOT_STARTED', canResume: true, paymentSessionId: 'original_only', environment: 'sandbox' });
+    // Payment submitted after the first check must block resumption.
+    getCashfreeOrderPaymentsMock.mockResolvedValue([{ payment_status: 'PENDING' }]);
+    const pending = await check({ resumeExisting: true });
+    expect(pending.status).toBe(202);
+    expect(await pending.json()).not.toHaveProperty('paymentSessionId');
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not resume an ACTIVE session when gateway amount or identity is inconsistent', async () => {
+    const order = makePendingOrder();
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockResolvedValue([]);
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    for (const overrides of [
+      { order_amount: 999 }, { order_id: 'wrong-order' }, { order_currency: 'USD' },
+      { order_expiry_time: new Date(Date.now() - 60000).toISOString() },
+    ]) {
+      getCashfreeOrderMock.mockResolvedValue({ order_id: order.orderNumber, order_status: 'ACTIVE',
+        order_amount: 1000, order_currency: 'INR', payment_session_id: 'original', ...overrides });
+      const response = await checkoutVerifyPost(new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/verify', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orderNumber: order.orderNumber, token, resumeExisting: true }),
+      }));
+      expect(response.status).toBe(202);
+      const data = await response.json();
+      expect(data.status).toBe('PENDING');
+      expect(data.paymentSessionId).toBeUndefined();
+    }
+  });
+
+  it('reuses only the matching unstarted cart, never creates a replacement for an ACTIVE order', async () => {
+    const order = makePendingOrder({
+      total: 1698, items: [{ productId: 'p1', weightVariant: '1kg', quantity: 2, unitPrice: 849, totalPrice: 1698 }],
+      shippingAddress: { recipientName: 'Meera', mobileNumber: '9876543210', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', pincode: '560038' },
+    });
+    prismaMock.order.findFirst.mockResolvedValue(order);
+    getCashfreeOrderPaymentsMock.mockResolvedValue([]);
+    getCashfreeOrderMock.mockResolvedValue({ order_id: order.orderNumber, order_status: 'ACTIVE',
+      order_amount: 1698, order_currency: 'INR', payment_session_id: 'original' });
+    const token = signOrderAccessToken(order.orderNumber, order.customerId);
+    const retry = (quantity: number, addressLine1 = '12 MG Road') => retryOrderPost(new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/retry-order', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ orderNumber: order.orderNumber, token, pincode: '560038', mobile: '9876543210',
+        name: 'Meera', addressLine1, city: 'Bengaluru', state: 'Karnataka',
+        paymentMethod: 'cashfree', items: [{ productId: 'p1', weightVariant: '1kg', quantity }] }),
+    }));
+    const match = await retry(2);
+    expect(match.status).toBe(200);
+    expect(await match.json()).toMatchObject({ reused: true, paymentSessionId: 'original' });
+    const changed = await retry(1);
+    expect(changed.status).toBe(202);
+    const changedJson = await changed.json();
+    expect(changedJson.pending).toBe(true);
+    expect(changedJson.safeToCreateNewOrder).toBeUndefined();
+    expect(changedJson.paymentSessionId).toBeUndefined();
+    const moved = await retry(2, 'Different address');
+    expect(moved.status).toBe(202);
+    expect(await moved.json()).not.toHaveProperty('paymentSessionId');
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
   it('returns pending on a gateway timeout and refuses a replacement order on retry', async () => {
     const order = makePendingOrder();
     prismaMock.order.findFirst.mockResolvedValue(order);

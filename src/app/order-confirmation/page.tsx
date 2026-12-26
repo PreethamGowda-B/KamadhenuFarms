@@ -28,6 +28,7 @@ import {
 
 interface OrderItem {
   id: string;
+  productId?: string;
   productName: string;
   weightVariant: string;
   quantity: number;
@@ -93,6 +94,10 @@ function ConfirmationContent() {
   const [loading, setLoading] = useState<boolean>(true);
   const [isPendingVerification, setIsPendingVerification] = useState<boolean>(Boolean(orderNumber));
   const [pendingPollCount, setPendingPollCount] = useState<number>(0);
+  const [resumablePayment, setResumablePayment] = useState<{ amount: number; currency: string } | null>(null);
+  const [resuming, setResuming] = useState(false);
+  const [resumeError, setResumeError] = useState('');
+  const isResumingRef = useRef(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isVerifyingRef = useRef<boolean>(false);
@@ -111,7 +116,8 @@ function ConfirmationContent() {
   };
 
   const verifyAndLoadInvoice = async (isBackgroundPoll = false) => {
-    if (isVerifyingRef.current) return;
+    if (isVerifyingRef.current || isResumingRef.current) return;
+    setResumablePayment(null);
     isVerifyingRef.current = true;
     if (!isBackgroundPoll) {
       setLoading(true);
@@ -197,6 +203,14 @@ function ConfirmationContent() {
         return;
       }
 
+      if (verifyRes.status === 202 && verifyData.status === 'NOT_STARTED' && verifyData.canResume === true &&
+          typeof verifyData.amount === 'number' && verifyData.amount > 0 && verifyData.currency === 'INR') {
+        setResumablePayment({ amount: verifyData.amount, currency: verifyData.currency });
+        setIsPendingVerification(false);
+        setLoading(false);
+        return;
+      }
+
       if (verifyRes.status === 202 || verifyData.pending || verifyData.status === 'PENDING') {
         setIsPendingVerification(true);
         setLoading(false);
@@ -211,6 +225,69 @@ function ConfirmationContent() {
     } finally {
       isVerifyingRef.current = false;
     }
+  };
+
+  const resumeExistingPayment = async () => {
+    if (!resumablePayment || isResumingRef.current || isVerifyingRef.current) return;
+    isResumingRef.current = true;
+    setResuming(true);
+    setResumeError('');
+    try {
+      const response = await fetch('/api/checkout/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderNumber, token: orderToken || undefined, resumeExisting: true }),
+        signal: AbortSignal.timeout(25000),
+      });
+      const data = await response.json();
+      if (response.status !== 200 || data.status !== 'NOT_STARTED' || data.canResume !== true ||
+          typeof data.paymentSessionId !== 'string' || !data.paymentSessionId ||
+          data.orderNumber !== orderNumber || data.amount !== resumablePayment.amount ||
+          data.currency !== resumablePayment.currency) {
+        // Payment may have been made after the last check. Do not reopen checkout;
+        // fetch current authoritative status instead.
+        isResumingRef.current = false;
+        setResuming(false);
+        setPendingPollCount(0);
+        await verifyAndLoadInvoice();
+        return;
+      }
+      type CashfreeCheckout = { checkout: (options: { paymentSessionId: string; redirectTarget: string }) => Promise<{ error?: unknown } | undefined> };
+      const paymentWindow = window as Window & { Cashfree?: (options: { mode: string }) => CashfreeCheckout };
+      if (!paymentWindow.Cashfree) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+          script.async = true;
+          const timeout = window.setTimeout(() => { script.remove(); reject(new Error('Cashfree could not load')); }, 12000);
+          script.onload = () => { window.clearTimeout(timeout); resolve(); };
+          script.onerror = () => { window.clearTimeout(timeout); script.remove(); reject(new Error('Cashfree could not load')); };
+          document.head.appendChild(script);
+        });
+      }
+      if (!paymentWindow.Cashfree || !['production', 'sandbox'].includes(data.environment)) throw new Error('Payment gateway unavailable');
+      const result = await paymentWindow.Cashfree({ mode: data.environment }).checkout({
+        paymentSessionId: data.paymentSessionId,
+        redirectTarget: '_self',
+      });
+      if (result?.error) throw new Error('Cashfree could not open');
+      // A successful redirect navigates away. If still on the page, recheck
+      // rather than inviting an additional charge from a stale status.
+      window.setTimeout(() => {
+        if (document.visibilityState !== 'visible') return;
+        isResumingRef.current = false;
+        setResuming(false);
+        setPendingPollCount(0);
+        void verifyAndLoadInvoice();
+      }, 12000);
+      return;
+    } catch {
+      setResumeError('Cashfree could not open right now. Check your payment status before trying again.');
+      setResumablePayment(null);
+      setIsPendingVerification(true);
+    }
+    isResumingRef.current = false;
+    setResuming(false);
   };
 
   useEffect(() => {
@@ -266,9 +343,15 @@ function ConfirmationContent() {
   useEffect(() => {
     if (isConfirmedPaid && typeof window !== 'undefined') {
       try {
-        localStorage.removeItem('kamadhenu_cart');
-        localStorage.removeItem('cart');
-        localStorage.removeItem('currentCoupon');
+        const basket = JSON.parse(localStorage.getItem('kamadhenu_cart') || '[]');
+        const bought = order?.items || [];
+        const basketKeys = Array.isArray(basket) ? basket.map((i: { id: string; size: string; qty: number }) => `${i.id}:${i.size}:${Number(i.qty)}`).sort() : [];
+        const boughtKeys = bought.map(i => `${i.productId}:${i.weightVariant}:${Number(i.quantity)}`).sort();
+        if (bought.length && bought.every(i => i.productId) && JSON.stringify(basketKeys) === JSON.stringify(boughtKeys)) {
+          localStorage.removeItem('kamadhenu_cart');
+          localStorage.removeItem('cart');
+          localStorage.removeItem('currentCoupon');
+        }
         if (order?.customer?.mobile) {
           localStorage.setItem('kamadhenu_customer_mobile', order.customer.mobile);
         }
@@ -361,7 +444,7 @@ function ConfirmationContent() {
         <div className="w-14 h-14 border-4 border-amber-300 border-t-amber-600 rounded-full animate-spin mb-5"></div>
         <h2 className="text-xl sm:text-2xl font-serif font-bold text-amber-950 mb-2">Verifying Payment Confirmation...</h2>
         <p className="text-stone-600 text-sm max-w-md">
-          We are securely confirming your transaction with the bank and preparing your official receipt.
+          We are checking your order with Cashfree. An order is confirmed only after payment succeeds.
         </p>
       </div>
     );
@@ -376,20 +459,32 @@ function ConfirmationContent() {
           </div>
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 inline-block mb-3">
-              Payment Verification Pending
+              {resumablePayment ? 'Existing checkout ready' : 'Payment Verification Pending'}
             </span>
             <h2 className="text-2xl font-serif font-bold text-stone-900 mb-2">
-              Payment Status Awaiting Confirmation
+              {resumablePayment ? 'Continue Your Payment' : 'Payment Status Awaiting Confirmation'}
             </h2>
             <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-              We are still verifying the payment status for Order <strong className="font-mono text-amber-950">{orderNumber || 'reference'}</strong>.
+              {resumablePayment ? 'Cashfree has not recorded a payment attempt for order ' : 'We are still checking payment status for order '}
+              <strong className="font-mono text-amber-950">{orderNumber || 'reference'}</strong>.{resumablePayment && ' You can reopen its original payment session.'}
             </p>
             <p className="text-stone-500 text-xs mt-2">
-              If your account was debited, please do not pay again. We are checking with Cashfree; use the button below or contact support with your order reference.
+              If your account was debited, do not pay again. Check your payment status or contact support with your order reference.
             </p>
           </div>
           <div className="space-y-3 pt-2">
+            {resumeError && <p role="alert" className="text-sm text-red-700">{resumeError}</p>}
+            {resumablePayment && (
+              <button
+                disabled={resuming}
+                onClick={resumeExistingPayment}
+                className="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl transition"
+              >
+                {resuming ? 'Opening Cashfree...' : `Continue existing payment · ₹${resumablePayment.amount.toFixed(2)}`}
+              </button>
+            )}
             <button
+              disabled={resuming}
               onClick={() => { setPendingPollCount(0); verifyAndLoadInvoice(); }}
               className="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm rounded-xl transition shadow-md shadow-amber-600/20 cursor-pointer"
             >

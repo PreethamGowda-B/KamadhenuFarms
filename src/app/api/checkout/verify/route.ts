@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCashfreeOrder, getCashfreeOrderPayments } from '@/lib/cashfree';
+import { getCashfreeConfig, getCashfreeOrder, getCashfreeOrderPayments } from '@/lib/cashfree';
 import { getAdminSessionFromRequest } from '@/lib/auth';
 import {
   createCustomerSession,
@@ -57,6 +57,7 @@ function formatOrderResponse(order: any, paymentDetails?: any) {
         },
     items: (order.items || []).map((item: any) => ({
       id: item.id,
+      productId: item.productId,
       productName: item.productNameSnapshot || 'Pure Raw Honey',
       weightVariant: item.weightVariant || '500g',
       quantity: item.quantity || 1,
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
       orderNumber,
       cashfreeOrderId,
       token: bodyOrderToken,
+      resumeExisting,
     } = body;
 
     const lookupKey = String(orderNumber || cashfreeOrderId || orderId || '').trim();
@@ -285,14 +287,31 @@ export async function POST(req: NextRequest) {
     }
 
     if (verification.outcome === 'PENDING') {
+      const session = verification.resumableSession;
+      if (session && resumeExisting === true) {
+        return NextResponse.json({
+          success: false,
+          pending: true,
+          status: 'NOT_STARTED',
+          canResume: true,
+          paymentSessionId: session.payment_session_id,
+          environment: getCashfreeConfig().env,
+          orderNumber: order.orderNumber,
+          amount: session.order_amount,
+          currency: session.order_currency,
+          message: verification.message,
+        }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+      }
       return NextResponse.json(
         {
           success: false,
           pending: true,
-          status: 'PENDING',
+          status: session ? 'NOT_STARTED' : 'PENDING',
+          canResume: Boolean(session),
+          ...(session ? { amount: session.order_amount, currency: session.order_currency } : {}),
           message: verification.message,
         },
-        { status: 202 }
+        { status: 202, headers: { 'Cache-Control': 'no-store' } }
       );
     }
 

@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
-    if (verification.outcome === 'PENDING' || verification.outcome === 'TAMPER_MISMATCH') {
+    if ((verification.outcome === 'PENDING' && !verification.resumableSession) || verification.outcome === 'TAMPER_MISMATCH') {
       const res = NextResponse.json(
         {
           success: false,
@@ -112,6 +112,17 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Check whether the existing unpaid NEW order matches the current cart, address, and payment method
+    // Resuming an active order must not silently use an old delivery address.
+    // Compare the exact checkout delivery fields before returning the existing session.
+    const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase();
+    const sameDeliveryDetails = normalize(body?.name) === normalize(order.shippingAddress?.recipientName) &&
+      String(body?.mobile ?? '').replace(/\D/g, '').slice(-10) === String(order.shippingAddress?.mobileNumber ?? '').replace(/\D/g, '').slice(-10) &&
+      normalize(body?.addressLine1) === normalize(order.shippingAddress?.addressLine1) &&
+      normalize(body?.area) === normalize(order.shippingAddress?.area) &&
+      normalize(body?.city) === normalize(order.shippingAddress?.city) &&
+      normalize(body?.state) === normalize(order.shippingAddress?.state) &&
+      normalize(body?.landmark) === normalize(order.shippingAddress?.landmark);
+
     const items = Array.isArray(body?.items) ? body.items : [];
     const paymentMethodRaw = String(body?.paymentMethod || 'cashfree').toLowerCase();
     const isCod = paymentMethodRaw === 'cod';
@@ -128,7 +139,8 @@ export async function POST(req: NextRequest) {
       order.paymentMethod === expectedOrderPaymentMethod &&
       cleanPincode.length === 6 &&
       cleanPincode === order.shippingAddress?.pincode &&
-      items.length > 0;
+      items.length > 0 &&
+      (verification.outcome !== 'PENDING' || sameDeliveryDetails);
 
     if (canReuse) {
       let subtotal = 0;
@@ -215,7 +227,10 @@ export async function POST(req: NextRequest) {
 
     // Only a verified unpaid terminal gateway order may be replaced. An ACTIVE
     // order can be resumed with its existing session, but never replaced blindly.
-    const cfOrder = await getCashfreeOrder(order.cashfreeOrderId || order.orderNumber);
+    // Use the same already verified, active original session, never a replacement.
+    const cfOrder = verification.outcome === 'PENDING'
+      ? verification.resumableSession
+      : await getCashfreeOrder(order.cashfreeOrderId || order.orderNumber);
     if (canReuse) {
       try {
         if (cfOrder && cfOrder.order_status === 'ACTIVE' && cfOrder.payment_session_id) {
@@ -256,7 +271,7 @@ export async function POST(req: NextRequest) {
     }
 
     // A different cart must not create a second charge while the prior order is ACTIVE or unknown.
-    if (!['EXPIRED', 'TERMINATED'].includes(cfOrder?.order_status || '')) {
+    if (verification.outcome === 'PENDING' || !['EXPIRED', 'TERMINATED'].includes(cfOrder?.order_status || '')) {
       return NextResponse.json({ success: false, pending: true, orderNumber: order.orderNumber, orderAccessToken, message: 'Your previous payment session is not confirmed closed. Please check its status or contact support before another payment.' }, { status: 202 });
     }
     const cancelled = await prisma.order.updateMany({

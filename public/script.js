@@ -143,7 +143,14 @@ function initKamadhenuApp() {
         localStorage.removeItem('kamadhenu_pending_order_time');
         localStorage.removeItem('kamadhenu_checkout_draft');
         try {
-          localStorage.setItem('kamadhenu_cart', '[]');
+          const storedCart = JSON.parse(localStorage.getItem('kamadhenu_cart') || '[]');
+          const bought = data.order.items || [];
+          // Do not erase a new cart when an older payment is reconciled.
+          const cartKeys = storedCart.map(i => i.id + ':' + i.size + ':' + Number(i.qty)).sort();
+          const boughtKeys = bought.map(i => i.productId + ':' + i.weightVariant + ':' + Number(i.quantity)).sort();
+          if (boughtKeys.length && bought.every(i => i.productId) && JSON.stringify(cartKeys) === JSON.stringify(boughtKeys)) {
+            localStorage.setItem('kamadhenu_cart', '[]');
+          }
         } catch (cartErr) {}
         localStorage.setItem('kamadhenu_last_order', pendingOrder);
         window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(pendingOrder)}${pending?.orderAccessToken ? '&token=' + encodeURIComponent(pending.orderAccessToken) : ''}`;
@@ -3445,7 +3452,9 @@ ${points}
       e.preventDefault();
       if (isCheckoutSubmitting) return;
       const previousPending = readPendingPayment();
-      if (previousPending) { redirectToPendingPayment(previousPending.orderNumber, previousPending.orderAccessToken); return; }
+      // Ask the server about the original session instead of trapping unpaid mobile
+      // customers on the verification screen. Never blindly create another order.
+      if (previousPending) activeRetryOrder = previousPending;
       // Restore the previous checkout reference after reload so a retry checks the same order.
       if (!activeRetryOrder) {
         try { activeRetryOrder = JSON.parse(localStorage.getItem(CHECKOUT_DRAFT_KEY) || '{}')?.activeRetryOrder || null; } catch {}
@@ -3589,10 +3598,8 @@ ${points}
             if (retryData.alreadyPaid) {
               localStorage.removeItem('kamadhenu_pending_order');
               localStorage.removeItem('kamadhenu_pending_order_time');
+              // Confirmation clears only the basket that matches this paid order.
               clearCheckoutDraft();
-              cart = [];
-              saveCart();
-              currentCoupon = null;
               closeCheckout();
               const tokenParam = retryData.orderAccessToken ? `&token=${encodeURIComponent(retryData.orderAccessToken)}` : '';
               window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(retryData.orderNumber)}${tokenParam}`;
@@ -3678,10 +3685,12 @@ ${points}
         const mode = createData.environment === 'production' ? 'production' : 'sandbox';
         const cashfree = getCashfreeSDK(mode) || window.Cashfree({ mode });
 
+        // Full-page Cashfree is more reliable on mobile and supports UPI app return.
+        const useRedirectCheckout = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
         const checkoutOptions = {
           paymentSessionId: createData.paymentSessionId,
           returnUrl: `${window.location.origin}/api/checkout/return?orderNumber=${encodeURIComponent(createData.orderNumber)}&token=${encodeURIComponent(createData.orderAccessToken || '')}`,
-          redirectTarget: '_modal'
+          redirectTarget: useRedirectCheckout ? '_self' : '_modal'
         };
 
         let activeVerifyPromise = null;
@@ -3782,7 +3791,21 @@ ${points}
           showCheckoutError(msg);
         };
 
-        cashfree.checkout(checkoutOptions).then(async (result) => {
+        Promise.resolve(cashfree.checkout(checkoutOptions)).then(async (result) => {
+          // Redirect checkout is completed through the server's registered return_url.
+          // The SDK may resolve while navigation starts; never verify on that resolution.
+          if (useRedirectCheckout && !result?.error) {
+            if (checkoutSubmitBtnText) checkoutSubmitBtnText.textContent = 'Opening Cashfree...';
+            if (mobileStickyPayBtnText) mobileStickyPayBtnText.textContent = 'Opening Cashfree...';
+            // If navigation was blocked, expose the existing order for safe recovery.
+            setTimeout(() => {
+              if (document.visibilityState === 'visible' && isCheckoutSubmitting) {
+                closeCheckout();
+                redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
+              }
+            }, 12000);
+            return;
+          }
           // If modal reported an error (or user switched/closed modal), do one fast server check
           if (result && result.error) {
             const outcome = await verifyPaymentWithBackend(true);
