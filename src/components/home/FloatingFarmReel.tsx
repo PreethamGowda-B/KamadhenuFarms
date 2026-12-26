@@ -20,7 +20,10 @@ export function FloatingFarmReel() {
   const [isMuted, setIsMuted] = useState(true);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isBlockedByModal, setIsBlockedByModal] = useState(false);
-  const [isCompactScreen, setIsCompactScreen] = useState(false);
+  const [isCompactScreen, setIsCompactScreen] = useState(true);
+  const [isPageVisible, setIsPageVisible] = useState(true);
+  const expandTriggerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Allow the mini controls to keep clear of the real cart height, including
   // large text and other viewport-dependent sizing.
@@ -43,11 +46,19 @@ export function FloatingFarmReel() {
   }, []);
 
   useEffect(() => {
-    const media = window.matchMedia('(max-height: 480px)');
-    const sync = () => setIsCompactScreen(media.matches);
+    const media = window.matchMedia('(max-width: 1200px), (max-height: 640px), (prefers-reduced-motion: reduce)');
+    const sync = () => setIsCompactScreen(media.matches || window.scrollY > 320);
+    const syncVisibility = () => setIsPageVisible(document.visibilityState === 'visible');
     sync();
+    syncVisibility();
     media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
+    window.addEventListener('scroll', sync, { passive: true });
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      media.removeEventListener('change', sync);
+      window.removeEventListener('scroll', sync);
+      document.removeEventListener('visibilitychange', syncVisibility);
+    };
   }, []);
 
   // Sync with body overflow-hidden when cart, checkout, or gallery lightbox opens
@@ -66,7 +77,7 @@ export function FloatingFarmReel() {
   useEffect(() => {
     const vid = miniVideoRef.current;
     if (!vid) return;
-    if (!isVisible || isExpanded || isBlockedByModal || isCompactScreen) {
+    if (!isVisible || isExpanded || isBlockedByModal || isCompactScreen || !isPageVisible) {
       vid.pause();
       return;
     }
@@ -80,7 +91,7 @@ export function FloatingFarmReel() {
         vid.play().catch(() => {});
       });
     }
-  }, [isVisible, isExpanded, isBlockedByModal, isMuted, isCompactScreen]);
+  }, [isVisible, isExpanded, isBlockedByModal, isMuted, isCompactScreen, isPageVisible]);
 
   const handleHide = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -105,11 +116,11 @@ export function FloatingFarmReel() {
     }
   };
 
-  const handleExpand = () => {
+  const handleExpand = (e: React.MouseEvent<HTMLElement>) => {
+    expandTriggerRef.current = e.currentTarget;
     if (miniVideoRef.current) {
       miniVideoRef.current.pause();
     }
-    setIsMuted(false);
     setIsExpanded(true);
   };
 
@@ -119,7 +130,19 @@ export function FloatingFarmReel() {
   };
 
   useEffect(() => {
-    if (!isExpanded) return;
+    if (!isExpanded) {
+      if (expandTriggerRef.current) {
+        const frame = requestAnimationFrame(() => {
+          const trigger = expandTriggerRef.current;
+          if (trigger?.isConnected) trigger.focus();
+          else document.querySelector<HTMLElement>('.farm-reel-compact-trigger, .farm-reel-open-video')?.focus();
+          expandTriggerRef.current = null;
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+      return;
+    }
+    closeButtonRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleCloseExpanded();
     };
@@ -153,6 +176,7 @@ export function FloatingFarmReel() {
                 : { opacity: 0, x: 48, scale: 0.86 }
             }
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+            data-compact={isCompactScreen}
             className="farm-reel-dock farm-reel-card fixed z-[965] select-none"
           >
             <button
@@ -165,35 +189,29 @@ export function FloatingFarmReel() {
               <span className="text-[11px] font-semibold">Watch reel</span>
             </button>
             <div
-              onClick={handleExpand}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleExpand();
-                }
-              }}
-              aria-label="Watch Kamadhenu Honey Farms reel in full view"
               className="farm-reel-video-frame group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#160c04] border border-[#d8a64f]/55 shadow-[0_14px_38px_rgba(20,10,2,0.42)] cursor-pointer transition-transform duration-300 hover:scale-[1.02] hover:border-[#f5bd45]"
             >
               <video
                 ref={miniVideoRef}
-                src={REEL_VIDEO_SRC}
+                src={isCompactScreen ? undefined : REEL_VIDEO_SRC}
                 autoPlay
                 muted={isMuted}
                 loop
                 playsInline
-                preload="auto"
+                preload="none"
                 className="w-full h-full object-cover pointer-events-none"
               />
+
+              <button type="button" onClick={handleExpand}
+                aria-label="Watch Kamadhenu Honey Farms reel in full view"
+                className="farm-reel-open-video absolute inset-0 z-[1] w-full h-full bg-transparent border-0 cursor-pointer" />
 
               {/* Subtle top & bottom protective gradients */}
               <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
 
               {/* Top Badge + Smooth Close ("×") Button */}
-              <div className="absolute top-1.5 inset-x-1.5 flex items-center justify-between gap-1">
+              <div className="pointer-events-none absolute z-[2] top-1.5 inset-x-1.5 flex items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/55 border border-[#f5bd45]/40 text-[9px] md:text-[10px] font-semibold tracking-wide text-[#fef3d6] backdrop-blur-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#f5bd45] animate-pulse" />
                   <span className="hidden sm:inline">FARM REEL</span>
@@ -205,14 +223,14 @@ export function FloatingFarmReel() {
                   onClick={handleHide}
                   aria-label="Hide reel"
                   title="Hide reel"
-                  className="w-6 h-6 rounded-full bg-black/65 hover:bg-[#3a200c] border border-[#f5bd45]/40 text-[#fef6e4] flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
+                  className="pointer-events-auto w-6 h-6 rounded-full bg-black/65 hover:bg-[#3a200c] border border-[#f5bd45]/40 text-[#fef6e4] flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               {/* Bottom Tag & Quick Mute / Expand Controls */}
-              <div className="absolute bottom-1.5 inset-x-1.5 flex items-end justify-between gap-1">
+              <div className="pointer-events-none absolute z-[2] bottom-1.5 inset-x-1.5 flex items-end justify-between gap-1">
                 <div className="pointer-events-none min-w-0">
                   <p className="text-[9px] md:text-[11px] font-semibold text-[#fef6e4] leading-tight truncate drop-shadow">
                     Apiary Tour
@@ -228,7 +246,7 @@ export function FloatingFarmReel() {
                     onClick={handleToggleMute}
                     aria-label={isMuted ? 'Unmute reel audio' : 'Mute reel audio'}
                     title={isMuted ? 'Unmute' : 'Mute'}
-                    className="w-6 h-6 rounded-full bg-black/65 hover:bg-[#3a200c] border border-white/20 text-[#fef6e4] flex items-center justify-center transition-transform duration-200 hover:scale-110"
+                    className="pointer-events-auto w-6 h-6 rounded-full bg-black/65 hover:bg-[#3a200c] border border-white/20 text-[#fef6e4] flex items-center justify-center transition-transform duration-200 hover:scale-110"
                   >
                     {isMuted ? (
                       <VolumeX className="w-3 h-3 text-[#f5bd45]" />
@@ -272,6 +290,9 @@ export function FloatingFarmReel() {
         {isExpanded && (
           <motion.div
             key="farm-reel-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Kamadhenu Honey Farms reel"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -291,6 +312,7 @@ export function FloatingFarmReel() {
                 ref={modalVideoRef}
                 src={REEL_VIDEO_SRC}
                 autoPlay
+                muted={isMuted}
                 controls
                 loop
                 playsInline
@@ -298,6 +320,7 @@ export function FloatingFarmReel() {
               />
               <button
                 type="button"
+                ref={closeButtonRef}
                 onClick={handleCloseExpanded}
                 aria-label="Close expanded reel"
                 className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 hover:bg-[#3a200c] border border-[#f5bd45]/50 text-[#fef6e4] flex items-center justify-center transition-transform duration-200 hover:scale-110"
