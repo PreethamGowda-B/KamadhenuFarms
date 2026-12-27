@@ -174,6 +174,9 @@ export async function middleware(req: NextRequest) {
   // 1. Check Subdomains
   const isAdminSubdomain = host.startsWith('admin.');
   const isFormSubdomain = host.startsWith('form.');
+  if (host === 'retailer.kamadhenuhoneyfarms.in' && pathname === '/') {
+    return NextResponse.rewrite(new URL('/retailer', req.url));
+  }
 
   // 2. Validate Admin JWT Session from Cookie with HMAC-SHA256 Signature Verification
   const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
@@ -360,3 +363,4 @@ export const config = {
     '/((?!_next/static|_next/image|favicon|apple-touch-icon|android-chrome|icon|apple-icon|site\\.webmanifest|robots\\.txt|sitemap\\.xml|assets/|styles\\.css|script\\.js|firebase-messaging-sw\\.js).*)',
   ],
 };
+

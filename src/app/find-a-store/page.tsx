@@ -1,0 +1,11 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import '@/app/retailer/retail.css';
+type Shop={shopCode:string;shopName:string;area:string;city:string;address:string;pincode:string};
+export default function Page(){
+ const [shops,setShops]=useState<Shop[]>([]),[query,setQuery]=useState(''),[status,setStatus]=useState('Loading stores…');
+ useEffect(()=>{const code=new URLSearchParams(window.location.search).get('shop');if(code)setQuery(code);fetch('/api/retailer-directory').then(async r=>{if(!r.ok)throw Error();const j=await r.json();setShops(j.shops);setStatus('')}).catch(()=>setStatus('The store directory is temporarily unavailable.'))},[]);
+ const visible=shops.filter(s=>(s.shopCode+' '+s.shopName+' '+s.area+' '+s.city+' '+s.pincode).toLowerCase().includes(query.toLowerCase()));
+ return <div className="rp"><header className="rp-top"><Link href="/" className="rp-brand">KAMADHENU HONEY FARMS</Link><Link href="/" className="rp-btn secondary">Shop online</Link></header><main className="rp-main"><section className="rp-hero"><div><div className="rp-kicker">Buy locally</div><h1>Find a retail store</h1><p>Discover participating shops. Contact the store before visiting to check available stock.</p></div></section><section className="rp-section"><label className="rp-field">Search by shop, locality or pincode<input className="rp-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="e.g. Tavarekere"/></label><div className="rp-grid rp-section">{visible.map(s=><article className="rp-card" key={s.shopCode}><h2>{s.shopName}</h2><p>{s.area}, {s.city}</p><p>{s.address}, {s.pincode}</p><a style={{marginTop:15}} className="rp-btn secondary" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.shopName+' '+s.address+' '+s.city+' '+s.pincode)} target="_blank" rel="noopener noreferrer">Get directions</a></article>)}</div>{status||!visible.length?<div className="rp-empty">{status||'No participating stores match your search.'} <Link className="rp-link" href="/">Order online instead</Link>.</div>:null}</section><Link href="/retail-partners" className="rp-link">Interested in becoming a retail partner?</Link></main></div>
+}

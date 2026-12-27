@@ -111,6 +111,13 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       active: pathname.startsWith('/admin/referrals') || pathname.startsWith('/referrals'),
     },
     {
+      label: 'Retail Partners',
+      sub: 'Wholesale Access & Orders',
+      href: '/admin/retailers',
+      icon: Store,
+      active: pathname.startsWith('/admin/retailers'),
+    },
+    {
       label: 'Shop CRM & Reorders',
       sub: 'Store Network & Deliveries',
       href: '/admin/shops',
@@ -258,3 +265,4 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
     </>
   );
 }
+

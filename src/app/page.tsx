@@ -47,6 +47,7 @@ export default function RootHomePage() {
     });
     // Premium features are independent routes; all actual purchases use the established checkout.
     htmlContent = htmlContent.replace('<li><a href="/track-order">Track Order & Invoices</a></li>', '<li><a href="/track-order">Track Order & Invoices</a></li><li><a href="/experience?view=club">Honey Club</a></li><li><a href="/experience?view=gift">Honey Gifts</a></li><li><a href="/experience?view=trace">Trace Your Jar</a></li>');
+    htmlContent = htmlContent.replace('<li><a href="/track-order">Track Order & Invoices</a></li>', '<li><a href="/track-order">Track Order & Invoices</a></li><li><a href="/retail-partners">Become a Retail Partner</a></li><li><a href="/find-a-store">Find a Store</a></li><li><a href="/retailer">Retailer Login</a></li>');
     // Strip any nested <script> tags to prevent duplicate script execution
     htmlContent = htmlContent.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   } catch (e) {
@@ -89,3 +90,4 @@ export default function RootHomePage() {
     </>
   );
 }
+

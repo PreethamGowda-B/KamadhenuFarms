@@ -259,6 +259,8 @@ model Shop {
   reminders                  ShopReminder[]
   activities                 ShopActivity[]
   followUps                  ShopFollowUp[]
+  retailerAccess             RetailerAccess?
+  retailerRequests           RetailerRequest[]
 
   createdAt                  DateTime          @default(now())
   updatedAt                  DateTime          @updatedAt
@@ -933,5 +935,41 @@ model ProductReview {
 
   @@unique([customerId, productId, size])
   @@index([productId, size, status, createdAt])
+  @@index([status, createdAt])
+}
+
+
+// Retail partner access and ordering are isolated from consumer checkout.
+model RetailerAccess {
+  shopId       String   @id
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  secretHash   String?  @unique
+  enabled      Boolean  @default(false)
+  publicListing Boolean @default(false)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+}
+
+model WholesalePrice {
+  sku          String   @id
+  pricePaise   Int
+  minimumQty   Int      @default(1)
+  enabled      Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+model RetailerRequest {
+  id           String   @id @default(cuid())
+  shopId       String
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items        Json
+  totalPaise   Int
+  notes        String?
+  status       String   @default("REQUESTED")
+  ledgerOrderId String? @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([shopId, createdAt])
   @@index([status, createdAt])
 }
