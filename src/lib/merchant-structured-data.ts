@@ -49,7 +49,7 @@ export function merchantOrganizationSchema() {
 export function farmLocalBusinessSchema() {
   return {
     '@context': CONTEXT, '@type': 'LocalBusiness', '@id': FARM_ID,
-    name: 'Kamadhenu Farms', alternateName: MERCHANT_BRAND, url: MERCHANT_ORIGIN,
+    name: 'Kamadhenu Farms', alternateName: MERCHANT_BRAND,
     url: MERCHANT_ORIGIN + '/', address: FARM_ADDRESS, telephone: '+919980114675', hasMap: FARM_MAP,
     description: 'Honey farm in Lakshmipura (Bychaguppe), Thavarekere, near Bengaluru, producing raw honey from its own bee colonies.',
     parentOrganization: { '@id': MERCHANT_ID },
