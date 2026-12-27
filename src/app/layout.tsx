@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import StoreAnalytics from '@/components/StoreAnalytics';
 import './globals.css';
 import { FESTIVE_SEASON } from '@/lib/festive-season';
+import { selectStorefrontTheme } from '@/lib/holiday-storefront';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -85,9 +86,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-festive-start={FESTIVE_SEASON.startsAt} data-festive-end={FESTIVE_SEASON.endsAt} data-festive-code={FESTIVE_SEASON.enabled ? FESTIVE_SEASON.code : undefined} data-festive-percent={FESTIVE_SEASON.percent} className={`scroll-smooth ${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
+      <head>
+        <script id="storefront-theme" dangerouslySetInnerHTML={{ __html: selectStorefrontTheme }} />
+        <link rel="stylesheet" href="/festive-season.css?v=9" />
+      </head>
       <body className="min-h-screen flex flex-col antialiased selection:bg-gold-500 selection:text-white" suppressHydrationWarning>
-        <link rel="stylesheet" href="/festive-season.css?v=8" />
-        <script src="/festive-season.js?v=8" defer />
+        <script src="/festive-season.js?v=9" defer />
         {children}
         {process.env.VERCEL_ENV !== 'preview' && <Analytics />}
         <Suspense fallback={null}><StoreAnalytics preview={process.env.VERCEL_ENV === 'preview'} /></Suspense>

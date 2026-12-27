@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { withHolidayStorefront } from '@/lib/holiday-storefront';
 import { GalleryLightboxSection } from '@/components/home/GalleryLightboxSection';
 import { FloatingFarmReel } from '@/components/home/FloatingFarmReel';
 import { merchantOrganizationSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
@@ -34,6 +35,7 @@ export default function RootHomePage() {
     console.error('Failed to read index.html', e);
   }
 
+  htmlContent = withHolidayStorefront(htmlContent);
   const galleryStartToken = '<section class="gallery" id="gallery">';
   const galleryStartIdx = htmlContent.indexOf(galleryStartToken);
   const galleryEndIdx =

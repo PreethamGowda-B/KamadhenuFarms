@@ -1,4 +1,6 @@
-/* Only the campaign script creates winter-* elements. All overrides expire with it. */
+/* Select the header and hero before first paint, including across cached visits. */
+html:not([data-festive-active]) [data-holiday-static],
+html[data-festive-active] [data-regular-only] {display:none!important}
 html[data-festive-active] {
   --pine:#12392e; --berry:#66142a; --champagne:#f6d391; --porcelain:#fcf8ef;
   --winter-nav:108px; --winter-line:#d8c8ac; --winter-serif:var(--font-display,Georgia),Georgia,serif;
