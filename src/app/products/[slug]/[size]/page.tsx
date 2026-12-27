@@ -5,7 +5,7 @@ import { PRODUCTS } from '@/lib/products';
 import { notFound } from 'next/navigation';
 import { merchantOffers, MERCHANT_BRAND } from '@/lib/merchant-catalog';
 import { readMerchantOffers } from '@/lib/merchant-inventory';
-import { merchantProductSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
+import { merchantProductSchema, serializeMerchantSchema, honeyBreadcrumbSchema } from '@/lib/merchant-structured-data';
 import BuyButton from './BuyButton';
 import ProductReviews from '@/components/ProductReviews';
 import { readProductReviews, type ProductReviewData } from '@/lib/product-reviews';
@@ -17,12 +17,16 @@ type Props = { params: Promise<{ slug: string; size: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, size } = await params;
   const offer = merchantOffers([]).find((o) => o.slug === slug && o.size === size);
-  if (!offer) return { title: 'Product not found' };
+  if (!offer) return { title: 'Product not found', robots: { index: false, follow: false } };
+  const title = offer.title + ' | ' + MERCHANT_BRAND;
+  const description = offer.pendingPhotoReview ? offer.description : `${offer.description} ${offer.size} jar from our Thavarekere farm near Bengaluru. Order online; delivery charges shown at checkout.`;
   return {
-    title: offer.title + ' | ' + MERCHANT_BRAND,
-    description: offer.description,
+    title,
+    description,
+    ...(offer.pendingPhotoReview || process.env.VERCEL_ENV === 'preview' ? { robots: { index: false, follow: false } } : {}),
     alternates: { canonical: offer.link },
-    openGraph: { title: offer.title, description: offer.description, url: offer.link, images: [offer.imageLink] },
+    openGraph: { title, description, url: offer.link, images: [offer.imageLink], siteName: MERCHANT_BRAND, locale: 'en_IN', type: 'website' },
+    twitter: { card: 'summary_large_image', title, description, images: [offer.imageLink] },
   };
 }
 
@@ -45,7 +49,8 @@ export default async function ProductPage({ params }: Props) {
   const structured = merchantProductSchema(offer, available, reviewData);
   return (
     <main className="min-h-screen bg-[#faf6ed] text-[#29241c]">
-      {!inventoryUnavailable && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(structured) }} />}
+      {!inventoryUnavailable && !offer.pendingPhotoReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(structured) }} />}
+      {!offer.pendingPhotoReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(honeyBreadcrumbSchema(offer)) }} />}
       <header className="border-b border-[#e8ddc4] bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <a href="/" className="text-lg font-bold text-[#805b18]">{MERCHANT_BRAND}</a>
@@ -53,7 +58,7 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-5 py-8 sm:py-12">
-        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-[#6c604b]"><a href="/">Home</a> / <a href="/#products">Honey</a> / {offer.title}</nav>
+        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-[#6c604b]"><a href="/">Home</a> / <a href="/honey-in-bangalore">Honey in Bengaluru</a> / {offer.title}</nav>
         <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
           <ProductGallery key={offer.id} images={offer.pendingPhotoReview ? [offer.imagePath] : [...new Set([offer.imagePath, ...(PRODUCTS[offer.productId]?.images || []).map(src=>'/'+src.replace(/^\/+/,''))])]} title={offer.title} />
           <section className="rounded-3xl border border-[#e8ddc4] bg-white p-6 sm:p-9">

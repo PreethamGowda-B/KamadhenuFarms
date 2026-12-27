@@ -51,7 +51,11 @@ export function merchantOffers(inventory: readonly StockRow[]): MerchantOffer[] 
         slug,
         size,
         title: p.name + ' - ' + size,
-        description: p.baseDesc,
+        description: p.id === 'p1'
+          ? `Pure raw multi-floral honey collected from our own bee colonies in Thavarekere, near Bengaluru. Unheated, with no added sugar. ${size} jar.`
+          : p.id === 'p2'
+            ? `Raw honey blended with almonds, cashews, pistachios and walnuts from Kamadhenu Honey Farms. Contains tree nuts. ${size} jar.`
+            : p.baseDesc,
         price,
         brand: MERCHANT_BRAND,
         path,

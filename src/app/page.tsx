@@ -1,9 +1,27 @@
+import type { Metadata } from 'next';
 import fs from 'fs';
 import path from 'path';
 import { withHolidayStorefront } from '@/lib/holiday-storefront';
 import { GalleryLightboxSection } from '@/components/home/GalleryLightboxSection';
 import { FloatingFarmReel } from '@/components/home/FloatingFarmReel';
-import { farmLocalBusinessSchema, merchantOrganizationSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
+import { farmLocalBusinessSchema, merchantOrganizationSchema, serializeMerchantSchema, websiteSchema } from '@/lib/merchant-structured-data';
+
+export const metadata: Metadata = {
+  title: 'Pure Raw Honey in Bengaluru | Kamadhenu Honey Farms',
+  description: 'Buy pure raw honey and dry fruits honey from our own bee colonies in Thavarekere, near Bengaluru. Choose 250g, 500g or 1kg jars and order online.',
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'Pure Raw Honey in Bengaluru | Kamadhenu Honey Farms',
+    description: 'Farm-fresh raw honey from our own bee boxes near Bengaluru. Shop pure raw and dry fruits honey.',
+    url: '/', siteName: 'Kamadhenu Honey Farms', type: 'website', locale: 'en_IN',
+    images: [{ url: '/assets/hero_honey.jpg', alt: 'Kamadhenu Honey Farms raw honey' }],
+  },
+  twitter: {
+    card: 'summary_large_image', title: 'Pure Raw Honey in Bengaluru | Kamadhenu Honey Farms',
+    description: 'Order raw honey and dry fruits honey direct from our Thavarekere farm near Bengaluru.',
+    images: ['/assets/hero_honey.jpg'],
+  },
+};
 
 export default function RootHomePage() {
   const htmlPath = path.join(process.cwd(), 'index.html');
@@ -58,6 +76,7 @@ export default function RootHomePage() {
       <link rel="stylesheet" href="/premium-editorial-v3.css?v=1" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(merchantOrganizationSchema()) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(farmLocalBusinessSchema()) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(websiteSchema()) }} />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}

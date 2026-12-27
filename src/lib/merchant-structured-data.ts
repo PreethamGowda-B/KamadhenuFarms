@@ -4,6 +4,7 @@ import { FREE_SHIPPING_THRESHOLD, OUTSIDE_STATE_SUBSIDIZED_FEE } from './shippin
 
 const CONTEXT = 'https://schema.org';
 const MERCHANT_ID = MERCHANT_ORIGIN + '/#organization';
+const FARM_ID = MERCHANT_ORIGIN + '/#store';
 // Public farm address as confirmed by the owner in Google Business Profile.
 const FARM_ADDRESS = {
   '@type': 'PostalAddress', streetAddress: 'Magadi Main Road, Cross, Thavarekere',
@@ -47,9 +48,12 @@ export function merchantOrganizationSchema() {
 
 export function farmLocalBusinessSchema() {
   return {
-    '@context': CONTEXT, '@type': 'LocalBusiness', '@id': MERCHANT_ORIGIN + '/#store',
+    '@context': CONTEXT, '@type': 'LocalBusiness', '@id': FARM_ID,
     name: 'Kamadhenu Farms', alternateName: MERCHANT_BRAND, url: MERCHANT_ORIGIN,
-    address: FARM_ADDRESS, telephone: '+919980114675', hasMap: FARM_MAP,
+    url: MERCHANT_ORIGIN + '/', address: FARM_ADDRESS, telephone: '+919980114675', hasMap: FARM_MAP,
+    description: 'Honey farm in Lakshmipura (Bychaguppe), Thavarekere, near Bengaluru, producing raw honey from its own bee colonies.',
+    parentOrganization: { '@id': MERCHANT_ID },
+    areaServed: { '@type': 'City', name: 'Bengaluru' },
     image: MERCHANT_ORIGIN + '/assets/opt/raw_honey_banner.webp',
     sameAs: [FARM_MAP, 'https://www.facebook.com/kamadhenu.farms/', 'https://www.instagram.com/kamadhenufarms.in/'],
   };
@@ -58,7 +62,9 @@ export function farmLocalBusinessSchema() {
 export function merchantProductSchema(offer: MerchantOffer, available: boolean, data?: ProductReviewData | null) {
   return {
     '@context': CONTEXT, '@type': 'Product', name: offer.title,
+    '@id': offer.link + '#product', url: offer.link,
     description: offer.description, image: offer.imageLink, sku: offer.id, size: offer.size,
+    ...(offer.groupId ? { inProductGroupWithID: offer.groupId } : {}),
     brand: { '@type': 'Brand', name: offer.brand },
     ...(data && data.count > 0 && data.average !== null ? {
       aggregateRating: { '@type': 'AggregateRating', ratingValue: data.average, reviewCount: data.count, bestRating: 5, worstRating: 1 },
@@ -91,4 +97,22 @@ export function merchantProductSchema(offer: MerchantOffer, available: boolean, 
 
 export function serializeMerchantSchema(schema: object): string {
   return JSON.stringify(schema).replace(/</g, '\\u003c');
+}
+
+// Canonical website identity and visible page breadcrumbs, with no invented ratings.
+export function websiteSchema() {
+  return { '@context': CONTEXT, '@type': 'WebSite', '@id': MERCHANT_ORIGIN + '/#website',
+    url: MERCHANT_ORIGIN + '/', name: MERCHANT_BRAND, alternateName: 'Kamadhenu Farms',
+    publisher: { '@id': MERCHANT_ID } };
+}
+
+export function honeyBreadcrumbSchema(offer?: MerchantOffer) {
+  const items = [
+    { name: 'Home', item: MERCHANT_ORIGIN + '/' },
+    { name: 'Honey in Bengaluru', item: MERCHANT_ORIGIN + '/honey-in-bangalore' },
+    ...(offer ? [{ name: offer.title, item: offer.link }] : []),
+  ];
+  return { '@context': CONTEXT, '@type': 'BreadcrumbList', itemListElement: items.map((item, i) => ({
+    '@type': 'ListItem', position: i + 1, ...item,
+  })) };
 }

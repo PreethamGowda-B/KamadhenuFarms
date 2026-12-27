@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEASUREMENT_ID, safeReferrer } from '../lib/store-analytics';
+import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEASUREMENT_ID, safeReferrer, merchantAttributionLocation } from '../lib/store-analytics';
 
 import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
 
@@ -128,7 +128,7 @@ export default function StoreAnalytics({ preview = false }: { preview?: boolean 
     }
     w.gtag('consent', 'update', { ...RESTRICTED_AD_CONSENT, analytics_storage: 'granted' });
     const params = {
-      page_location: pageLocation, page_title: pageTitle, page_referrer: safeReferrer(document.referrer),
+      page_location: merchantAttributionLocation(pageLocation, search), page_title: pageTitle, page_referrer: safeReferrer(document.referrer),
     };
     if (!configured.current) {
       w.gtag('config', MEASUREMENT_ID, { ...params, send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
@@ -163,7 +163,7 @@ export default function StoreAnalytics({ preview = false }: { preview?: boolean 
       if (w.khfTrackGaEvent === track) delete w.khfTrackGaEvent;
       document.removeEventListener('click', onWhatsApp, true);
     };
-  }, [origin, choice, pathname, pageLocation, pageTitle, preview]);
+  }, [origin, choice, pathname, pageLocation, pageTitle, preview, search]);
 
   // Shared public storefront hook; Meta consent is independent of GA consent.
   useEffect(() => {

@@ -39,6 +39,10 @@ const nextConfig = {
     ];
 
     return [
+      ...['/admin/:path*', '/sales/:path*', '/order-confirmation/:path*', '/track-order/:path*', '/product-reviews/:path*', '/shop-form/:path*'].map(source => ({
+        source,
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      })),
       {
         source: '/(.*)',
         headers: securityHeaders,

@@ -10,6 +10,7 @@ const PUBLIC_PATHS = [
   '/terms',
   '/careers',
   '/experience',
+  '/honey-in-bangalore',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
