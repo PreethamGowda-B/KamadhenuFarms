@@ -49,7 +49,14 @@ export async function GET(req: NextRequest) {
     let plans: Plan[] | null = null;
     try { plans = await prisma.$queryRaw<Plan[]>`SELECT "id", "offerId", "quantity", "intervalDays", "nextDate"::text, "status" FROM "HoneyDeliveryPlan" WHERE "customerId" = ${customer.id} AND "status" <> 'CANCELLED' ORDER BY "nextDate" LIMIT 36`; } catch { /* Additive migration may not yet be applied on preview. */ }
     return reply({ success: true, name: customer.name, progress: clubProgress(orders), rewards, referrals: referrals.filter(r => r.usageLimit === null || r.timesUsed < r.usageLimit).map(({code, discountPercent, minPurchaseKg}) => ({code, discountPercent, minPurchaseKg})), plans, writesEnabled: writesEnabled() });
-  } catch { return failure(); }
+  } catch (err) {
+    // PostgreSQL undefined_table: distinguish missing additive migration from a generic outage.
+    const e = err as { code?: string; meta?: { code?: string } };
+    if (req.nextUrl.searchParams.get('view') === 'admin' && e?.code === 'P2010' && e.meta?.code === '42P01') {
+      return error('Honey Experience tables are missing. Apply prisma/premium-experience.sql, then retry.', 503);
+    }
+    return failure();
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -106,3 +113,4 @@ export async function POST(req: NextRequest) {
     return count ? reply({ success: true }, 201) : error('You already have an open plan for this product.', 409);
   } catch (err) { if (err instanceof SyntaxError) return error('Invalid JSON.', 400); return failure(); }
 }
+

@@ -222,6 +222,18 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // Admin tools using shared public APIs: do not redirect authenticated API calls to HTML.
+  // The route handlers still enforce admin authentication and record visibility.
+  if (isAdminSubdomain && (
+    pathname === '/api/premium' ||
+    /^\/api\/product-reviews\/photo\/[a-z0-9-]{10,64}$/i.test(pathname)
+  )) {
+    if (!isAdminAuthenticated) {
+      return NextResponse.json({ success: false, message: 'Administrator sign-in required.' }, { status: 401 });
+    }
+    return NextResponse.next();
+  }
+
   // 6. ADMIN SUBDOMAIN ROUTING (admin.kamadhenuhoneyfarms.in)
   if (isAdminSubdomain) {
     // A. Root URL
@@ -363,4 +375,5 @@ export const config = {
     '/((?!_next/static|_next/image|favicon|apple-touch-icon|android-chrome|icon|apple-icon|site\\.webmanifest|robots\\.txt|sitemap\\.xml|assets/|styles\\.css|script\\.js|firebase-messaging-sw\\.js).*)',
   ],
 };
+
 
