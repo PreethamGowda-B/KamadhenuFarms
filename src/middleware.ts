@@ -226,6 +226,9 @@ export async function middleware(req: NextRequest) {
   // The route handlers still enforce admin authentication and record visibility.
   if (isAdminSubdomain && (
     pathname === '/api/premium' ||
+    pathname === '/api/shops' ||
+    pathname === '/api/shops/reorders/due' ||
+    /^\/api\/shops\/[a-zA-Z0-9_-]+\/(orders|payments|visits|reminders)$/.test(pathname) ||
     /^\/api\/product-reviews\/photo\/[a-z0-9-]{10,64}$/i.test(pathname)
   )) {
     if (!isAdminAuthenticated) {
@@ -375,5 +378,6 @@ export const config = {
     '/((?!_next/static|_next/image|favicon|apple-touch-icon|android-chrome|icon|apple-icon|site\\.webmanifest|robots\\.txt|sitemap\\.xml|assets/|styles\\.css|script\\.js|firebase-messaging-sw\\.js).*)',
   ],
 };
+
 
 

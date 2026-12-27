@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     // Determine Salesperson Details (never trust caller-supplied salespersonId for non-admin sessions)
     const salespersonId = adminSession
-      ? (body.salespersonId && body.salespersonId !== 'ADMIN' ? body.salespersonId : (salesSession?.id || null))
+      ? (body.salespersonId === 'ADMIN' ? null : (body.salespersonId || salesSession?.id || null))
       : salesSession!.id;
     const salespersonName = adminSession
       ? (body.salespersonName || salesSession?.fullName || 'Admin')
@@ -438,3 +438,4 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, message: 'Failed to fetch shops' }, { status: 500 });
   }
 }
+

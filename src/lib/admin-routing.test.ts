@@ -10,7 +10,7 @@ function request(path:string,auth=true,method='GET'){
  return new NextRequest('https://admin.kamadhenuhoneyfarms.in'+path,{headers,method});
 }
 describe('admin shared APIs',()=>{
- it.each([['/api/premium?view=admin','GET'],['/api/premium','POST'],['/api/product-reviews/photo/c123456789012345','GET']])('allows authenticated %s',async(path,method)=>{
+ it.each([['/api/premium?view=admin','GET'],['/api/premium','POST'],['/api/product-reviews/photo/c123456789012345','GET'],['/api/shops','GET'],['/api/shops/reorders/due','GET'],['/api/shops/test-shop/orders','POST'],['/api/admin/shops/onboard','POST'],['/admin/shops/new','GET']])('allows authenticated %s',async(path,method)=>{
   const r=await middleware(request(path,true,method));expect(r.headers.get('x-middleware-next')).toBe('1');expect(r.headers.get('location')).toBeNull();
  });
  it('returns JSON 401 instead of login HTML to anonymous admin API',async()=>{

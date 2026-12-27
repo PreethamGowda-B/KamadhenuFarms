@@ -341,8 +341,7 @@ export default function AdminShopsPage() {
               Online Orders
             </Link>
             <Link
-              href="/shop-form"
-              target="_blank"
+              href="/admin/shops/new"
               className="bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow transition"
             >
               <Plus className="w-4 h-4" />
@@ -1061,3 +1060,4 @@ export default function AdminShopsPage() {
     </div>
   );
 }
+
