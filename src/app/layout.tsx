@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'Kamadhenu Honey Farms | Pure Raw Honey Bangalore',
-    description: 'Buy Pure & Natural Raw Honey direct from beekeepers in Taverekere, Bangalore. Raw, unheated honey with no added sugar.',
+    description: 'Buy Pure & Natural Raw Honey direct from beekeepers in Thavarekere, Bangalore. Raw, unheated honey with no added sugar.',
     url: 'https://www.kamadhenuhoneyfarms.in',
     siteName: 'Kamadhenu Honey Farms',
     images: [
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Kamadhenu Honey Farms | Pure Raw Honey Bangalore',
-    description: 'Buy Pure & Natural Raw Honey direct from beekeepers in Taverekere, Bangalore. Fast home delivery across Bangalore & India.',
+    description: 'Buy Pure & Natural Raw Honey direct from beekeepers in Thavarekere, Bangalore. Fast home delivery across Bangalore & India.',
     images: ['/assets/hero_honey.jpg'],
   },
   manifest: '/site.webmanifest',

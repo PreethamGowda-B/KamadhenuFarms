@@ -106,7 +106,7 @@ export default function Experience({offers, stockAvailable, initialView, initial
       </section>
       <nav className="hx-tabs" role="tablist" aria-label="Honey experiences">{tabs.map(([key,label,Icon],index)=><button id={'tab-'+key} key={key} role="tab" aria-selected={view===key} aria-controls="experience-panel" tabIndex={view===key?0:-1} onKeyDown={e=>onTabKey(e,index)} onClick={()=>changeView(key)}><Icon size={18}/>{label}</button>)}</nav>
       <section role="tabpanel" id="experience-panel" aria-labelledby={'tab-'+view} className="hx-panel">
-        {view==='discover'&&<><div className="hx-section-head"><p className="hx-eyebrow">THE FARM JOURNEY</p><h2>From hive to table</h2><p>Explore the beekeeping story behind Kamadhenu Honey Farms in Taverekere.</p></div><div className="hx-journey">{[
+        {view==='discover'&&<><div className="hx-section-head"><p className="hx-eyebrow">THE FARM JOURNEY</p><h2>From hive to table</h2><p>Explore the beekeeping story behind Kamadhenu Honey Farms in Thavarekere.</p></div><div className="hx-journey">{[
           ['Our bee colonies','/assets/farm_purity.jpg','The farm and our bee boxes are at the heart of our honey.'],
           ['The harvest','/assets/raw_honey_pour.jpg','Raw honey is carefully collected and handled without added sugar.'],
           ['Your jar','/assets/raw_honey_details.jpg','Choose your honey and look for a batch code on participating jars.'],
@@ -118,7 +118,7 @@ export default function Experience({offers, stockAvailable, initialView, initial
         {view==='trace'&&<><div className="hx-section-head"><p className="hx-eyebrow">KNOW YOUR HONEY</p><h2>Trace your jar</h2><p>Scan the QR code on a participating jar or enter the batch code printed on its label.</p></div><form className="hx-trace-form" onSubmit={e=>{e.preventDefault();void lookup(batchCode);}}><label>Batch code<input value={batchCode} maxLength={40} onChange={e=>setBatchCode(e.target.value.toUpperCase())} placeholder="Code on your label" required/></label><button className="hx-primary" disabled={busy}><ScanLine size={18}/> Find batch</button></form>{batchStatus&&<p className="hx-note" role="status">{batchStatus}</p>}{batch&&<article className="hx-summary hx-batch"><h3><CheckCircle2 size={22}/> Published batch record</h3><dl><div><dt>Batch</dt><dd>{batch.code}</dd></div><div><dt>Product</dt><dd>{productNames[batch.productId]||batch.productId}</dd></div><div><dt>Farm origin</dt><dd>{batch.origin}</dd></div><div><dt>Harvested</dt><dd>{batch.harvestedOn}</dd></div><div><dt>Packed</dt><dd>{batch.packedOn}</dd></div></dl><p className="hx-note">This is the farm's published record, not a third-party laboratory certificate.</p></article>}<a className="hx-link" href={wa('Hello, I need help with the batch code '+batchCode)}>Need help with your label?</a></>}
         {message&&<p className="hx-status" role="status">{message}</p>}
       </section>
-      <footer className="hx-footer"><span>Kamadhenu Honey Farms · Taverekere, Bengaluru</span><a href="/shipping-policy">Shipping</a><a href="/refund-policy">Returns</a><a href="/privacy">Privacy</a></footer>
+      <footer className="hx-footer"><span>Kamadhenu Honey Farms · Thavarekere, Bengaluru</span><a href="/shipping-policy">Shipping</a><a href="/refund-policy">Returns</a><a href="/privacy">Privacy</a></footer>
     </div>
   </main>;
 }

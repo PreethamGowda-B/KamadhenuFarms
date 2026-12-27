@@ -4,6 +4,13 @@ import { FREE_SHIPPING_THRESHOLD, OUTSIDE_STATE_SUBSIDIZED_FEE } from './shippin
 
 const CONTEXT = 'https://schema.org';
 const MERCHANT_ID = MERCHANT_ORIGIN + '/#organization';
+// Public farm address as confirmed by the owner in Google Business Profile.
+const FARM_ADDRESS = {
+  '@type': 'PostalAddress', streetAddress: 'Magadi Main Road, Cross, Thavarekere',
+  addressLocality: 'Lakshmipura (Bychaguppe)', addressRegion: 'Karnataka',
+  postalCode: '562130', addressCountry: 'IN',
+} as const;
+const FARM_MAP = 'https://maps.app.goo.gl/g4B3om1YWpkZFgjU9';
 const shippingDestination = { '@type': 'DefinedRegion', addressCountry: 'IN' };
 const cappedRate = { '@type': 'MonetaryAmount', currency: 'INR', maxValue: OUTSIDE_STATE_SUBSIDIZED_FEE };
 const duration = (minValue: number, maxValue: number) =>
@@ -13,7 +20,8 @@ const handlingDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 export function merchantOrganizationSchema() {
   return {
     '@context': CONTEXT, '@type': 'OnlineStore', '@id': MERCHANT_ID,
-    name: MERCHANT_BRAND, url: MERCHANT_ORIGIN,
+    name: MERCHANT_BRAND, alternateName: 'Kamadhenu Farms', url: MERCHANT_ORIGIN,
+    address: FARM_ADDRESS,
     // The published policy includes specific damage/incorrect-item remedies.
     // Link to the actual policy instead of declaring an unverified general return window.
     hasMerchantReturnPolicy: {
@@ -34,6 +42,16 @@ export function merchantOrganizationSchema() {
         transitTime: { '@type': 'ServicePeriod', duration: duration(1, 6) },
       },
     },
+  };
+}
+
+export function farmLocalBusinessSchema() {
+  return {
+    '@context': CONTEXT, '@type': 'LocalBusiness', '@id': MERCHANT_ORIGIN + '/#store',
+    name: 'Kamadhenu Farms', alternateName: MERCHANT_BRAND, url: MERCHANT_ORIGIN,
+    address: FARM_ADDRESS, telephone: '+919980114675', hasMap: FARM_MAP,
+    image: MERCHANT_ORIGIN + '/assets/opt/raw_honey_banner.webp',
+    sameAs: [FARM_MAP, 'https://www.facebook.com/kamadhenu.farms/', 'https://www.instagram.com/kamadhenufarms.in/'],
   };
 }
 

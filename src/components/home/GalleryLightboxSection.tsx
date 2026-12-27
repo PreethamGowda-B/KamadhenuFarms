@@ -38,9 +38,9 @@ const GALLERY_ITEMS: GalleryItem[] = [
     id: 'g1',
     category: 'boxes',
     categoryLabel: 'Bee Boxes',
-    title: 'Colony Hives in Taverekere',
+    title: 'Colony Hives in Thavarekere',
     src: 'assets/farm_purity.jpg',
-    alt: 'Bee Boxes on Taverekere Farm',
+    alt: 'Bee Boxes on Thavarekere Farm',
   },
   {
     id: 'g2',

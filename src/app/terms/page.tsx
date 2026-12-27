@@ -49,7 +49,7 @@ export default function TermsPage() {
       <section style={{ marginTop: 36, padding: 20, background: '#f7fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
         <h3 style={{ fontSize: '1.1rem', marginBottom: 8 }}>Contact Information</h3>
         <p style={{ margin: 0 }}><b>Kamadhenu Honey Farms</b></p>
-        <p style={{ margin: 0 }}>Location: Taverekere, Magadi Road, Bangalore South, Karnataka 562130, India</p>
+        <p style={{ margin: 0 }}>Location: Magadi Main Road, Cross, Thavarekere, Lakshmipura (Bychaguppe), Karnataka 562130, India</p>
         <p style={{ margin: 0 }}>Phone / WhatsApp: +91 9980114675 / +91 9535134351</p>
         <p style={{ margin: 0 }}>Email: contact@kamadhenuhoneyfarms.in / thepreethu01@gmail.com</p>
       </section>

@@ -619,7 +619,7 @@ function ConfirmationContent() {
               ? order?.paymentStatus === 'FULLY_PAID'
                 ? `Your full order payment of ₹${displayTotal} (50% Cashfree advance + 50% direct UPI balance) has been verified.`
                 : `Your 50% advance payment of ₹${advancePaid} has been verified and confirmed. Once we dispatch your order and share tracking details, please pay the remaining ₹${codRemaining} directly to Kamadhenu Honey Farms via UPI. Do not pay the courier delivery person.`
-              : 'Your payment has been captured and confirmed. Our apiary team in Taverekere, Bangalore has received your order and is preparing your pure honey for cushioned dispatch.'}
+              : 'Your payment has been captured and confirmed. Our apiary team in Thavarekere, Bangalore has received your order and is preparing your pure honey for cushioned dispatch.'}
           </p>
 
           {/* Order Quick Details Pill Bar */}
@@ -822,7 +822,7 @@ function ConfirmationContent() {
                 Pure Natural Honey & Apiary Delicacies • Certified Organic Sourcing
               </p>
               <p className="text-xs text-stone-500">
-                Cholanayakanahalli, Magadi Main Road, Taverekere, Bangalore South, Karnataka 562130
+                Magadi Main Road, Cross, Thavarekere, Lakshmipura (Bychaguppe), Karnataka 562130
               </p>
               <p className="text-xs text-stone-500 font-mono">
                 Support: contact@kamadhenuhoneyfarms.in • WhatsApp: +91 9980114675

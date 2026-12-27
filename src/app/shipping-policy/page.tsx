@@ -18,7 +18,7 @@ export default function ShippingPolicyPage() {
 
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: '1.25rem', color: '#2d3748', marginBottom: 12 }}>1. Dispatch & Processing Time</h2>
-        <p>All orders placed on Kamadhenu Honey Farms are processed, packaged in shockproof food-grade containers, and dispatched from our farm in Taverekere, Bangalore within <b>24 hours</b> of order confirmation (excluding Sundays and national holidays).</p>
+        <p>All orders placed on Kamadhenu Honey Farms are processed, packaged in shockproof food-grade containers, and dispatched from our farm in Thavarekere, Bangalore within <b>24 hours</b> of order confirmation (excluding Sundays and national holidays).</p>
       </section>
 
       <section style={{ marginBottom: 28 }}>

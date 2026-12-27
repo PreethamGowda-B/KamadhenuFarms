@@ -3,7 +3,7 @@ import path from 'path';
 import { withHolidayStorefront } from '@/lib/holiday-storefront';
 import { GalleryLightboxSection } from '@/components/home/GalleryLightboxSection';
 import { FloatingFarmReel } from '@/components/home/FloatingFarmReel';
-import { merchantOrganizationSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
+import { farmLocalBusinessSchema, merchantOrganizationSchema, serializeMerchantSchema } from '@/lib/merchant-structured-data';
 
 export default function RootHomePage() {
   const htmlPath = path.join(process.cwd(), 'index.html');
@@ -57,6 +57,7 @@ export default function RootHomePage() {
       <link rel="stylesheet" href="/premium-storefront-phase1.css?v=2" />
       <link rel="stylesheet" href="/premium-editorial-v3.css?v=1" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(merchantOrganizationSchema()) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeMerchantSchema(farmLocalBusinessSchema()) }} />
       <div dangerouslySetInnerHTML={{ __html: beforeGalleryHtml }} />
       {galleryStartIdx !== -1 && galleryEndIdx !== -1 && <GalleryLightboxSection />}
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}

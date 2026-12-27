@@ -63,7 +63,7 @@ export function withHolidayStorefront(html: string) {
     [bee, 'Direct from our hives'],
     [icon('M12 2C9 7 4.5 11 4.5 15a7.5 7.5 0 0 0 15 0c0-4-4.5-8-7.5-13zM8 15q0 3 3 4'), 'Raw & unheated'],
     [icon('M3 21 15 9M6 18C-1 7 11 6 21 3c0 10-3 20-15 15z'), 'No added sugar'],
-    [icon('M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13zM9 9a3 3 0 1 0 6 0 3 3 0 0 0-6 0'), 'Taverekere, Karnataka'],
+    [icon('M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13zM9 9a3 3 0 1 0 6 0 3 3 0 0 0-6 0'), 'Thavarekere, Karnataka'],
   ].map(([symbol, label]) => `<span>${symbol}${label}</span>`).join(''));
   insert(/<div class="products-header [^"]*">/, 'winter-ribbon',
     `<span>${bee}</span><h2>The holiday <em>collection</em></h2>`);
