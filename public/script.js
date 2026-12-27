@@ -1914,9 +1914,9 @@ function initKamadhenuApp() {
       const googleReviewOrderBanner = document.createElement('div');
       googleReviewOrderBanner.style.cssText = 'margin-top:16px; padding:16px; background:#fffdf8; border:1px dashed rgba(216,166,79,0.5); border-radius:12px; text-align:center;';
       googleReviewOrderBanner.innerHTML = `
-        <div style="font-size:0.88rem; font-weight:700; color:#3A2A18; margin-bottom:4px;">⭐ Loving Your Kamadhenu Honey?</div>
-        <p style="font-size:0.8rem; color:#666; margin:0 0 10px;">Share your experience on Google Maps to help more families discover pure raw honey!</p>
-        <a href="https://maps.app.goo.gl/g4B3om1YWpkZFgjU9" target="_blank" rel="noopener noreferrer" class="btn btn-gold" style="display:inline-flex; align-items:center; gap:6px; padding:8px 20px; font-size:0.82rem; font-weight:700; border-radius:20px; text-decoration:none;">
+        <div style="font-size:0.88rem; font-weight:700; color:#3A2A18; margin-bottom:4px;">⭐ How Was Your Kamadhenu Honey?</div>
+        <p style="font-size:0.8rem; color:#666; margin:0 0 10px;">Share your honest experience on Google Maps once you have tried your honey.</p>
+        <a href="https://g.page/r/CXhHm9VpMOH6EBM/review" target="_blank" rel="noopener noreferrer" class="btn btn-gold" style="display:inline-flex; align-items:center; gap:6px; padding:8px 20px; font-size:0.82rem; font-weight:700; border-radius:20px; text-decoration:none;">
           Leave a Review on Google Maps ↗
         </a>
       `;
@@ -4246,7 +4246,7 @@ ${points}
                   <a href="${waUrl}" target="_blank" rel="noopener noreferrer" style="color:#25d366; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                     <span>💬 WhatsApp Farm Help</span>
                   </a>
-                  <a href="https://maps.app.goo.gl/g4B3om1YWpkZFgjU9" target="_blank" rel="noopener noreferrer" style="color:#8C6219; font-weight:700; text-decoration:underline;">
+                  <a href="https://g.page/r/CXhHm9VpMOH6EBM/review" target="_blank" rel="noopener noreferrer" style="color:#8C6219; font-weight:700; text-decoration:underline;">
                     Review on Google Maps ↗
                   </a>
                 </div>
