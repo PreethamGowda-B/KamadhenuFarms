@@ -1075,12 +1075,12 @@ function ConfirmationContent() {
               ⭐
             </div>
             <div>
-              <h4 className="font-bold text-stone-900 text-sm">Loving your pure honey experience?</h4>
-              <p className="text-xs text-stone-600">Share a 5-star review on Google Maps to support our local bee farm!</p>
+              <h4 className="font-bold text-stone-900 text-sm">How was your honey experience?</h4>
+              <p className="text-xs text-stone-600">Share your honest experience on Google Maps once you have tried your honey.</p>
             </div>
           </div>
           <a
-            href="https://maps.app.goo.gl/g4B3om1YWpkZFgjU9"
+            href="https://g.page/r/CXhHm9VpMOH6EBM/review"
             target="_blank"
             rel="noopener noreferrer"
             className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-full shadow transition whitespace-nowrap"
