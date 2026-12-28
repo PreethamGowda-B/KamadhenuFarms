@@ -38,8 +38,15 @@ describe('wholesale first orders (synthetic route fixtures, no network or databa
   const catalog=buildWholesaleCatalog(rates,[]);
   const result=quoteFirstOrder(lines.map(x=>({...x,unitPrice:1,kgPerUnit:99})),catalog);
   expect(result.totalPaise).toBe(624500);expect(result.items.reduce((sum,x)=>sum+x.quantity*x.kg,0)).toBe(10);
+  expect(()=>quoteFirstOrder(lines,buildWholesaleCatalog(rates,[{id:'p1',stockStatus:'OUT_OF_STOCK'}]))).toThrow(/unavailable/);
  });
- it.each([[{...lines[0],expectedPricePaise:19000}], [{...lines[0],quantity:1}], [lines[0],lines[0]], [{sku:'p2-500g',quantity:10,expectedPricePaise:46900}], []])('rejects stale/invalid/disabled quote %j',async(items)=>{
+ it.each([
+  {items:[{...lines[0],expectedPricePaise:19000}]},
+  {items:[{...lines[0],quantity:1}]},
+  {items:[lines[0],lines[0]]},
+  {items:[{sku:'p2-500g',quantity:10,expectedPricePaise:46900}]},
+  {items:[]}
+ ])('rejects stale/invalid/disabled quote %j',async({items})=>{
   expect((await onboard(req('/api/shops',{...body,firstOrderItems:items}))).status).toBe(409);
   expect(fixture.db.shop.create).not.toHaveBeenCalled();
  });
