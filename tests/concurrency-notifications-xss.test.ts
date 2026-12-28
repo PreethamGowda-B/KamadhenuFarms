@@ -282,7 +282,7 @@ describe('Dual-Customer Concurrency, Notification Isolation, Unassigned-Shop BOL
 
   it('denies sales executive GET access to unassigned (salespersonId=null) shops', async () => {
     prismaMock.application.findUnique.mockResolvedValue({
-      id: 'sales_1',
+      id: 'sales_1', salesPortal:{enabled:true,version:1},
       applicationNo: 'KHF-2026-001',
       fullName: 'Field Exec',
       mobileNumber: '9876543210',
@@ -297,7 +297,7 @@ describe('Dual-Customer Concurrency, Notification Isolation, Unassigned-Shop BOL
     });
 
     const salesToken = signSalesJwt({
-      id: 'sales_1',
+      version: 1, id: 'sales_1',
       applicationNo: 'KHF-2026-001',
       fullName: 'Field Exec',
       mobileNumber: '9876543210',

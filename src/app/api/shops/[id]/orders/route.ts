@@ -14,6 +14,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
 
+    // Agents submit priced requests for owner confirmation through /api/sales/partner.
+    if (!adminSession) {
+      return NextResponse.json({success:false,message:'Submit an order request through the sales portal.'},{status:403});
+    }
+
     const {
       items = [],
       paymentMethod = 'CASH',

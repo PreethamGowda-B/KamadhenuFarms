@@ -118,6 +118,13 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       active: pathname.startsWith('/admin/retailers'),
     },
     {
+      label: 'Sales Team',
+      sub: 'Access, targets & payouts',
+      href: '/admin/sales-team',
+      icon: Users,
+      active: pathname.startsWith('/admin/sales-team'),
+    },
+    {
       label: 'Shop CRM & Reorders',
       sub: 'Store Network & Deliveries',
       href: '/admin/shops',

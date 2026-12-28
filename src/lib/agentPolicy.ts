@@ -1,0 +1,55 @@
+import type { Application } from '@prisma/client';
+
+export function indiaDay(date: Date) {
+  return new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10);
+}
+
+export function eligible(agent: Pick<Application, 'isAuthActive'|'status'|'authValidFrom'|'authValidUntil'>, now = new Date()) {
+  const today = indiaDay(now);
+  return agent.isAuthActive && ['HIRED', 'SELECTED'].includes(agent.status)
+    && (!agent.authValidFrom || agent.authValidFrom.slice(0,10) <= today)
+    && (!agent.authValidUntil || agent.authValidUntil.slice(0,10) >= today);
+}
+
+// Shipping weight includes packing. Commission uses the honey weight on the label.
+export function netGrams(lines: { weightVariant: string; quantity: number }[]) {
+  return lines.reduce((sum, item) => {
+    const parts = /^(\d+(?:\.\d+)?)\s*(kg|g)$/i.exec(item.weightVariant.trim());
+    return parts ? sum + Math.round(Number(parts[1]) * (parts[2].toLowerCase() === 'kg' ? 1000 : 1)) * item.quantity : sum;
+  }, 0);
+}
+
+type Sale = { key: string; number: string; date: Date; channel: 'field'|'online'; grams: number;
+  value: number; payment: string; delivery: string };
+type Rate = { startsAt: Date; fieldPaise: number; onlinePaise: number };
+type Payout = { saleKey: string; amountPaise: number; paidAt: Date|null };
+
+export function salesSummary(sales: Sale[], rates: Rate[], payouts: Payout[], now = new Date()) {
+  const today = indiaDay(now);
+  const settled = new Map(payouts.map(p => [p.saleKey, p]));
+  const schedule = [...rates].sort((a,b) => +b.startsAt - +a.startsAt);
+  let daily = 0, monthly = 0, earned = 0, approved = 0, paid = 0, online = 0, field = 0;
+  const rows = sales.sort((a,b) => +b.date - +a.date).map(s => {
+    const rate = schedule.find(r => r.startsAt <= s.date);
+    const perKg = s.channel === 'field' ? rate?.fieldPaise : rate?.onlinePaise;
+    const payout = settled.get(s.key);
+    const qualifies = s.delivery === 'DELIVERED' && ['PAID','FULLY_PAID'].includes(s.payment)
+      && s.value > 0 && s.grams > 0 && s.date <= now;
+    const amount = payout?.amountPaise ?? (qualifies && perKg ? Math.round(s.grams * perKg / 1000) : 0);
+    const stage = payout?.paidAt ? 'Paid' : payout && !qualifies ? 'On hold' : payout ? 'Approved'
+      : amount > 0 ? 'For review' : 'No commission';
+    if (qualifies) {
+      const day = indiaDay(s.date);
+      if (day === today) daily += s.grams;
+      if (day.slice(0,7) === today.slice(0,7)) monthly += s.grams;
+      if (s.channel === 'online') online += s.value;
+      else field += s.value;
+      earned += amount;
+    }
+    if (stage === 'Approved') approved += amount;
+    if (stage === 'Paid') paid += amount;
+    return {...s, date: indiaDay(s.date), amount, stage, qualifies};
+  });
+  return { daily: daily/1000, monthly: monthly/1000, earned, approved, paid, online, field, rows };
+}
+export type Summary = ReturnType<typeof salesSummary>;

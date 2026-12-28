@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import PartnerPanel from './PartnerPanel';
 import Link from 'next/link';
 import {
   Store,
@@ -32,6 +33,8 @@ export default function SalesExecutivePortal() {
   const [search, setSearch] = useState('');
   const [selectedTab, setSelectedTab] = useState<'SHOPS' | 'REORDERS' | 'ORDERS' | 'PAYMENTS'>('REORDERS');
 
+  const [loadError,setLoadError] = useState(false);
+  const [order,setOrder] = useState<{shopId:string}>();
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export default function SalesExecutivePortal() {
 
   async function fetchDashboard() {
     try {
-      setLoading(true);
+      setLoading(true);setLoadError(false);
       const authRes = await fetch('/api/sales/me');
       const authData = await authRes.json();
 
@@ -50,12 +53,12 @@ export default function SalesExecutivePortal() {
         const dashData = await dashRes.json();
         if (dashData.success) {
           setDashboardData(dashData);
-        }
+        } else setLoadError(true);
       } else {
-        window.location.href = '/shop-form';
+        window.location.replace('/sales/login');
       }
     } catch (e) {
-      console.error('Failed to load dashboard:', e);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -64,10 +67,11 @@ export default function SalesExecutivePortal() {
   const handleLogout = async () => {
     setLoggingOut(true);
     await fetch('/api/sales/logout', { method: 'POST' });
-    window.location.href = '/shop-form';
+    window.location.replace('/sales/login');
   };
 
-  if (loading) {
+  if(loadError) return <main className="p-8 text-center">Sales data could not be loaded. <button className="underline" onClick={fetchDashboard}>Retry</button></main>;
+  if (loading || !salesperson) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
         <div className="text-center">
@@ -95,33 +99,33 @@ export default function SalesExecutivePortal() {
   const pendingPayments = dashboardData?.pendingPayments || [];
 
   return (
-    <div className="min-h-screen bg-stone-50 pb-20 font-sans text-stone-900">
+    <div style={{fontFamily:"var(--font-inter, system-ui), sans-serif", overflowWrap:"anywhere"}} className="min-h-screen bg-stone-50 pb-20 text-stone-900">
       {/* Sales Header */}
-      <header className="bg-gradient-to-r from-amber-900 via-yellow-900 to-amber-950 text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-amber-400 text-amber-950 font-serif font-black text-xl flex items-center justify-center shadow-md">
+      <header className="bg-[#102e26] text-white shadow-lg sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-2 justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="hidden sm:flex shrink-0 w-11 h-11 rounded-full bg-amber-400 text-amber-950 font-serif font-black text-xl items-center justify-center shadow-md">
               KHF
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif font-bold text-lg leading-tight">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-serif font-bold text-base break-words leading-tight">
                   {salesperson?.fullName || 'Sales Executive'}
                 </h1>
-                <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  Active Field Agent
+                <span className="hidden md:inline bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  Sales partner
                 </span>
               </div>
-              <p className="text-xs text-amber-200">
-                ID: {salesperson?.applicationNo} • Territory: {salesperson?.workingTerritory || 'Karnataka'}
+              <p className="text-xs break-words text-amber-200 mt-1">
+                {salesperson?.applicationNo}<span className="hidden sm:inline"> • {salesperson?.workingTerritory || 'Karnataka'}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             <Link
               href="/shop-form"
-              className="bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow transition"
+              className="bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-bold px-3 min-h-11 rounded-xl flex items-center gap-1.5 shadow transition"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Register</span> Shop
@@ -130,7 +134,7 @@ export default function SalesExecutivePortal() {
             <button
               onClick={handleLogout}
               disabled={loggingOut}
-              className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition text-xs"
+              className="p-3.5 bg-white/10 hover:bg-white/20 text-white rounded-xl transition text-xs"
               title="Logout"
             >
               <LogOut className="w-4 h-4" />
@@ -142,6 +146,8 @@ export default function SalesExecutivePortal() {
       {/* Main Dashboard Body */}
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
         
+        {salesperson.id!=='ADMIN' && <PartnerPanel agent={salesperson} order={order}/>}
+        <h2 className="text-2xl font-serif">Shop activity</h2>
         {/* KPI CARDS */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
@@ -149,7 +155,7 @@ export default function SalesExecutivePortal() {
               <span className="text-xs font-bold uppercase tracking-wider text-stone-500">My Shops</span>
               <Store className="w-5 h-5" />
             </div>
-            <div className="text-2xl font-serif font-bold text-stone-900">{metrics.totalMyShops}</div>
+            <div className="text-xl break-all sm:text-2xl font-serif font-bold text-stone-900">{metrics.totalMyShops}</div>
             <p className="text-[11px] text-stone-500 mt-0.5">{metrics.newShopsThisMonth} registered this month</p>
           </div>
 
@@ -158,7 +164,7 @@ export default function SalesExecutivePortal() {
               <span className="text-xs font-bold uppercase tracking-wider text-rose-700">Reorders Due</span>
               <Clock className="w-5 h-5" />
             </div>
-            <div className="text-2xl font-serif font-bold text-rose-900">{metrics.reordersDueCount}</div>
+            <div className="text-xl break-all sm:text-2xl font-serif font-bold text-rose-900">{metrics.reordersDueCount}</div>
             <p className="text-[11px] text-rose-700 mt-0.5">Urgent follow-ups needed</p>
           </div>
 
@@ -167,7 +173,7 @@ export default function SalesExecutivePortal() {
               <span className="text-xs font-bold uppercase tracking-wider text-stone-500">My Sales Value</span>
               <TrendingUp className="w-5 h-5" />
             </div>
-            <div className="text-2xl font-serif font-bold text-emerald-950">
+            <div className="text-xl break-all sm:text-2xl font-serif font-bold text-emerald-950">
               ₹{metrics.totalSalesValue.toLocaleString('en-IN')}
             </div>
             <p className="text-[11px] text-stone-500 mt-0.5">{metrics.totalKgSold} kg delivered</p>
@@ -178,7 +184,7 @@ export default function SalesExecutivePortal() {
               <span className="text-xs font-bold uppercase tracking-wider text-amber-900">Pending Credit</span>
               <CreditCard className="w-5 h-5" />
             </div>
-            <div className="text-2xl font-serif font-bold text-amber-950">
+            <div className="text-xl break-all sm:text-2xl font-serif font-bold text-amber-950">
               ₹{metrics.totalOutstanding.toLocaleString('en-IN')}
             </div>
             <p className="text-[11px] text-amber-800 mt-0.5">To collect from shops</p>
@@ -190,7 +196,7 @@ export default function SalesExecutivePortal() {
           {[
             { id: 'REORDERS', label: `Reorders Due (${reordersDue.length})` },
             { id: 'SHOPS', label: `My Shops (${recentShops.length})` },
-            { id: 'ORDERS', label: `My Orders (${recentOrders.length})` },
+            { id: 'ORDERS', label: `Recent Orders (${recentOrders.length})` },
             { id: 'PAYMENTS', label: `Pending Collections (${pendingPayments.length})` },
           ].map((tab) => (
             <button
@@ -223,7 +229,7 @@ export default function SalesExecutivePortal() {
                   className="bg-white rounded-2xl p-4 sm:p-5 border border-amber-300 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded">
                         {shop.shopCode}
                       </span>
@@ -244,7 +250,7 @@ export default function SalesExecutivePortal() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <a
                       href={`tel:${shop.mobile}`}
                       className="flex-1 sm:flex-none px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow"
@@ -259,12 +265,12 @@ export default function SalesExecutivePortal() {
                     >
                       <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
                     </a>
-                    <Link
-                      href={`/shop-form`}
+                    <button
+                      onClick={()=>setOrder({shopId:shop.id})}
                       className="flex-1 sm:flex-none px-3.5 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add Order
-                    </Link>
+                    </button>
                   </div>
                 </div>
               ))
@@ -321,7 +327,7 @@ export default function SalesExecutivePortal() {
               recentOrders.map((order: any) => (
                 <div
                   key={order.id}
-                  className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex justify-between items-center"
+                  className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-wrap gap-3 justify-between items-center"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -358,7 +364,7 @@ export default function SalesExecutivePortal() {
               pendingPayments.map((shop: any) => (
                 <div
                   key={shop.id}
-                  className="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm flex justify-between items-center"
+                  className="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm flex flex-wrap gap-3 justify-between items-center"
                 >
                   <div>
                     <div className="flex items-center gap-2">

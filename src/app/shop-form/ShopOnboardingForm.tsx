@@ -1,5 +1,6 @@
 'use client';
 
+import SalesLogin from '../sales/SalesLogin';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {type WholesaleCatalogItem} from '@/lib/retailer-policy';
@@ -69,9 +70,6 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
   const [salesperson, setSalesperson] = useState<any>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState('');
 
   // Form states
   const [formData, setFormData] = useState({
@@ -200,35 +198,6 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
       saveDraft(updated);
       return updated;
     });
-  };
-
-  // 3. Salesperson Login
-  const handleSalesLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginIdentifier.trim()) {
-      setLoginError('Please enter your Sales ID or Mobile');
-      return;
-    }
-    try {
-      setLoginLoading(true);
-      setLoginError('');
-      const res = await fetch('/api/sales/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: loginIdentifier }),
-      });
-      const data = await res.json();
-      if (data.success && data.salesperson) {
-        setSalesperson(data.salesperson);
-        setShowLoginModal(false);
-      } else {
-        setLoginError(data.message || 'Login failed');
-      }
-    } catch (err: any) {
-      setLoginError('Network error. Please try again.');
-    } finally {
-      setLoginLoading(false);
-    }
   };
 
   // 4. Image Upload Helper (with Cloudinary signed route)
@@ -1360,41 +1329,8 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
             <h3 className="font-serif font-bold text-lg text-stone-900">
               Sales Executive Login
             </h3>
-            <p className="text-xs text-stone-500 mt-1">
-              Enter your Sales ID (e.g. KHF-2026-001) or Registered Mobile Number
-            </p>
-
-            <form onSubmit={handleSalesLogin} className="mt-5 space-y-4">
-              <input
-                type="text"
-                required
-                placeholder="Sales ID or Mobile Number"
-                value={loginIdentifier}
-                onChange={(e) => setLoginIdentifier(e.target.value)}
-                className="w-full px-3.5 py-3 rounded-xl border border-stone-300 text-base sm:text-sm font-semibold text-center uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-amber-600"
-              />
-
-              {loginError && (
-                <p className="text-xs text-red-600 font-medium">{loginError}</p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loginLoading}
-                className="w-full py-3 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded-xl shadow transition text-sm flex items-center justify-center gap-2"
-              >
-                {loginLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-                Authenticate & Continue
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowLoginModal(false)}
-                className="text-xs text-stone-500 hover:text-stone-800 block mx-auto pt-1 font-semibold"
-              >
-                Continue as Guest / Admin
-              </button>
-            </form>
+            <SalesLogin onSuccess={agent=>{setSalesperson(agent);setShowLoginModal(false);}} />
+            <button type="button" onClick={()=>setShowLoginModal(false)} className="text-sm mt-4 underline">Close</button>
           </div>
         </div>
       )}

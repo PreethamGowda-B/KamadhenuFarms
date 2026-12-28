@@ -6,6 +6,7 @@ import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 import { checkoutCoupon, FESTIVE_SEASON, isFestiveSeasonActive } from '@/lib/festive-season';
 import { isBangaloreDelivery } from '@/lib/location';
+import { referringAgent, trackingCookie } from '@/lib/agentSales';
 import { allocateNextOrderNumber } from '@/lib/orderNumber';
 import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
 import { checkRateLimitDistributed, getClientIp } from '@/lib/auth';
@@ -261,6 +262,7 @@ export async function POST(req: NextRequest) {
     // 6. Verify Stock Atomically, Allocate Sequential Order Number & Create Order in Transaction
     let isBrandNewCustomer = false;
     const databaseStartedAt = performance.now();
+    const agentId = await referringAgent(req.cookies.get(trackingCookie)?.value, cleanMobile, cleanEmail);
     const dbOrder = await prisma.$transaction(async (tx) => {
       const orderNumber = await allocateNextOrderNumber(tx);
       const dbInventoryRows = await tx.productInventory.findMany({
@@ -344,6 +346,7 @@ export async function POST(req: NextRequest) {
           advancePaidAmount: 0,
           codRemainingAmount: isCod ? codRemainingAmount : 0,
           referralCode: validatedCode,
+          ...(agentId ? {agentSale:{create:{agentId}}} : {}),
           notes: landmark ? `Landmark: ${String(landmark).trim().slice(0, 150)}` : null,
           items: {
             create: validatedItems.map((it) => ({

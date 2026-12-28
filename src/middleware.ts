@@ -173,6 +173,9 @@ export async function middleware(req: NextRequest) {
 
   // 1. Check Subdomains
   const isAdminSubdomain = host.startsWith('admin.');
+  if (host === 'sales.kamadhenuhoneyfarms.in' && pathname === '/') {
+    return NextResponse.redirect(new URL('/sales', req.url));
+  }
   const isFormSubdomain = host.startsWith('form.');
   if (host === 'retailer.kamadhenuhoneyfarms.in' && pathname === '/') {
     return NextResponse.rewrite(new URL('/retailer', req.url));

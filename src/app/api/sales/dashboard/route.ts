@@ -19,9 +19,10 @@ export async function GET(req: NextRequest) {
     const whereClause: any = salespersonId ? { salespersonId } : {};
 
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-    const firstOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const day = new Date(now.getTime()+330*60000).toISOString().slice(0,10);
+    const startOfToday = new Date(day+'T00:00:00+05:30');
+    const endOfToday = new Date(day+'T23:59:59.999+05:30');
+    const firstOfThisMonth = new Date(day.slice(0,7)+'-01T00:00:00+05:30');
 
     const [
       totalMyShops,
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
           nextReorderDate: { gte: startOfToday, lte: endOfToday },
         },
         include: { requirements: true },
-        take: 10,
+        take: salespersonId ? undefined : 10,
       }),
       prisma.shop.findMany({
         where: {
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
           nextReorderDate: { lt: startOfToday },
         },
         include: { requirements: true },
-        take: 10,
+        take: salespersonId ? undefined : 10,
       }),
       prisma.shop.findMany({
         where: {
@@ -67,16 +68,16 @@ export async function GET(req: NextRequest) {
           outstandingAmount: { gt: 0 },
         },
         orderBy: { outstandingAmount: 'desc' },
-        take: 10,
+        take: salespersonId ? undefined : 10,
       }),
       prisma.shop.findMany({
         where: whereClause,
         orderBy: { createdAt: 'desc' },
-        take: 10,
+        take: salespersonId ? undefined : 10,
         include: { requirements: true },
       }),
       prisma.shopOrder.findMany({
-        where: salespersonId ? { salespersonId } : {},
+        where: salespersonId ? { salespersonId, shop: { salespersonId } } : {},
         orderBy: { orderDate: 'desc' },
         take: 10,
         include: {
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.shopVisit.findMany({
-        where: salespersonId ? { salespersonId } : {},
+        where: salespersonId ? { salespersonId, shop: { salespersonId } } : {},
         orderBy: { visitDate: 'desc' },
         take: 10,
         include: {

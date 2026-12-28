@@ -370,20 +370,20 @@ describe('Order State Machine, IDOR Guards, Admin RBAC & Upload Validation', () 
   });
 
   it('blocks sales substring login bypass and cross-salesperson shop order IDOR', async () => {
-    // Login with partial substring query must query exact mobile OR applicationNo (>= 5 chars)
-    prismaMock.application.findFirst.mockResolvedValueOnce(null);
-    const substringLoginReq = new NextRequest('https://kamadhenuhoneyfarms.in/api/sales/login', {
+    // An unknown ID gets the same request response as an active ID but no session.
+    prismaMock.application.findUnique.mockResolvedValueOnce(null);
+    const loginRes = await salesLoginPost(new NextRequest('https://kamadhenuhoneyfarms.in/api/sales/login', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.88' },
+      headers: { origin:'https://kamadhenuhoneyfarms.in',host:'kamadhenuhoneyfarms.in','content-type': 'application/json', 'x-forwarded-for': '192.0.2.88' },
       body: JSON.stringify({ identifier: '9876543210' }),
-    });
-    const loginRes = await salesLoginPost(substringLoginReq);
-    expect(loginRes.status).toBe(401);
-    const callArgs = prismaMock.application.findFirst.mock.calls[0]?.[0];
-    expect(JSON.stringify(callArgs)).not.toContain('contains');
+    }));
+    expect(await loginRes.json()).toEqual({success:true,pending:true});
+    expect(loginRes.headers.get('set-cookie')).toBeNull();
+    expect(prismaMock.application.findUnique).toHaveBeenCalledWith(expect.objectContaining({where:{applicationNo:'9876543210'}}));
 
     // Cross-salesperson shop order access -> 403
     const salesBToken = signSalesJwt({
+      version: 1,
       id: 'sales_B',
       applicationNo: 'KHF-2026-B',
       fullName: 'Sales B',
@@ -391,6 +391,7 @@ describe('Order State Machine, IDOR Guards, Admin RBAC & Upload Validation', () 
       role: 'SALES_EXECUTIVE',
     });
     prismaMock.application.findUnique.mockResolvedValueOnce({
+      salesPortal: {enabled:true, version:1},
       status: 'HIRED',
       isAuthActive: true,
     });

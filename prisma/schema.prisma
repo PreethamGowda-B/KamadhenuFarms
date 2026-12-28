@@ -104,6 +104,7 @@ model Application {
   // Relations to CRM Shops & Visits
   shops                 Shop[]            @relation("SalespersonShops")
   shopVisits            ShopVisit[]       @relation("SalespersonVisits")
+  salesPortal           SalesPortal?
 
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -569,6 +570,7 @@ model Order {
   payments           Payment[]
   shipments          Shipment[]
   referralUsages     ReferralUsage[]
+  agentSale          AgentSale?
   labelTokens        OrderLabelToken[]
   
   createdAt          DateTime        @default(now())
@@ -972,4 +974,56 @@ model RetailerRequest {
 
   @@index([shopId, createdAt])
   @@index([status, createdAt])
+}
+
+model SalesPortal {
+  agentId       String      @id
+  agent         Application @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  code          String      @unique
+  enabled       Boolean     @default(false)
+  version       Int         @default(1)
+  dailyKg       Float       @default(0)
+  monthlyKg     Float       @default(0)
+  challenge     String?
+  expires       DateTime?
+  attempts      Int         @default(0)
+  createdAt     DateTime    @default(now())
+  rates         AgentRate[]
+  orders        AgentSale[]
+  payouts       AgentPayout[]
+}
+
+model AgentRate {
+  id          String      @id @default(cuid())
+  agentId     String
+  portal      SalesPortal @relation(fields: [agentId], references: [agentId])
+  fieldPaise  Int
+  onlinePaise Int
+  startsAt    DateTime    @default(now())
+  changedBy   String
+
+  @@index([agentId, startsAt])
+}
+
+model AgentSale {
+  orderId   String      @id
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  agentId   String
+  portal    SalesPortal @relation(fields: [agentId], references: [agentId])
+
+  @@index([agentId])
+}
+
+model AgentPayout {
+  saleKey     String      @id
+  agentId     String
+  portal      SalesPortal @relation(fields: [agentId], references: [agentId])
+  amountPaise Int
+  approvedAt  DateTime    @default(now())
+  approvedBy  String
+  paidAt      DateTime?
+  paidBy      String?
+  reference   String?
+
+  @@index([agentId])
 }

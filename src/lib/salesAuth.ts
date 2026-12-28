@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { eligible } from './agentPolicy';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { getAdminSessionFromRequest, getJwtSecret } from '@/lib/auth';
@@ -12,6 +13,7 @@ export interface SalespersonPayload {
   mobileNumber: string;
   workingTerritory?: string;
   role: 'SALES_EXECUTIVE';
+  version?: number;
   iat: number;
   exp: number;
 }
@@ -59,7 +61,7 @@ export function verifySalesJwt(token: string): SalespersonPayload | null {
     const payload: SalespersonPayload = JSON.parse(Buffer.from(bodyB64, 'base64url').toString('utf8'));
     const now = Math.floor(Date.now() / 1000);
 
-    if (payload.exp && now > payload.exp) {
+    if (!payload.exp || now >= payload.exp) {
       return null;
     }
 
@@ -83,9 +85,9 @@ export async function getSalesSessionFromRequest(req: NextRequest): Promise<Sale
   try {
     const agent = await prisma.application.findUnique({
       where: { id: verified.id },
-      select: { id: true, isAuthActive: true, role: true, status: true },
+      select: { id: true, isAuthActive: true, status: true, authValidFrom:true, authValidUntil:true, salesPortal:{select:{enabled:true,version:true}} },
     });
-    if (!agent || agent.isAuthActive === false || (agent.role !== 'SALES_EXECUTIVE' && agent.status !== 'HIRED')) {
+    if (!agent || !eligible(agent) || !agent.salesPortal?.enabled || !verified.version || verified.version !== agent.salesPortal.version) {
       return null;
     }
   } catch (e) {
