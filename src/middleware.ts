@@ -227,6 +227,7 @@ export async function middleware(req: NextRequest) {
   if (isAdminSubdomain && (
     pathname === '/api/premium' ||
     pathname === '/api/shops' ||
+    pathname === '/api/shops/wholesale-catalog' ||
     pathname === '/api/shops/reorders/due' ||
     /^\/api\/shops\/[a-zA-Z0-9_-]+\/(orders|payments|visits|reminders)$/.test(pathname) ||
     /^\/api\/product-reviews\/photo\/[a-z0-9-]{10,64}$/i.test(pathname)

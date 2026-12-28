@@ -59,6 +59,7 @@ export default function ShopProfilePage() {
 
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
+    orderId: '',
     paymentMethod: 'CASH',
     reference: '',
     notes: '',
@@ -154,12 +155,12 @@ export default function ShopProfilePage() {
       const res = await fetch(`/api/shops/${shop.id}/payments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(paymentForm),
+        body: JSON.stringify({...paymentForm,orderId:paymentForm.orderId==='legacy-unallocated'?null:paymentForm.orderId}),
       });
       const data = await res.json();
       if (data.success) {
         setShowPaymentModal(false);
-        setPaymentForm({ amount: '', paymentMethod: 'CASH', reference: '', notes: '' });
+        setPaymentForm({ amount: '', orderId: '', paymentMethod: 'CASH', reference: '', notes: '' });
         fetchShopProfile();
       } else {
         alert(data.message || 'Failed to record payment');
@@ -438,7 +439,7 @@ export default function ShopProfilePage() {
                 <Plus className="w-3.5 h-3.5" /> Add Order
               </button>
               <button
-                onClick={() => setShowPaymentModal(true)}
+                onClick={() => {setPaymentForm({amount:"",orderId:"",paymentMethod:"CASH",reference:"",notes:""});setShowPaymentModal(true);}}
                 className="py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow"
               >
                 <DollarSign className="w-3.5 h-3.5" /> Add Payment
@@ -704,6 +705,18 @@ export default function ShopProfilePage() {
             </div>
 
             <form onSubmit={handlePaymentSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Allocate payment to delivered order *</label>
+                <select required aria-label="Delivered order" value={paymentForm.orderId}
+                  onChange={e=>setPaymentForm({...paymentForm,orderId:e.target.value})}
+                  className="w-full p-2.5 rounded-xl border border-stone-300 bg-white">
+                  <option value="">Select order</option>
+                  {(shop.orders??[]).filter((o:any)=>o.deliveryStatus==='DELIVERED' && o.paymentStatus!=='PAID').map((o:any)=>
+                    <option key={o.id} value={o.id}>{o.orderNo} (₹{o.totalAmount?.toLocaleString('en-IN')})</option>)}
+                  <option value="legacy-unallocated">Legacy balance only (not commission eligible)</option>
+                </select>
+                <p className="mt-1 text-stone-500">Link collection to the delivered order to update paid status and preserve sales attribution.</p>
+              </div>
               <div>
                 <label className="block font-bold text-stone-700 mb-1">Amount (₹) *</label>
                 <input

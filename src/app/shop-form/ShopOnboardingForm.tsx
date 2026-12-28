@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import {type WholesaleCatalogItem} from '@/lib/retailer-policy';
+type FirstOrderLine = {sku:string;quantity:number};
 import {
   Store,
   User,
@@ -98,11 +100,8 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
     estimatedReorderCycleDays: 15,
 
     // First Order
-    firstOrderRequired: !adminMode,
-    firstOrderItems: [
-      { productName: 'Pure Honey – 500g', quantity: 10, unitPrice: 190, kgPerUnit: 0.5 },
-      { productName: 'Pure Honey – 1kg', quantity: 5, unitPrice: 360, kgPerUnit: 1.0 },
-    ],
+    firstOrderRequired: false,
+    firstOrderItems: [] as FirstOrderLine[],
 
     // Payment Terms
     paymentMethod: 'PAYMENT_AT_DELIVERY', // PAYMENT_AT_DELIVERY, CASH, UPI, BANK_TRANSFER, CREDIT
@@ -111,7 +110,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
     agreedPaymentDate: '',
 
     // Relationship
-    responseStatus: adminMode ? 'INTERESTED' : 'ORDER_CONFIRMED', // INTERESTED, ORDER_CONFIRMED, WANTS_SAMPLE, WANTS_TO_DISCUSS_LATER, NOT_INTERESTED
+    responseStatus: 'INTERESTED', // INTERESTED, ORDER_CONFIRMED, WANTS_SAMPLE, WANTS_TO_DISCUSS_LATER, NOT_INTERESTED
     potential: 'HIGH', // HIGH, MEDIUM, LOW
     notes: '',
   });
@@ -123,6 +122,23 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successResult, setSuccessResult] = useState<any>(null);
+  const [catalog, setCatalog] = useState<WholesaleCatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  async function refreshCatalogue() {
+    setCatalogLoading(true); setCatalogError('');
+    try {
+      const res = await fetch('/api/shops/wholesale-catalog',{cache:'no-store'});
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.products)) throw new Error(data.message || 'Catalogue unavailable.');
+      setCatalog(data.products);
+      if (!data.products.some((p:WholesaleCatalogItem)=>p.available)) setCatalogError('No available approved wholesale prices. Ask the owner to configure Retail Partners pricing.');
+    } catch(e) {
+      setCatalog([]); setCatalogError(e instanceof Error ? e.message : 'Catalogue unavailable. Refresh and try again.');
+    } finally {setCatalogLoading(false);}
+  }
+  useEffect(() => { if (salesperson) void refreshCatalogue(); else setCatalog([]); }, [salesperson]);
+
   const [locatingGPS, setLocatingGPS] = useState(false);
 
   const frontFileInputRef = useRef<HTMLInputElement>(null);
@@ -160,7 +176,14 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
       const saved = localStorage.getItem(draftKey);
       if (saved) {
         const parsed = JSON.parse(saved);
-        setFormData(prev => ({ ...prev, ...parsed }));
+        // Restore shop details, but discard older editable-price rows.
+        const legacy = !Array.isArray(parsed.firstOrderItems) || parsed.firstOrderItems.some((x:any)=>typeof x?.sku !== 'string');
+        setFormData(prev => ({ ...prev, ...parsed,
+          ...(legacy ? {firstOrderRequired:false,firstOrderItems:[]} : {
+            firstOrderItems:parsed.firstOrderItems.map((x:FirstOrderLine)=>({sku:x.sku,quantity:x.quantity}))
+          })
+        }));
+        if (legacy && parsed.firstOrderRequired) setErrorMessage('Saved shop details restored. Select products again using the current wholesale catalogue.');
       }
     } catch (e) {}
   }, [draftKey]);
@@ -267,24 +290,19 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
     );
   };
 
-  // 6. Calculations for First Order
-  const calculateFirstOrderTotal = () => {
-    if (!formData.firstOrderRequired || !Array.isArray(formData.firstOrderItems)) return 0;
-    return formData.firstOrderItems.reduce((sum, item) => {
-      const q = Math.max(0, parseInt(String(item.quantity) || '0', 10));
-      const p = Math.max(0, parseFloat(String(item.unitPrice) || '0'));
-      return sum + (q * p);
-    }, 0);
-  };
-
-  const calculateFirstOrderKg = () => {
-    if (!formData.firstOrderRequired || !Array.isArray(formData.firstOrderItems)) return 0;
-    return formData.firstOrderItems.reduce((sum, item) => {
-      const q = Math.max(0, parseInt(String(item.quantity) || '0', 10));
-      const kg = parseFloat(String(item.kgPerUnit) || '0.5');
-      return sum + (q * kg);
-    }, 0);
-  };
+  // 6. Calculate the display quote from approved wholesale prices.
+  const catalogBySku = (sku:string) => catalog.find(p=>p.sku===sku);
+  const availableProducts = catalog.filter(p=>p.available);
+  const orderLinesValid = formData.firstOrderItems.length > 0 && !catalogLoading && !catalogError &&
+    new Set(formData.firstOrderItems.map(x=>x.sku)).size === formData.firstOrderItems.length &&
+    formData.firstOrderItems.every(x=>{
+      const p=catalogBySku(x.sku);
+      return p?.available && Number.isSafeInteger(x.quantity) && x.quantity>=p.minimumQty && x.quantity<=1000;
+    });
+  const calculateFirstOrderTotal = () => formData.firstOrderRequired
+    ? formData.firstOrderItems.reduce((sum,item)=>sum+(catalogBySku(item.sku)?.pricePaise??0)*item.quantity,0)/100 : 0;
+  const calculateFirstOrderKg = () => formData.firstOrderRequired
+    ? formData.firstOrderItems.reduce((sum,item)=>sum+(catalogBySku(item.sku)?.kg??0)*item.quantity,0) : 0;
 
   // 7. Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
@@ -329,10 +347,16 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
       }
     }
 
+    if (formData.firstOrderRequired && !orderLinesValid) {
+      setErrorMessage('Select available wholesale products and valid minimum quantities, or choose No Order Today.'); return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         ...formData,
+        firstOrderItems: formData.firstOrderRequired ? formData.firstOrderItems.map(item=>({
+          sku:item.sku,quantity:item.quantity,expectedPricePaise:catalogBySku(item.sku)?.pricePaise
+        })) : [],
         salespersonId: salesperson?.id,
         salespersonName: salesperson?.fullName,
         salespersonMobile: salesperson?.mobileNumber,
@@ -357,10 +381,12 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
           salespersonName: salesperson?.fullName || 'Sales Executive',
           date: data.date,
           city: formData.city,
-          firstOrderTotal: calculateFirstOrderTotal(),
+          firstOrderTotal: data.firstOrderTotal || 0,
+          firstOrderId: data.firstOrderId,
         });
       } else {
         setErrorMessage(data.message || 'Failed to submit shop. Please check the form.');
+        if (res.status === 409) await refreshCatalogue();
       }
     } catch (err: any) {
       setErrorMessage('Network error during submission. Please try again.');
@@ -387,6 +413,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
           </h2>
           <p className="text-stone-600 text-sm mt-1">
             Shop record and requirement profile have been registered in the CRM.
+            {successResult.firstOrderId && <span className="block mt-2 font-semibold text-amber-800">First order requested. Awaiting owner confirmation, dispatch and delivery; no payment recorded.</span>}
           </p>
 
           <div className="mt-6 bg-amber-50/70 border border-amber-200 rounded-2xl p-5 text-left space-y-3">
@@ -442,16 +469,13 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                   requirements: DEFAULT_PRODUCTS,
                   estimatedMonthlyKg: 15,
                   estimatedReorderCycleDays: 15,
-                  firstOrderRequired: !adminMode,
-                  firstOrderItems: [
-                    { productName: 'Pure Honey – 500g', quantity: 10, unitPrice: 190, kgPerUnit: 0.5 },
-                    { productName: 'Pure Honey – 1kg', quantity: 5, unitPrice: 360, kgPerUnit: 1.0 },
-                  ],
+                  firstOrderRequired: false,
+    firstOrderItems: [] as FirstOrderLine[],
                   paymentMethod: 'PAYMENT_AT_DELIVERY',
                   creditPeriod: '15 Days',
                   creditLimit: '10000',
                   agreedPaymentDate: '',
-                  responseStatus: adminMode ? 'INTERESTED' : 'ORDER_CONFIRMED',
+                  responseStatus: 'INTERESTED',
                   potential: 'HIGH',
                   notes: '',
                 });
@@ -1061,7 +1085,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                   <h2 className="font-serif font-bold text-base text-stone-900">
                     First Order (Onboarding Stock)
                   </h2>
-                  <p className="text-xs text-stone-500">Record initial confirmed jars and agreed wholesale price</p>
+                  <p className="text-xs text-stone-500">Request initial stock at owner-approved wholesale rates</p>
                 </div>
               </div>
 
@@ -1072,105 +1096,53 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                   formData.firstOrderRequired ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-700'
                 }`}
               >
-                {formData.firstOrderRequired ? 'Order Placed: YES' : 'No Order Today'}
+                {formData.firstOrderRequired ? 'Request First Order' : 'No Order Today'}
               </button>
             </div>
 
             {formData.firstOrderRequired && (
               <div className="space-y-3">
-                {formData.firstOrderItems.map((item, idx) => (
-                  <div key={idx} className="p-3 bg-stone-50 rounded-xl border border-stone-200 grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-5">
-                      <select
-                        value={item.productName}
-                        onChange={(e) => {
-                          const updated = [...formData.firstOrderItems];
-                          updated[idx].productName = e.target.value;
-                          updated[idx].kgPerUnit = e.target.value.includes('1kg') ? 1.0 : 0.5;
-                          handleFieldChange('firstOrderItems', updated);
-                        }}
-                        className="w-full p-2 rounded-lg border border-stone-300 text-xs font-bold bg-white"
-                      >
-                        <option value="Pure Honey – 500g">Pure Honey – 500g</option>
-                        <option value="Pure Honey – 1kg">Pure Honey – 1kg</option>
-                        <option value="Dry Fruits Honey – 500g">Dry Fruits Honey – 500g</option>
-                        <option value="Dry Fruits Honey – 1kg">Dry Fruits Honey – 1kg</option>
-                        <option value="Comb Honey in Glass Jar – 500g">Comb Honey – 500g</option>
+                <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-stone-600">
+                  <span>Prices and minimum quantities are set by the owner. No payment or delivery is recorded until confirmed.</span>
+                  <button type="button" disabled={catalogLoading} onClick={()=>void refreshCatalogue()} className="font-bold text-amber-800 underline">{catalogLoading?'Loading…':'Refresh prices'}</button>
+                </div>
+                {catalogError && <p role="alert" className="text-sm text-red-700 border border-red-200 bg-red-50 rounded-lg p-3">{catalogError}</p>}
+                {formData.firstOrderItems.map((item,idx)=>{
+                  const product=catalogBySku(item.sku);
+                  return <div key={idx} className="p-3 bg-stone-50 rounded-xl border border-stone-200 grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-6">
+                      <select aria-label={'Product '+(idx+1)} value={item.sku} onChange={e=>{
+                        const p=catalogBySku(e.target.value);
+                        handleFieldChange('firstOrderItems',formData.firstOrderItems.map((line,i)=>i===idx?{sku:e.target.value,quantity:p?.minimumQty??1}:line));
+                      }} className="w-full p-2 rounded-lg border border-stone-300 text-xs font-bold bg-white">
+                        {!product?.available && <option value={item.sku}>Unavailable — select product</option>}
+                        {availableProducts.map(p=><option key={p.sku} value={p.sku} disabled={formData.firstOrderItems.some((line,i)=>i!==idx&&line.sku===p.sku)}>{p.name}</option>)}
                       </select>
                     </div>
-
                     <div className="col-span-3">
-                      <div className="relative">
-                        <input
-                          type="number"
-                          min="1"
-                          placeholder="Qty"
-                          value={item.quantity}
-                          onChange={(e) => {
-                            const updated = [...formData.firstOrderItems];
-                            updated[idx].quantity = Math.max(0, parseInt(e.target.value || '0', 10));
-                            handleFieldChange('firstOrderItems', updated);
-                          }}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-bold bg-white"
-                        />
-                        <span className="absolute right-2 top-1.5 text-[10px] text-stone-400 font-semibold">jars</span>
-                      </div>
+                      <input aria-label={'Quantity '+(idx+1)} type="number" min={product?.minimumQty??1} max="1000" step="1" value={item.quantity}
+                        onChange={e=>handleFieldChange('firstOrderItems',formData.firstOrderItems.map((line,i)=>i===idx?{...line,quantity:Number(e.target.value)}:line))}
+                        className="w-full p-2 rounded-lg border border-stone-300 text-xs font-bold bg-white"/>
+                      <span className="text-[10px] text-stone-500">Min {product?.minimumQty??'–'} jars</span>
                     </div>
-
-                    <div className="col-span-3">
-                      <div className="relative">
-                        <span className="absolute left-2 top-1.5 text-[10px] text-stone-500 font-bold">₹</span>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder="Price"
-                          value={item.unitPrice}
-                          onChange={(e) => {
-                            const updated = [...formData.firstOrderItems];
-                            updated[idx].unitPrice = Math.max(0, parseFloat(e.target.value || '0'));
-                            handleFieldChange('firstOrderItems', updated);
-                          }}
-                          className="w-full pl-5 pr-2 py-1.5 rounded-lg border border-stone-300 text-xs font-bold bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="col-span-1 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const updated = formData.firstOrderItems.filter((_, i) => i !== idx);
-                          handleFieldChange('firstOrderItems', updated);
-                        }}
-                        className="text-stone-400 hover:text-red-600 p-1"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleFieldChange('firstOrderItems', [
-                      ...formData.firstOrderItems,
-                      { productName: 'Pure Honey – 500g', quantity: 5, unitPrice: 190, kgPerUnit: 0.5 },
-                    ]);
-                  }}
-                  className="w-full py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold rounded-lg border border-stone-300 flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Another Product
+                    <div className="col-span-2 text-sm font-bold text-stone-900" aria-label="Unit price">{product?.available?'₹'+(product.pricePaise/100).toLocaleString('en-IN'):'—'}</div>
+                    <button type="button" aria-label="Remove product" onClick={()=>handleFieldChange('firstOrderItems',formData.firstOrderItems.filter((_,i)=>i!==idx))} className="col-span-1 text-stone-500 hover:text-red-600"><Trash2 className="w-4 h-4"/></button>
+                  </div>;
+                })}
+                <button type="button" disabled={catalogLoading||!availableProducts.some(p=>!formData.firstOrderItems.some(x=>x.sku===p.sku))}
+                  onClick={()=>{const p=availableProducts.find(p=>!formData.firstOrderItems.some(x=>x.sku===p.sku));if(p)handleFieldChange('firstOrderItems',[...formData.firstOrderItems,{sku:p.sku,quantity:p.minimumQty}]);}}
+                  className="w-full py-2 bg-stone-100 disabled:opacity-50 hover:bg-stone-200 text-stone-800 text-xs font-bold rounded-lg border border-stone-300 flex items-center justify-center gap-1">
+                  <Plus className="w-3.5 h-3.5"/> Add Wholesale Product
                 </button>
 
                 {/* Auto Calculated Order Value Banner */}
                 <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4 flex items-center justify-between">
                   <div>
                     <span className="text-xs text-emerald-800 font-bold uppercase tracking-wider block">
-                      Total First Order Value
+                      Estimated First Order Value
                     </span>
                     <span className="text-[11px] text-emerald-700">
-                      Total Weight: {calculateFirstOrderKg().toFixed(1)} kg
+                      Total Weight: {calculateFirstOrderKg().toLocaleString('en-IN',{maximumFractionDigits:3})} kg
                     </span>
                   </div>
                   <div className="text-right">

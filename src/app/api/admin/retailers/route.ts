@@ -55,13 +55,20 @@ export async function POST(req:NextRequest) {
           const shop=await tx.shop.findUnique({where:{id:req.shopId}});
           if (!shop || ['INACTIVE','CLOSED'].includes(shop.status)) throw new Error('Shop unavailable');
           const items=req.items as unknown as RetailItem[];
+          // Preserve the original field agent on onboarding orders, even if the shop is later reassigned.
+          const source=await tx.shopActivity.findFirst({where:{shopId:shop.id,activityType:'ORDER_REQUESTED',metadata:{contains:req.id}},select:{metadata:true}});
+          let original:{retailerRequestId?:string; salespersonId?:string|null; salespersonName?:string} | null=null;
+          try { original=source?.metadata ? JSON.parse(source.metadata) : null; } catch {}
+          const fromOnboarding=original?.retailerRequestId===req.id;
+          const creditedAgent=fromOnboarding ? original?.salespersonId??null : shop.salespersonId;
+          const creditedName=fromOnboarding ? original?.salespersonName : shop.salespersonSnapshotName;
           const total=req.totalPaise/100, kg=items.reduce((s,x)=>s+x.kg*x.quantity,0), now=new Date();
           const seq=await tx.shopSequence.upsert({where:{id:1},update:{lastSeq:{increment:1}},create:{id:1,lastSeq:1}});
-          const order=await tx.shopOrder.create({data:{shopId:shop.id,orderNo:'ORD-'+now.getFullYear()+'-'+String(seq.lastSeq).padStart(6,'0'),orderDate:now,product:items.map(x=>x.quantity+'x '+x.name).join(', '),quantity:items.reduce((s,x)=>s+x.quantity,0),kg,orderValue:total,totalAmount:total,paymentMethod:shop.paymentMethod,paymentStatus:'PENDING',deliveryStatus:'DELIVERED',salespersonId:shop.salespersonId,notes:'Retail portal request '+req.id,items:{create:items.map(x=>({productName:x.name,quantity:x.quantity,unitPrice:x.pricePaise/100,totalPrice:x.pricePaise*x.quantity/100,kg:x.kg*x.quantity}))}}});
+          const order=await tx.shopOrder.create({data:{shopId:shop.id,orderNo:'ORD-'+now.getFullYear()+'-'+String(seq.lastSeq).padStart(6,'0'),orderDate:now,product:items.map(x=>x.quantity+'x '+x.name).join(', '),quantity:items.reduce((s,x)=>s+x.quantity,0),kg,orderValue:total,totalAmount:total,paymentMethod:shop.paymentMethod,paymentStatus:'PENDING',deliveryStatus:'DELIVERED',dueDate:shop.paymentMethod==='CREDIT'?shop.agreedPaymentDate:null,salespersonId:creditedAgent,salesExecutive:creditedName,notes:'Retail portal request '+req.id,items:{create:items.map(x=>({productName:x.name,quantity:x.quantity,unitPrice:x.pricePaise/100,totalPrice:x.pricePaise*x.quantity/100,kg:x.kg*x.quantity}))}}});
           const history=await tx.shopOrder.findMany({where:{shopId:shop.id},orderBy:{orderDate:'asc'},select:{orderDate:true}});
           const interval=history.length>1?Math.max(1,Math.round((history[history.length-1].orderDate.getTime()-history[0].orderDate.getTime())/86400000/(history.length-1))):null;
           const next=new Date(now.getTime()+(interval??shop.estimatedReorderCycleDays??30)*86400000);
-          await tx.shop.update({where:{id:shop.id},data:{totalOrders:{increment:1},totalKgPurchased:{increment:kg},totalPurchaseValue:{increment:total},totalBilledAmount:{increment:total},outstandingAmount:{increment:total},firstOrderDate:shop.firstOrderDate??now,lastOrderDate:now,lastOrderQuantity:kg,nextReorderDate:next,actualAvgReorderIntervalDays:interval,status:'ORDER_CONFIRMED'}});
+          await tx.shop.update({where:{id:shop.id},data:{totalOrders:{increment:1},totalKgPurchased:{increment:kg},totalPurchaseValue:{increment:total},totalBilledAmount:{increment:total},outstandingAmount:{increment:total},firstOrderDate:shop.firstOrderDate??now,lastOrderDate:now,lastOrderQuantity:kg,nextReorderDate:next,actualAvgReorderIntervalDays:interval,status:'ORDER_CONFIRMED',responseStatus:'ORDER_CONFIRMED'}});
           await tx.shopReminder.create({data:{shopId:shop.id,reminderType:'REORDER_DUE_TODAY',dueDate:next,status:'PENDING',notes:'Retail partner order delivered'}});
           await tx.shopActivity.create({data:{shopId:shop.id,userName:'Admin',activityType:'ORDER_PLACED',description:'Retail portal order '+order.orderNo+' delivered; payment pending.'}});
           await tx.retailerRequest.update({where:{id:req.id},data:{ledgerOrderId:order.id}});

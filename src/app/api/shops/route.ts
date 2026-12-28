@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSalesSessionFromRequest } from '@/lib/salesAuth';
-import { getAdminSessionFromRequest } from '@/lib/auth';
+import { getAdminSessionFromRequest, getAdminSessionFromRequestAsync } from '@/lib/auth';
+import { sameOrigin } from '@/lib/retailer-auth';
+import { quoteFirstOrder } from '@/lib/retailer-policy';
+import { readWholesaleCatalog } from '@/lib/wholesale-catalog';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    if (!sameOrigin(req)) return NextResponse.json({success:false,message:'Invalid request origin.'},{status:403});
     const body = await req.json();
     
     // Auth Context (must be authenticated Salesperson or Admin)
     const salesSession = await getSalesSessionFromRequest(req);
-    const adminSession = getAdminSessionFromRequest(req);
+    const adminSession = await getAdminSessionFromRequestAsync(req);
 
     if (!salesSession && !adminSession) {
       return NextResponse.json({ success: false, message: 'Unauthorized: Sales or Admin session required' }, { status: 401 });
@@ -86,65 +90,29 @@ export async function POST(req: NextRequest) {
       ? (body.salespersonMobile || salesSession?.mobileNumber || '')
       : (salesSession!.mobileNumber || '');
 
-    // Transaction-Safe Atomic Code Generation and Persistence
+    // Validate the current owner-approved SKU quote before creating anything. Recheck in the transaction.
+    if (typeof firstOrderRequired !== 'boolean') return NextResponse.json({success:false,message:'Invalid first order selection.'},{status:400});
+    if (!['PAYMENT_AT_DELIVERY','CASH','UPI','BANK_TRANSFER','CREDIT'].includes(paymentMethod)) return NextResponse.json({success:false,message:'Invalid payment terms.'},{status:400});
+    if (paymentMethod === 'CREDIT' && (!Number.isFinite(Number(creditLimit)) || Number(creditLimit) <= 0 || !agreedPaymentDate || !Number.isFinite(new Date(agreedPaymentDate).getTime()))) return NextResponse.json({success:false,message:'Valid credit limit and agreed payment date required.'},{status:400});
     const createdData = await prisma.$transaction(async (tx) => {
-      // 1. Atomic Sequence Increment (guarantees collision-free KHF-SHOP-000001)
+      let quote: ReturnType<typeof quoteFirstOrder> | null = null;
+      if (firstOrderRequired) {
+        // Fetch pricing and stock inside this transaction; no hardcoded or browser-supplied rates.
+        const catalog = await readWholesaleCatalog(tx);
+        try { quote = quoteFirstOrder(firstOrderItems, catalog); }
+        catch (e) { throw new Error('FIRST_ORDER_INVALID:' + (e instanceof Error ? e.message : 'Invalid wholesale order.')); }
+        if (paymentMethod==='CREDIT' && quote.totalPaise > Math.round(Number(creditLimit)*100)) throw new Error('FIRST_ORDER_INVALID:Order exceeds the agreed credit limit.');
+      }
       const seq = await tx.shopSequence.upsert({
         where: { id: 1 },
         update: { lastSeq: { increment: 1 } },
         create: { id: 1, lastSeq: 1 },
       });
-
-      const shopCode = `KHF-SHOP-${String(seq.lastSeq).padStart(6, '0')}`;
-
-      // 2. Compute Initial Financials & Orders
-      let totalFirstOrderValue = 0;
-      let totalFirstOrderKg = 0;
-      const validOrderItems: any[] = [];
-
-      if (firstOrderRequired && Array.isArray(firstOrderItems) && firstOrderItems.length > 0) {
-        for (const item of firstOrderItems) {
-          const qty = Math.max(0, parseInt(item.quantity || '0', 10));
-          const unitPrice = Math.max(0, parseFloat(item.unitPrice || '0'));
-          const kgPerUnit = parseFloat(item.kgPerUnit || '0.5');
-          if (qty > 0 && unitPrice >= 0) {
-            const totalPrice = qty * unitPrice;
-            const totalKg = qty * kgPerUnit;
-            totalFirstOrderValue += totalPrice;
-            totalFirstOrderKg += totalKg;
-            validOrderItems.push({
-              productName: item.productName || 'Pure Honey',
-              quantity: qty,
-              unitPrice: unitPrice,
-              totalPrice: totalPrice,
-              kg: totalKg,
-            });
-          }
-        }
-      }
-
+      const shopCode = 'KHF-SHOP-' + String(seq.lastSeq).padStart(6,'0');
       const cycleDays = Math.max(1, parseInt(String(estimatedReorderCycleDays || '30'), 10));
       const now = new Date();
-      let nextReorderDate: Date | null = null;
-      if (firstOrderRequired && validOrderItems.length > 0) {
-        nextReorderDate = new Date(now.getTime() + cycleDays * 24 * 60 * 60 * 1000);
-      }
-
-      let outstanding = 0;
-      let totalBilled = 0;
-      let totalPaid = 0;
-
-      if (firstOrderRequired && totalFirstOrderValue > 0) {
-        totalBilled = totalFirstOrderValue;
-        if (paymentMethod === 'CREDIT') {
-          outstanding = totalFirstOrderValue;
-        } else if (paymentMethod === 'CASH' || paymentMethod === 'UPI' || paymentMethod === 'BANK_TRANSFER') {
-          totalPaid = totalFirstOrderValue;
-        } else {
-          // PAYMENT_AT_DELIVERY
-          outstanding = totalFirstOrderValue;
-        }
-      }
+      // The order is a request, not a delivered or paid sale. Ledger starts at actual delivery.
+      const nextReorderDate = null;
 
       // 3. Create Shop Record
       const newShop = await tx.shop.create({
@@ -186,20 +154,20 @@ export async function POST(req: NextRequest) {
           creditLimit: paymentMethod === 'CREDIT' ? Math.max(0, parseFloat(creditLimit || '0')) : 0,
           agreedPaymentDate: paymentMethod === 'CREDIT' && agreedPaymentDate ? new Date(agreedPaymentDate) : null,
 
-          outstandingAmount: outstanding,
-          totalBilledAmount: totalBilled,
-          totalPaidAmount: totalPaid,
+          outstandingAmount: 0,
+          totalBilledAmount: 0,
+          totalPaidAmount: 0,
 
           estimatedMonthlyKg: parseFloat(estimatedMonthlyKg || '0'),
           estimatedReorderCycleDays: cycleDays,
           reorderIntervalDays: cycleDays,
           nextReorderDate,
-          firstOrderDate: firstOrderRequired && validOrderItems.length > 0 ? now : null,
-          lastOrderDate: firstOrderRequired && validOrderItems.length > 0 ? now : null,
-          lastOrderQuantity: totalFirstOrderKg,
-          totalOrders: firstOrderRequired && validOrderItems.length > 0 ? 1 : 0,
-          totalKgPurchased: totalFirstOrderKg,
-          totalPurchaseValue: totalFirstOrderValue,
+          firstOrderDate: null,
+          lastOrderDate: null,
+          lastOrderQuantity: 0,
+          totalOrders: 0,
+          totalKgPurchased: 0,
+          totalPurchaseValue: 0,
           notes,
           status: responseStatus === 'ORDER_CONFIRMED' ? 'ORDER_CONFIRMED' : 'ACTIVE',
         },
@@ -223,50 +191,16 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // 5. Create First Order (if applicable)
-      if (firstOrderRequired && validOrderItems.length > 0) {
-        const orderNo = `ORD-${now.getFullYear()}-${String(seq.lastSeq).padStart(6, '0')}`;
-        const orderPaymentStatus = paymentMethod === 'CREDIT' ? 'PENDING' : (paymentMethod === 'PAYMENT_AT_DELIVERY' ? 'PENDING' : 'PAID');
-
-        const shopOrder = await tx.shopOrder.create({
-          data: {
-            shopId: newShop.id,
-            orderNo,
-            orderDate: now,
-            product: validOrderItems.map(i => `${i.quantity}x ${i.productName}`).join(', '),
-            quantity: validOrderItems.reduce((acc, i) => acc + i.quantity, 0),
-            kg: totalFirstOrderKg,
-            orderValue: totalFirstOrderValue,
-            totalAmount: totalFirstOrderValue,
-            paymentMethod,
-            paymentStatus: orderPaymentStatus,
-            deliveryStatus: 'DELIVERED',
-            dueDate: paymentMethod === 'CREDIT' && agreedPaymentDate ? new Date(agreedPaymentDate) : null,
-            salespersonId,
-            salesExecutive: salespersonName,
-            notes: 'First order placed during shop onboarding',
-            items: {
-              create: validOrderItems,
-            },
-          },
-        });
-
-        // If paid immediately, create payment record
-        if (orderPaymentStatus === 'PAID') {
-          await tx.shopPayment.create({
-            data: {
-              shopId: newShop.id,
-              orderId: shopOrder.id,
-              amount: totalFirstOrderValue,
-              paymentDate: now,
-              paymentMethod,
-              reference: 'First Order Instant Settlement',
-              notes: 'Settled at time of shop onboarding',
-              recordedBy: salespersonName,
-            },
-          });
-        }
-      }
+      // The same request lifecycle used by the retailer portal: owner confirms, dispatches and records delivery.
+      const firstOrder = quote ? await tx.retailerRequest.create({
+        data: { shopId:newShop.id, items:quote.items, totalPaise:quote.totalPaise,
+          notes:'First order requested during shop onboarding by ' + salespersonName, status:'REQUESTED' },
+      }) : null;
+      if (firstOrder) await tx.shopActivity.create({data:{
+        shopId:newShop.id,userId:salespersonId || 'ADMIN',userName:salespersonName,
+        activityType:'ORDER_REQUESTED',description:'First wholesale order awaiting owner confirmation.',
+        metadata:JSON.stringify({retailerRequestId:firstOrder.id, salespersonId, salespersonName}),
+      }});
 
       // 6. Log Initial Physical Visit
       await tx.shopVisit.create({
@@ -277,8 +211,8 @@ export async function POST(req: NextRequest) {
           visitDate: now,
           purpose: 'NEW_ONBOARDING',
           discussion: notes || `Initial shop onboarding visit. Response: ${responseStatus}. Potential: ${potential}.`,
-          orderTaken: firstOrderRequired && validOrderItems.length > 0,
-          paymentCollected: paymentMethod === 'CASH' || paymentMethod === 'UPI' ? totalFirstOrderValue : 0,
+          orderTaken: Boolean(firstOrder),
+          paymentCollected: 0,
           nextFollowUpDate: nextReorderDate,
           notes: `Registered by ${salespersonName}`,
         },
@@ -305,8 +239,8 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { shop: newShop, shopCode };
-    }, { maxWait: 15000, timeout: 25000 });
+      return { shop: newShop, shopCode, firstOrderId:firstOrder?.id, firstOrderTotal:quote ? quote.totalPaise/100 : 0 };
+    }, { maxWait: 15000, timeout: 25000, isolationLevel:'Serializable' });
 
     return NextResponse.json({
       success: true,
@@ -314,10 +248,14 @@ export async function POST(req: NextRequest) {
       shopId: createdData.shop.id,
       shopCode: createdData.shopCode,
       shopName: createdData.shop.shopName,
+      firstOrderId: createdData.firstOrderId,
+      firstOrderTotal: createdData.firstOrderTotal,
       salespersonName,
       date: new Date().toLocaleDateString('en-IN'),
     });
   } catch (error: any) {
+    if (error?.message?.startsWith('FIRST_ORDER_INVALID:')) return NextResponse.json({success:false,message:error.message.slice('FIRST_ORDER_INVALID:'.length)},{status:409});
+    if (error?.code === 'P2034') return NextResponse.json({success:false,message:'Pricing or another record changed during submission. Refresh and try again.'},{status:409});
     console.error('Shop creation error:', error);
     return NextResponse.json(
       { success: false, message: 'Failed to submit shop. Please try again.' },

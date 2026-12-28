@@ -2,17 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashRetailKey, retailerIdentity, sameOrigin, sessionToken, setRetailSession } from '@/lib/retailer-auth';
 import { checkRateLimitDistributed, getClientIp } from '@/lib/auth';
-import { WHOLESALE_SKUS, quoteRetailOrder } from '@/lib/retailer-policy';
+import { quoteRetailOrder } from '@/lib/retailer-policy';
+import { readWholesaleCatalog as catalog } from '@/lib/wholesale-catalog';
 export const dynamic = 'force-dynamic';
 const json = (v: unknown, status = 200) => NextResponse.json(v, {status, headers:{'Cache-Control':'private, no-store'}});
-async function catalog() {
-  const [prices, inventory] = await Promise.all([prisma.wholesalePrice.findMany({where:{enabled:true}}), prisma.productInventory.findMany()]);
-  return WHOLESALE_SKUS.flatMap(p => {
-    const price = prices.find(x => x.sku === p.sku);
-    const state = inventory.find(x => x.id === p.productId);
-    return price ? [{...p, pricePaise:price.pricePaise, minimumQty:price.minimumQty, available: !state || state.stockStatus === 'IN_STOCK'}] : [];
-  });
-}
 export async function GET(req: NextRequest) {
   try {
     const shop = await retailerIdentity(req);
