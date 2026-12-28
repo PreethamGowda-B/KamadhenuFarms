@@ -74,3 +74,9 @@ ALTER TABLE "AgentSale" ADD CONSTRAINT "AgentSale_agentId_fkey" FOREIGN KEY ("ag
 
 -- AddForeignKey
 ALTER TABLE "AgentPayout" ADD CONSTRAINT "AgentPayout_agentId_fkey" FOREIGN KEY ("agentId") REFERENCES "SalesPortal"("agentId") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Only the trusted application server accesses these tables. No client policies.
+ALTER TABLE "SalesPortal" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgentRate" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgentSale" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgentPayout" ENABLE ROW LEVEL SECURITY;
