@@ -45,8 +45,10 @@ interface HoneyProductReq {
 }
 
 const DEFAULT_PRODUCTS: HoneyProductReq[] = [
+  { productName: 'Pure Honey – 250g', interested: false, firstOrderQuantity: 0, monthlyQuantity: 0, reorderCycleDays: 30, kgPerUnit: 0.25 },
   { productName: 'Pure Honey – 500g', interested: true, firstOrderQuantity: 10, monthlyQuantity: 20, reorderCycleDays: 15, kgPerUnit: 0.5 },
   { productName: 'Pure Honey – 1kg', interested: true, firstOrderQuantity: 5, monthlyQuantity: 15, reorderCycleDays: 30, kgPerUnit: 1.0 },
+  { productName: 'Dry Fruits Honey – 250g', interested: false, firstOrderQuantity: 0, monthlyQuantity: 0, reorderCycleDays: 30, kgPerUnit: 0.25 },
   { productName: 'Dry Fruits Honey – 500g', interested: false, firstOrderQuantity: 0, monthlyQuantity: 10, reorderCycleDays: 30, kgPerUnit: 0.5 },
   { productName: 'Dry Fruits Honey – 1kg', interested: false, firstOrderQuantity: 0, monthlyQuantity: 5, reorderCycleDays: 30, kgPerUnit: 1.0 },
   { productName: 'Comb Honey in Glass Jar – 500g', interested: false, firstOrderQuantity: 0, monthlyQuantity: 5, reorderCycleDays: 30, kgPerUnit: 0.5 },
@@ -176,7 +178,12 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
         const parsed = JSON.parse(saved);
         // Restore shop details, but discard older editable-price rows.
         const legacy = !Array.isArray(parsed.firstOrderItems) || parsed.firstOrderItems.some((x:any)=>typeof x?.sku !== 'string');
-        setFormData(prev => ({ ...prev, ...parsed,
+        // Restore saved quantities by product, including drafts from before the 250g sizes.
+        const savedRows: HoneyProductReq[] = Array.isArray(parsed.requirements) ? parsed.requirements : [];
+        const requirements = DEFAULT_PRODUCTS.map(product =>
+          savedRows.find(row => row?.productName === product.productName) ?? product
+        );
+        setFormData(prev => ({ ...prev, ...parsed, requirements,
           ...(legacy ? {firstOrderRequired:false,firstOrderItems:[]} : {
             firstOrderItems:parsed.firstOrderItems.map((x:FirstOrderLine)=>({sku:x.sku,quantity:x.quantity}))
           })
@@ -199,6 +206,12 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
       return updated;
     });
   };
+
+  function updateRequirement(index: number, changes: Partial<HoneyProductReq>) {
+    handleFieldChange('requirements', formData.requirements.map((row, i) =>
+      i === index ? { ...row, ...changes } : row
+    ));
+  }
 
   // 4. Image Upload Helper (with Cloudinary signed route)
   const handleImageUpload = async (file: File, type: 'front' | 'interior' | 'other') => {
@@ -262,6 +275,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
   // 6. Calculate the display quote from approved wholesale prices.
   const catalogBySku = (sku:string) => catalog.find(p=>p.sku===sku);
   const availableProducts = catalog.filter(p=>p.available);
+  const remainingProducts = availableProducts.filter(p => !formData.firstOrderItems.some(item => item.sku === p.sku));
   const orderLinesValid = formData.firstOrderItems.length > 0 && !catalogLoading && !catalogError &&
     new Set(formData.firstOrderItems.map(x=>x.sku)).size === formData.firstOrderItems.length &&
     formData.firstOrderItems.every(x=>{
@@ -474,7 +488,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
     <div className={adminMode ? "bg-[#fcfaf5] pb-16 font-sans text-stone-900" : "min-h-screen bg-stone-50 pb-20 font-sans text-stone-900"}>
       {/* Header Bar */}
       <header className={adminMode ? "bg-[#233d30] text-white border-b border-[#304a3a]" : "sticky top-0 z-30 bg-gradient-to-r from-amber-900 via-amber-800 to-yellow-900 text-white shadow-md border-b border-amber-700"}>
-        <div className={adminMode ? "max-w-5xl mx-auto px-5 py-6 flex items-center justify-between flex-wrap gap-3" : "max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between"}>
+        <div className={adminMode ? "max-w-5xl mx-auto px-5 py-6 flex items-center justify-between flex-wrap gap-3" : "max-w-3xl mx-auto px-4 py-2 sm:py-3.5 flex flex-wrap gap-2 items-center justify-between"}>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-amber-400 text-amber-950 font-serif font-black text-lg flex items-center justify-center shadow-md">
               KHF
@@ -483,7 +497,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
               <h1 className="font-serif font-bold text-lg leading-tight tracking-wide">
                 {adminMode ? "Onboard a retail shop" : "Shop Registration"}
               </h1>
-              <p className="text-xs text-amber-200">
+              <p className="hidden sm:block text-xs text-amber-200">
                 {adminMode ? "Admin · Shop CRM" : "Kamadhenu Honey Farms Field CRM"}
               </p>
             </div>
@@ -491,7 +505,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
 
           {/* Salesperson Auth Status badge */}
           {salesperson ? (
-            <div className="flex items-center gap-2 bg-amber-950/60 border border-amber-500/40 rounded-full px-3 py-1 text-xs">
+            <div className="flex max-w-full items-center gap-2 bg-amber-950/60 border border-amber-500/40 rounded-full px-3 py-1 text-xs">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               <span className="font-semibold text-amber-100 max-w-[120px] truncate">{salesperson.fullName}</span>
               {!adminMode && <button
@@ -923,48 +937,42 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                 <h2 className="font-serif font-bold text-base text-stone-900">
                   Honey Product Requirements
                 </h2>
-                <p className="text-xs text-stone-500">Record shop interest and projected reorder cycles</p>
+                <p className="text-xs text-stone-600">Tap a product to record interest. Request stock separately in First Order below.</p>
               </div>
             </div>
 
             <div className="space-y-3">
               {formData.requirements.map((reqItem, idx) => (
                 <div
-                  key={idx}
-                  className={`p-3.5 rounded-xl border transition ${
-                    reqItem.interested ? 'bg-amber-50/40 border-amber-300' : 'bg-stone-50 border-stone-200 opacity-70'
+                  key={reqItem.productName}
+                  className={`rounded-xl border transition ${
+                    reqItem.interested ? 'bg-amber-50/40 border-amber-300' : 'bg-white border-stone-200 hover:border-amber-400'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
+                  <button
+                    type="button"
+                    aria-pressed={reqItem.interested}
+                    onClick={() => updateRequirement(idx, { interested: !reqItem.interested })}
+                    className="w-full flex items-center justify-between gap-2 text-left rounded-xl p-3 sm:p-3.5 focus-visible:ring-2 focus-visible:ring-amber-700"
+                  >
                     <span className="font-bold text-sm text-stone-900">{reqItem.productName}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = [...formData.requirements];
-                        updated[idx].interested = !updated[idx].interested;
-                        handleFieldChange('requirements', updated);
-                      }}
-                      className={`px-3 py-1 rounded-full text-xs font-bold transition ${
-                        reqItem.interested ? 'bg-amber-700 text-white' : 'bg-stone-200 text-stone-600'
-                      }`}
-                    >
-                      {reqItem.interested ? 'Interested: YES' : 'Not Interested'}
-                    </button>
-                  </div>
+                    <span aria-hidden="true" className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold ${
+                      reqItem.interested ? 'bg-amber-700 text-white' : 'bg-amber-50 text-amber-900'
+                    }`}>
+                      {reqItem.interested ? <><Check size={14}/> Interested</> : <><Plus size={14}/> Select</>}
+                    </span>
+                  </button>
 
                   {reqItem.interested && (
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-amber-200/50">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mx-3 pt-2 pb-3 border-t border-amber-200/50">
                       <div>
                         <label className="block text-[10px] font-bold text-stone-600 uppercase">First Qty</label>
                         <input
                           type="number"
                           min="0"
                           value={reqItem.firstOrderQuantity}
-                          onChange={(e) => {
-                            const updated = [...formData.requirements];
-                            updated[idx].firstOrderQuantity = Math.max(0, parseInt(e.target.value || '0', 10));
-                            handleFieldChange('requirements', updated);
-                          }}
+                          aria-label={reqItem.productName + ' first quantity'}
+                          onChange={e => updateRequirement(idx, { firstOrderQuantity: Math.max(0, parseInt(e.target.value || '0', 10)) })}
                           className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-bold bg-white"
                         />
                       </div>
@@ -974,23 +982,17 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                           type="number"
                           min="0"
                           value={reqItem.monthlyQuantity}
-                          onChange={(e) => {
-                            const updated = [...formData.requirements];
-                            updated[idx].monthlyQuantity = Math.max(0, parseInt(e.target.value || '0', 10));
-                            handleFieldChange('requirements', updated);
-                          }}
+                          aria-label={reqItem.productName + ' monthly quantity'}
+                          onChange={e => updateRequirement(idx, { monthlyQuantity: Math.max(0, parseInt(e.target.value || '0', 10)) })}
                           className="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-bold bg-white"
                         />
                       </div>
-                      <div>
+                      <div className="col-span-2 sm:col-span-1">
                         <label className="block text-[10px] font-bold text-stone-600 uppercase">Cycle (Days)</label>
                         <select
                           value={reqItem.reorderCycleDays}
-                          onChange={(e) => {
-                            const updated = [...formData.requirements];
-                            updated[idx].reorderCycleDays = parseInt(e.target.value, 10);
-                            handleFieldChange('requirements', updated);
-                          }}
+                          aria-label={reqItem.productName + ' reorder cycle'}
+                          onChange={e => updateRequirement(idx, { reorderCycleDays: Number(e.target.value) })}
                           className="w-full px-2 py-1.5 rounded-lg border border-stone-300 text-xs font-bold bg-white"
                         >
                           <option value={7}>7 Days</option>
@@ -1079,7 +1081,7 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                 {formData.firstOrderItems.map((item,idx)=>{
                   const product=catalogBySku(item.sku);
                   return <div key={idx} className="p-3 bg-stone-50 rounded-xl border border-stone-200 grid grid-cols-12 gap-2 items-center">
-                    <div className="col-span-6">
+                    <div className="col-span-12 sm:col-span-6 min-w-0">
                       <select aria-label={'Product '+(idx+1)} value={item.sku} onChange={e=>{
                         const p=catalogBySku(e.target.value);
                         handleFieldChange('firstOrderItems',formData.firstOrderItems.map((line,i)=>i===idx?{sku:e.target.value,quantity:p?.minimumQty??1}:line));
@@ -1088,21 +1090,27 @@ export default function ShopOnboardingForm({ adminMode = false }: { adminMode?: 
                         {availableProducts.map(p=><option key={p.sku} value={p.sku} disabled={formData.firstOrderItems.some((line,i)=>i!==idx&&line.sku===p.sku)}>{p.name}</option>)}
                       </select>
                     </div>
-                    <div className="col-span-3">
+                    <div className="col-span-6 sm:col-span-3">
                       <input aria-label={'Quantity '+(idx+1)} type="number" min={product?.minimumQty??1} max="1000" step="1" value={item.quantity}
                         onChange={e=>handleFieldChange('firstOrderItems',formData.firstOrderItems.map((line,i)=>i===idx?{...line,quantity:Number(e.target.value)}:line))}
                         className="w-full p-2 rounded-lg border border-stone-300 text-xs font-bold bg-white"/>
                       <span className="text-[10px] text-stone-500">Min {product?.minimumQty??'–'} jars</span>
                     </div>
-                    <div className="col-span-2 text-sm font-bold text-stone-900" aria-label="Unit price">{product?.available?'₹'+(product.pricePaise/100).toLocaleString('en-IN'):'—'}</div>
-                    <button type="button" aria-label="Remove product" onClick={()=>handleFieldChange('firstOrderItems',formData.firstOrderItems.filter((_,i)=>i!==idx))} className="col-span-1 text-stone-500 hover:text-red-600"><Trash2 className="w-4 h-4"/></button>
+                    <div className="col-span-3 sm:col-span-2 text-sm font-bold text-stone-900" aria-label="Unit price">{product?.available?'₹'+(product.pricePaise/100).toLocaleString('en-IN'):'—'}</div>
+                    <button type="button" aria-label="Remove product" onClick={()=>handleFieldChange('firstOrderItems',formData.firstOrderItems.filter((_,i)=>i!==idx))} className="col-span-3 sm:col-span-1 flex items-center justify-center min-h-11 text-stone-500 hover:text-red-600"><Trash2 className="w-4 h-4"/></button>
                   </div>;
                 })}
-                <button type="button" disabled={catalogLoading||!availableProducts.some(p=>!formData.firstOrderItems.some(x=>x.sku===p.sku))}
-                  onClick={()=>{const p=availableProducts.find(p=>!formData.firstOrderItems.some(x=>x.sku===p.sku));if(p)handleFieldChange('firstOrderItems',[...formData.firstOrderItems,{sku:p.sku,quantity:p.minimumQty}]);}}
-                  className="w-full py-2 bg-stone-100 disabled:opacity-50 hover:bg-stone-200 text-stone-800 text-xs font-bold rounded-lg border border-stone-300 flex items-center justify-center gap-1">
-                  <Plus className="w-3.5 h-3.5"/> Add Wholesale Product
-                </button>
+                <select aria-label="Add wholesale product" value="" disabled={catalogLoading || !remainingProducts.length}
+                  onChange={e => {
+                    const product = remainingProducts.find(p => p.sku === e.target.value);
+                    if (product) handleFieldChange('firstOrderItems', [...formData.firstOrderItems, {
+                      sku: product.sku, quantity: product.minimumQty,
+                    }]);
+                  }}
+                  className="w-full min-h-11 px-3 rounded-lg border border-amber-400 bg-amber-50 text-sm font-bold text-amber-950 disabled:opacity-60">
+                  <option value="" disabled>{catalogLoading ? 'Loading products…' : remainingProducts.length ? 'Choose a product to add' : availableProducts.length ? 'All products added' : 'No products available'}</option>
+                  {remainingProducts.map(p => <option key={p.sku} value={p.sku}>{p.name}</option>)}
+                </select>
 
                 {/* Auto Calculated Order Value Banner */}
                 <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4 flex items-center justify-between">
