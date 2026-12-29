@@ -5,6 +5,7 @@ import {
   CashfreeOrderResponse,
   getCashfreeOrder,
   getCashfreeOrderPayments,
+  matchesCashfreeOrder,
 } from '@/lib/cashfree';
 import { settleCashfreePaymentAtomic } from '@/lib/orderPaymentSettlement';
 import { isOrderPaymentConfirmed } from '@/lib/orderStateMachine';
@@ -29,16 +30,19 @@ export type CashfreeVerificationOutcome =
       // An explicitly ACTIVE, matching original session with no recorded attempts.
       // Never use this as authority to create a replacement order.
       resumableSession?: CashfreeOrderResponse;
+      terminationRequested?: boolean;
     }
   | {
       outcome: 'CANCELLED';
       order: any;
       message: string;
+      unpaidOrder?: CashfreeOrderResponse;
     }
   | {
       outcome: 'FAILED';
       order: any;
       message: string;
+      unpaidOrder?: CashfreeOrderResponse;
     }
   | {
       outcome: 'TAMPER_MISMATCH';
@@ -179,6 +183,13 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
   // A stale/empty payment list or an unreachable gateway is not proof of failure.
   const cfOrder = await getCashfreeOrder(targetOrderId);
   const cfOrderStatus = cfOrder?.order_status;
+  // Unknown attempt statuses, even older attempts, must not authorize a replacement.
+  if (cfPayments.some(p => !['FAILED', 'USER_DROPPED', 'CANCELLED'].includes(p.payment_status))) return pendingVerification(order);
+  if (cfOrderStatus === 'TERMINATION_REQUESTED' && matchesCashfreeOrder(cfOrder, targetOrderId,
+    order.paymentMethod === 'COD' ? order.advanceAmount : order.total, order.currency || 'INR')) {
+    return { outcome: 'PENDING', order, terminationRequested: true,
+      message: 'Cashfree is closing your previous payment session. Wait for confirmation before paying again.' };
+  }
   if (!cfOrderStatus || !['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(cfOrderStatus)) {
     return pendingVerification(order);
   }
@@ -246,6 +257,7 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
     return {
       outcome: 'FAILED',
       order,
+      unpaidOrder: cfOrder,
       message:
         'Cashfree reports this attempt failed. If money was debited, do not pay again; check payment status or contact support.',
     };
@@ -255,6 +267,7 @@ export async function verifyCashfreeOrderStatus(order: any): Promise<CashfreeVer
   return {
     outcome: 'CANCELLED',
     order,
+    unpaidOrder: cfOrder,
     message: 'Cashfree reports this attempt was cancelled. If money was debited, do not pay again; check payment status or contact support.',
   };
   } catch (error) {
