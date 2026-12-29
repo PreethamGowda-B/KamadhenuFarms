@@ -1,6 +1,8 @@
 import { PRODUCTS } from './products';
 
 export const ANALYTICS_CONTEXT_KEY = 'khf_ga4_context_v2';
+export const ANALYTICS_CHECKOUT_CONTEXT_COOKIE = 'khf_ga4_checkout_context_v2';
+export const ANALYTICS_CHECKOUT_CONTEXT_PATH = '/api/checkout';
 export const ANALYTICS_CONSENT_COOKIE = 'khf_analytics_consent_v2';
 export const CONTEXT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const STORE_ORIGIN = 'https://www.kamadhenuhoneyfarms.in';
@@ -19,6 +21,18 @@ export function parseAnalyticsContext(value: unknown, now = Date.now()): GAConte
   // GA session IDs are Unix timestamps in seconds. Do not attach stale sessions to purchases.
   if (sessionId * 1000 > now + 60_000 || now - sessionId * 1000 > CONTEXT_MAX_AGE_MS) return null;
   return { clientId, sessionId, capturedAt };
+}
+
+// Short-lived first-party checkout cookie: only numeric GA IDs, no order or customer data.
+// Restricted to checkout routes; the private confirmation page never loads the Google tag.
+export function encodeAnalyticsCheckoutContext(context: GAContext): string {
+  return [context.clientId, context.sessionId, context.capturedAt].join(':');
+}
+export function parseAnalyticsCheckoutContext(value: unknown, now = Date.now()): GAContext | null {
+  if (typeof value !== 'string' || value.length > 100) return null;
+  const match = /^(\d{1,20}\.\d{1,20}):(\d{1,16}):(\d{1,16})$/.exec(value);
+  if (!match) return null;
+  return parseAnalyticsContext({ clientId: match[1], sessionId: Number(match[2]), capturedAt: Number(match[3]) }, now);
 }
 
 function catalogItem(input: unknown, priceOverride?: number): GAItem | null {

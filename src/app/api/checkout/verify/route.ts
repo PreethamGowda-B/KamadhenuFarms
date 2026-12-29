@@ -13,6 +13,7 @@ import {
 } from '@/lib/customerAuth';
 import { verifyCashfreeOrderStatus } from '@/lib/cashfreeVerify';
 import { scheduleMetaPurchaseFromVerifiedCheckout } from '@/lib/meta-purchase-server';
+import { scheduleGAPurchaseFromVerifiedCheckout } from '@/lib/ga4-purchase-server';
 
 function formatOrderResponse(order: any, paymentDetails?: any) {
   const latestPayment = paymentDetails || (order.payments && order.payments[0]) || null;
@@ -344,6 +345,13 @@ export async function POST(req: NextRequest) {
 
     const updatedOrder = verification.order;
     const successfulPayment = verification.successfulPayment;
+
+    // GA4 delivery is independent of payment settlement and the private receipt tag.
+    // Only a verified customer-owned fully paid order may schedule the backup.
+    if ((isOwnerBySession || isOwnerByOrderToken) &&
+        ['PAID', 'FULLY_PAID'].includes(updatedOrder.paymentStatus)) {
+      scheduleGAPurchaseFromVerifiedCheckout(req, updatedOrder.orderNumber, bodyOrderToken);
+    }
 
     // Independent, non-blocking backup for the browser's purchase report.
     // Admin-only verification is never a customer advertising conversion.

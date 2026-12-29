@@ -14,17 +14,34 @@ off, to prevent automatic form/link collection. Advertising consent stays denied
 
 Public events: view_item, add_to_cart, remove_from_cart, view_cart, begin_checkout and
 whatsapp_click (clicks, not confirmed messages); only explicit consent and the canonical
-site origin allow these. The purchase endpoint is disabled in preview, sandbox and when
+site origin allow these. The purchase endpoint and verification backup are disabled in preview, sandbox and when
 the secret is missing. It uses the existing consented GA client/session IDs, independently
 checks the order owner, recent verified fully paid Cashfree order and authoritative items
 and totals. It transmits only public SKUs, quantities, net merchandise value, shipping
 and a stable hashed transaction ID. The tag is not loaded on the private confirmation page.
 
-Partially paid COD, refunded/cancelled, old and unsupported orders are excluded. A customer
-must visit a confirmation page with a recent consented analytics context; offline/admin
-settlements, later COD balances and customers who block analytics or leave before
-confirmation may not be counted. GA4 transaction IDs, browser markers and the existing
-distributed idempotency helper reduce duplicates. GA4 is not the accounting ledger.
+A short-lived, consented first-party cookie restricted to /api/checkout carries the
+same pseudonymous GA context. Customer-authorized successful Cashfree return/verify
+calls schedule a non-blocking server backup, even when the receipt page is closed.
+The receipt's own report remains a fallback, with one bounded retry if another claim
+is in flight or delivery temporarily fails. Both use the same hashed transaction ID
+and distributed idempotency key. Consent withdrawal removes both context stores.
+
+Only recent orders with matching verified Cashfree payment identifiers are eligible.
+Partial COD, failed, refunded/cancelled and unsupported orders are excluded. Fully
+paid COD requires a recorded balance collection within the reporting window.
+Offline/admin-only settlements, customers who decline or block analytics, or webhook-only
+settlements without a customer return/verify request may not be counted. GA4 is not the
+accounting ledger. Direct Google-tag purchase warnings are expected: the browser tag
+intentionally runs only on public storefront pages, not private invoices.
+
+## Operational diagnostics
+While signed in as an administrator, open /api/analytics/purchase (GET). The read-only
+response reports whether the measurement secret and production settings are present.
+It never shows the secret or sends a purchase. A successful HTTP response from Google
+is not proof of report ingestion. Search Vercel logs for [ga4-purchase] fixed reason
+labels; verify the real event in GA4 after an authorized consented purchase.
+
 
 ## Test
 Run npm test. The purchase endpoint tests use mock orders and mock delivery and do not
