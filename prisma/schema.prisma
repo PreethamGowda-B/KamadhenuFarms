@@ -738,6 +738,7 @@ model ReferralReward {
 }
 
 model ProductInventory {
+  retailPrices          Json?             // Server-managed retail prices by existing pack size
   id                    String            @id // 'p1', 'p2', 'p3', 'p4'
   name                  String
   stockStatus           String            @default("IN_STOCK") // "IN_STOCK", "OUT_OF_STOCK", "RESTOCKING_SOON"
