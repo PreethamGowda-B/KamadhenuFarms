@@ -1,6 +1,6 @@
 import { describe,it,expect,vi,beforeEach,afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { eligible, netGrams, salesSummary } from '@/lib/agentPolicy';
+import { eligible, netGrams, salesSummary, fieldAuthorizationStatus, authorizationStatus } from '@/lib/agentPolicy';
 import { referringAgent } from '@/lib/agentSales';
 import { POST } from '@/app/api/sales/login/route';
 import { getSalesSessionFromRequest, SALES_COOKIE_NAME } from '@/lib/salesAuth';
@@ -51,6 +51,22 @@ describe('Sales portal',()=>{
     mock.agent.mockResolvedValue({...agent,salesPortal:{enabled:true,version:2}});
     expect(await getSalesSessionFromRequest(request)).toBeNull();
   });
+  it('authorizes selected agents only after sales access is enabled',async()=>{
+    const selected={...agent,status:'SELECTED' as const};
+    mock.agent.mockResolvedValue(selected);
+    mock.update.mockResolvedValue({count:1});
+    expect(fieldAuthorizationStatus(selected)).toBe('active');
+    expect(fieldAuthorizationStatus({...selected,salesPortal:{enabled:false}})).toBe('not-enabled');
+    expect(await (await login()).json()).toEqual({pending:true,success:true});
+    expect(mock.send).toHaveBeenCalledWith(expect.objectContaining({to:agent.email}));
+    expect(fieldAuthorizationStatus({...selected,status:'REJECTED'})).toBe('not-selected');
+    expect(fieldAuthorizationStatus({...selected,isAuthActive:false})).toBe('revoked');
+    const now=new Date('2026-12-29T10:00:00Z');
+    expect(authorizationStatus({...selected,authValidFrom:'2026-12-30'},now)).toBe('not-started');
+    expect(authorizationStatus({...selected,authValidUntil:'2026-12-28'},now)).toBe('expired');
+    expect(authorizationStatus({...selected,authValidUntil:'2026-02-30'},now)).toBe('invalid-dates');
+    expect(fieldAuthorizationStatus({...agent,salesPortal:{enabled:false}})).toBe('active');
+  });
   it('does not issue codes for disabled accounts or issue sessions without email delivery',async()=>{
     mock.agent.mockResolvedValueOnce({...agent,salesPortal:{enabled:false}});
     expect((await login()).headers.has('set-cookie')).toBe(false);
@@ -88,3 +104,4 @@ describe('Sales portal',()=>{
     expect(result).toMatchObject({daily:3,monthly:3,earned:22500,approved:15000,paid:0,online:800,field:800});
   });
 });
+

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import AdminHeader from '@/components/admin/AdminHeader';
+import './admin-workspace.css';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,7 +18,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] flex flex-col lg:flex-row">
+    <div className="khf-admin-workspace min-h-screen bg-[#F7F7F2] flex flex-col lg:flex-row">
       <AdminSidebar
         mobileOpen={mobileSidebarOpen}
         onClose={() => setMobileSidebarOpen(false)}
@@ -27,10 +28,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
           mobileSidebarOpen={mobileSidebarOpen}
         />
-        <main className="flex-1 pb-12 lg:pb-8">
+        <main className="flex-1 min-w-0 pb-12 lg:pb-8">
           {children}
         </main>
       </div>
     </div>
   );
 }
+

@@ -1,0 +1,26 @@
+/* Admin-only styles: storefront and payment screens are untouched. */
+.khf-admin-workspace { font-family: var(--font-inter, Arial), system-ui, sans-serif; color:#25342b; }
+.khf-admin-workspace .font-serif { font-family: var(--font-inter, Arial), system-ui, sans-serif; }
+.khf-admin-sidebar nav { scrollbar-width:thin; scrollbar-color:#627969 transparent; }
+.khf-admin-sidebar nav::-webkit-scrollbar-track { background:transparent; }
+.khf-admin-sidebar nav::-webkit-scrollbar-thumb { background:#627969; }
+.khf-admin-workspace .rp.rp-admin { font-family:inherit;background:transparent;color:#25342b; }
+.khf-admin-workspace .rp-admin .rp-main { max-width:1500px;padding:28px clamp(16px,3vw,42px) 48px; }
+.khf-admin-workspace .rp-admin .rp-hero { background:#f0f3eb;color:#233b2e;border:1px solid #e2e8dc;border-radius:20px;padding:24px; }
+.khf-admin-workspace .rp-admin .rp-hero::after { display:none; }
+.khf-admin-workspace .rp-admin .rp-hero>svg { color:#a77927;width:44px;height:44px; }
+.khf-admin-workspace .rp-admin .rp-kicker { color:#92702f;margin-bottom:6px; }
+.khf-admin-workspace .rp-admin .rp-hero h1 { font-family:inherit;font-size:clamp(25px,3vw,34px);font-weight:700;letter-spacing:-.035em; }
+.khf-admin-workspace .rp-admin .rp-hero p { color:#617168;margin-top:7px;font-size:14px; }
+.khf-admin-workspace .rp-admin h2,.khf-admin-workspace .rp-admin .rp-stat strong { font-family:inherit;letter-spacing:-.025em; }
+.khf-admin-workspace .rp-admin h2 { font-size:20px;font-weight:700; }
+.khf-admin-workspace .rp-admin .rp-card { border-radius:16px;border-color:#e3e7dd;box-shadow:0 4px 12px #25342b06; }
+.khf-admin-workspace .rp-admin .rp-tabs { border-bottom:1px solid #dde3d8;padding-bottom:10px; }
+.khf-admin-workspace .rp-admin .rp-tabs button { border-radius:10px; }
+.khf-admin-workspace .rp-admin .rp-btn.dark { background:#244536; }
+.khf-admin-workspace .rp-admin .rp-empty { display:grid;justify-items:center;gap:8px;background:#f9faf7;border-radius:14px; }
+@media(max-width:680px) {
+ .khf-admin-workspace .rp-admin .rp-hero { padding:18px; }
+ .khf-admin-workspace .rp-admin .rp-hero>svg { display:none; }
+ .khf-admin-workspace .rp-admin .rp-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

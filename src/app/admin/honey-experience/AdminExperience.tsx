@@ -31,7 +31,7 @@ export default function AdminExperience(){
  }
  const createBatch=async(e:FormEvent)=>{e.preventDefault();if(await submit({action:'batch-save',code,productId,origin,harvestedOn,packedOn})){setCode('');setOrigin('');setHarvestedOn('');setPackedOn('')}};
  return <div className="rp rp-admin"><main className="rp-main">
-  <section className="rp-hero"><div><div className="rp-kicker">Farm operations</div><h1>Honey experience</h1><p>Manage verified batch traceability, jar QR labels and customer delivery requests.</p></div><QrCode size={62}/></section>
+  <section className="rp-hero"><div><div className="rp-kicker">Farm operations</div><h1>Batch QR &amp; deliveries</h1><p>Manage verified batch traceability, jar QR labels and customer delivery requests.</p></div><QrCode size={62}/></section>
   <div className="rp-section-title" style={{marginTop:20}}><div><h2>Operations overview</h2><p className="rp-muted">Record real harvest and packing details only.</p></div><button className="rp-btn secondary" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={16}/>Refresh</button></div>
   {status&&<div role="status" className={'rp-alert '+(good?'ok':'')}>{status}</div>}
   {loading?<div className="rp-card rp-empty">Loading farm records…</div>:!data?<section className="rp-card rp-empty"><h2>Unable to load farm records</h2><p>Check your administrator session and Honey Experience migration, then retry.</p><button className="rp-btn dark" style={{marginTop:14}} onClick={()=>void load()}>Try again</button></section>:<>
@@ -45,3 +45,4 @@ export default function AdminExperience(){
   </>}
  </main></div>
 }
+
