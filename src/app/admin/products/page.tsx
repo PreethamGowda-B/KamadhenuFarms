@@ -41,15 +41,21 @@ export default function AdminProductsPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [saveSuccessId, setSaveSuccessId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, Record<string, string>>>({});
+  const [priceSavingId, setPriceSavingId] = useState<string | null>(null);
+  const [priceFeedback, setPriceFeedback] = useState<Record<string, { ok: boolean; message: string }>>({});
+
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
       setErrorMessage(null);
-      const res = await fetch('/api/admin/products');
+      const res = await fetch('/api/admin/products', { cache: 'no-store' });
       const data = await res.json();
       if (data.success && data.products) {
         setProducts(data.products);
+        setPriceDrafts({});
+        setPriceFeedback({});
       } else {
         setErrorMessage(data.message || 'Failed to load products');
       }
@@ -132,6 +138,36 @@ export default function AdminProductsPage() {
     }
   };
 
+  const editPrice = (product: ProductItem, size: string, value: string) => {
+    setPriceDrafts(prev => ({ ...prev, [product.id]: { ...prev[product.id], [size]: value } }));
+    setPriceFeedback(prev => ({ ...prev, [product.id]: { ok: true, message: '' } }));
+  };
+  const publishPrices = async (product: ProductItem) => {
+    if (priceSavingId) return;
+    const draft = priceDrafts[product.id] || {};
+    const prices = Object.fromEntries(Object.entries(product.prices).map(([size, price]) =>
+      [size, Number(draft[size] ?? price)]));
+    if (!Object.values(prices).every(price => Number.isSafeInteger(price) && price >= 1 && price <= 100000)) {
+      setPriceFeedback(prev => ({ ...prev, [product.id]: { ok: false, message: 'Enter whole-rupee prices between ₹1 and ₹100,000.' } }));
+      return;
+    }
+    setPriceSavingId(product.id);
+    try {
+      const res = await fetch('/api/admin/products', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: product.id, prices, expectedPrices: product.prices })
+      });
+      const data = await res.json();
+      if (data.prices && (res.ok || res.status === 409)) {
+        setProducts(prev => prev.map(item => item.id === product.id ? { ...item, prices: data.prices } : item));
+        setPriceDrafts(prev => { const next = { ...prev }; delete next[product.id]; return next; });
+      }
+      setPriceFeedback(prev => ({ ...prev, [product.id]: { ok: Boolean(res.ok && data.success), message: data.message || 'Could not publish prices. Please try again.' } }));
+    } catch {
+      setPriceFeedback(prev => ({ ...prev, [product.id]: { ok: false, message: 'Network error. Refresh to verify the saved prices before retrying.' } }));
+    } finally { setPriceSavingId(null); }
+  };
+
   // Metrics
   const totalCount = products.length;
   const inStockCount = products.filter((p) => p.stockStatus === 'IN_STOCK').length;
@@ -148,12 +184,11 @@ export default function AdminProductsPage() {
               <Package className="w-5 h-5 text-gold-600" />
             </span>
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-charcoal">
-              Products & Realtime Stock
+              Products & stock
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-2xl">
-            Control live inventory availability across the Kamadhenu Honey Farms customer store.
-            Changes update instantly on the customer homepage and cart in real time.
+            Manage online retail prices and product availability. Published prices apply to new purchases; completed orders and wholesale prices are unchanged.
           </p>
         </div>
 
@@ -168,7 +203,7 @@ export default function AdminProductsPage() {
 
           <button
             onClick={fetchProducts}
-            disabled={loading}
+            disabled={loading || Boolean(priceSavingId) || Boolean(savingId)}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-charcoal text-cream-bg text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -238,6 +273,14 @@ export default function AdminProductsPage() {
           {products.map((product) => {
             const isSaving = savingId === product.id;
             const isSuccess = saveSuccessId === product.id;
+            const draft = priceDrafts[product.id] || {};
+            const priceDirty = Object.entries(draft).some(([size, value]) => value !== String(product.prices[size]));
+            const priceValid = Object.entries(product.prices).every(([size, price]) => {
+              const value = draft[size] ?? String(price);
+              return /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 100000;
+            });
+            const priceFeedbackItem = priceFeedback[product.id];
+
 
             return (
               <div
@@ -493,7 +536,7 @@ export default function AdminProductsPage() {
                         ) : (
                           <>
                             <Save className="w-4 h-4" />
-                            Update Realtime
+                            Save stock status
                           </>
                         )}
                       </button>
@@ -501,6 +544,34 @@ export default function AdminProductsPage() {
                   </div>
 
                 </div>
+                <section className="border-t border-gold-200/70 bg-[#faf9f4] p-5 sm:px-6 sm:py-5">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                    <div className="min-w-0 xl:flex-1">
+                      <h4 className="text-sm font-bold text-charcoal mb-1">Online retail prices</h4>
+                      <p className="text-xs text-gray-500 mb-3">Base selling price per pack, before discounts and delivery.</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
+                        {Object.entries(product.prices).map(([size, price]) => (
+                          <label className="block min-w-0" key={size}>
+                            <span className="flex justify-between text-xs font-semibold text-gray-700 mb-1.5"><span>{size}</span><span className="text-gray-500 font-normal">Live ₹{price}</span></span>
+                            <span className="flex items-center gap-2 rounded-xl border border-gold-200 bg-white px-3 py-2 focus-within:border-gold-500 focus-within:ring-2 focus-within:ring-gold-200">
+                              <span className="text-sm font-semibold text-gold-700">₹</span>
+                              <input type="number" min={1} max={100000} step={1} inputMode="numeric" aria-label={product.name + ' ' + size + ' retail price'} className="min-w-0 w-full bg-transparent text-base font-semibold text-charcoal outline-none" value={draft[size] ?? String(price)} disabled={priceSavingId === product.id} onChange={e => editPrice(product, size, e.target.value)} />
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {priceDirty && <button type="button" disabled={Boolean(priceSavingId)} className="rounded-xl border border-gray-300 px-4 py-2.5 text-xs font-semibold hover:bg-white" onClick={() => { setPriceDrafts(prev => { const next = { ...prev }; delete next[product.id]; return next; }); }}>Reset</button>}
+                      <button type="button" disabled={!priceDirty || !priceValid || Boolean(priceSavingId)} onClick={() => publishPrices(product)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#193b30] px-5 py-3 text-xs font-bold text-white hover:bg-[#265243] disabled:opacity-40">
+                        {priceSavingId === product.id ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                        {priceSavingId === product.id ? 'Publishing…' : 'Publish prices'}
+                      </button>
+                    </div>
+                  </div>
+                  {!priceValid && <p className="mt-2 text-xs text-rose-700">Use a whole-rupee value from ₹1 to ₹100,000.</p>}
+                  {priceFeedbackItem?.message && <p role="status" className={'mt-3 text-xs font-semibold ' + (priceFeedbackItem.ok ? 'text-emerald-700' : 'text-rose-700')}>{priceFeedbackItem.message}</p>}
+                </section>
               </div>
             );
           })}
@@ -513,7 +584,7 @@ export default function AdminProductsPage() {
           <Sparkles className="w-4 h-4 text-gold-600" /> Real-time Storefront Synchronization
         </h4>
         <p className="text-gray-600 leading-relaxed">
-          When you change a product to &ldquo;Restocking within 3 days&rdquo; or &ldquo;No Stock&rdquo; and click &ldquo;Update Realtime&rdquo;, the new status is immediately stored in PostgreSQL and broadcast to all current and new visitors on the website.
+          Save stock status or publish prices independently. New storefront requests use the saved values immediately, and an open shop refreshes its prices automatically. Customers must review changed prices before paying.
         </p>
       </div>
     </div>
