@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCashfreeConfig, getCashfreeOrder } from '@/lib/cashfree';
+import { getCashfreeConfig, getCashfreeOrder, getCashfreeOrderPayments, matchesCashfreeOrder, terminateCashfreeOrder } from '@/lib/cashfree';
 import { getAdminSessionFromRequest } from '@/lib/auth';
 import {
   attachOrderAccessCookie,
@@ -15,6 +15,10 @@ import { calculateShippingCharge } from '@/lib/shipping';
 import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 import { FESTIVE_SEASON } from '@/lib/festive-season';
+import { isBangaloreDelivery } from '@/lib/location';
+
+const REPLACEABLE_PAYMENT_STATES = ['PAYMENT_PENDING', 'COD_ADVANCE_PENDING', 'FAILED'];
+const CLOSED_GATEWAY_STATES = ['EXPIRED', 'TERMINATED'];
 
 function buildItemSignature(
   items: Array<{ productId: string; weightVariant: string; quantity: number }>
@@ -82,6 +86,16 @@ export async function POST(req: NextRequest) {
     const orderAccessToken =
       bodyToken || cookieOrderToken || signOrderAccessToken(order.orderNumber, order.customerId);
 
+    const pendingResponse = (message: string, closingPreviousSession = false) => {
+      const res = NextResponse.json({ success: false, pending: true,
+        ...(closingPreviousSession ? { closingPreviousSession: true } : {}),
+        orderNumber: order.orderNumber, orderId: order.id, orderAccessToken, message,
+      }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
+      if (!cookieOrderToken) attachOrderAccessCookie(res, orderAccessToken);
+      return res;
+    };
+    const closingMessage = 'Cashfree is closing your previous payment session. Your updated cart is saved. Please wait a moment and retry only if your account was not debited.';
+
     // 1. Check authoritative Cashfree state first — never allow duplicate payment for an already-paid/pending order
     const verification = await verifyCashfreeOrderStatus(order);
     if (verification.outcome === 'PAID') {
@@ -97,19 +111,8 @@ export async function POST(req: NextRequest) {
     }
 
     if ((verification.outcome === 'PENDING' && !verification.resumableSession) || verification.outcome === 'TAMPER_MISMATCH') {
-      const res = NextResponse.json(
-        {
-          success: false,
-          pending: true,
-          orderNumber: order.orderNumber,
-          orderId: order.id,
-          orderAccessToken,
-          message: verification.message,
-        },
-        { status: 202 }
-      );
-      if (!cookieOrderToken) attachOrderAccessCookie(res, orderAccessToken);
-      return res;
+      if (verification.outcome === 'PENDING' && verification.terminationRequested) return pendingResponse(closingMessage, true);
+      return pendingResponse(verification.message);
     }
 
     // 2. Check whether the existing unpaid NEW order matches the current cart, address, and payment method
@@ -138,11 +141,12 @@ export async function POST(req: NextRequest) {
 
     let canReuse =
       order.orderStatus === 'NEW' &&
+      REPLACEABLE_PAYMENT_STATES.includes(order.paymentStatus) &&
       order.paymentMethod === expectedOrderPaymentMethod &&
       cleanPincode.length === 6 &&
       cleanPincode === order.shippingAddress?.pincode &&
       items.length > 0 &&
-      (verification.outcome !== 'PENDING' || sameDeliveryDetails);
+      sameDeliveryDetails;
 
     if (canReuse) {
       let subtotal = 0;
@@ -169,7 +173,7 @@ export async function POST(req: NextRequest) {
           (productConfig && (!productConfig.active || !productConfig.purchasable)) ||
           !unitPrice ||
           !Number.isInteger(parsedQty) ||
-          parsedQty < 1
+          parsedQty < 1 || parsedQty > 50
         ) {
           canReuse = false;
           break;
@@ -193,6 +197,8 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      // A different basket cannot reuse the old amount. Skip shipping/coupon work for it.
+      if (canReuse && buildItemSignature(order.items || []) !== buildItemSignature(validatedItems)) canReuse = false;
       if (canReuse) {
         const shippingResult = verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal)
           ?? await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
@@ -227,17 +233,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Only a verified unpaid terminal gateway order may be replaced. An ACTIVE
-    // order can be resumed with its existing session, but never replaced blindly.
-    // Use the same already verified, active original session, never a replacement.
-    const cfOrder = verification.outcome === 'PENDING'
+    // Work only with the authoritative gateway identity and amount for this order.
+    const targetOrderId = order.cashfreeOrderId || order.orderNumber;
+    const expectedAmount = order.paymentMethod === 'COD' ? order.advanceAmount : order.total;
+    const expectedCurrency = order.currency || 'INR';
+    const matchesOriginal = (candidate: Awaited<ReturnType<typeof getCashfreeOrder>> | undefined) =>
+      matchesCashfreeOrder(candidate, targetOrderId, expectedAmount, expectedCurrency);
+    let cfOrder = verification.outcome === 'PENDING'
       ? verification.resumableSession
-      : await getCashfreeOrder(order.cashfreeOrderId || order.orderNumber);
+      : verification.unpaidOrder ?? await getCashfreeOrder(targetOrderId);
+    if (!cfOrder || !matchesOriginal(cfOrder) || order.orderStatus !== 'NEW' || !REPLACEABLE_PAYMENT_STATES.includes(order.paymentStatus)) {
+      return pendingResponse('The previous payment could not be safely matched. Check its status before another payment.');
+    }
     if (canReuse) {
       try {
-        if (cfOrder && cfOrder.order_status === 'ACTIVE' && cfOrder.payment_session_id) {
-          if (order.paymentStatus === 'FAILED') {
-            await prisma.order.updateMany({
+        if (cfOrder.order_status === 'ACTIVE' && cfOrder.payment_session_id &&
+            (!cfOrder.order_expiry_time || Date.parse(cfOrder.order_expiry_time) > Date.now())) {
+          if (order.paymentStatus === 'FAILED' || verification.outcome === 'FAILED') {
+            const reset = await prisma.order.updateMany({
               where: {
                 id: order.id,
                 orderStatus: 'NEW',
@@ -247,6 +260,7 @@ export async function POST(req: NextRequest) {
                 paymentStatus: isCod ? 'COD_ADVANCE_PENDING' : 'PAYMENT_PENDING',
               },
             });
+            if (reset.count !== 1) return pendingResponse('The previous order status changed. Check payment status before retrying.');
           }
 
           const cashfreeConfig = getCashfreeConfig();
@@ -272,9 +286,35 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // A different cart must not create a second charge while the prior order is ACTIVE or unknown.
-    if (verification.outcome === 'PENDING' || !['EXPIRED', 'TERMINATED'].includes(cfOrder?.order_status || '')) {
-      return NextResponse.json({ success: false, pending: true, orderNumber: order.orderNumber, orderAccessToken, message: 'Your previous payment session is not confirmed closed. Please check its status or contact support before another payment.' }, { status: 202 });
+    // A customer explicitly submitting a valid new basket may close an unpaid ACTIVE session.
+    // Never terminate on a verification/watch request, invalid new checkout or a pending bank transaction.
+    if (cfOrder.order_status === 'ACTIVE') {
+      const validReplacementInput = [body?.name, body?.addressLine1, body?.city, body?.state].every(v => typeof v === 'string' && v.trim()) &&
+        /^[6-9]\d{9}$/.test(String(body?.mobile || '').replace(/\D/g, '').slice(-10)) && /^[1-9]\d{5}$/.test(cleanPincode) &&
+        ['cashfree', 'cod'].includes(paymentMethodRaw) && (!isCod || isBangaloreDelivery(cleanPincode, body.city)) &&
+        items.length > 0 && items.length <= 20 && items.every((item: any) => {
+          const config = PRODUCTS[String(item?.productId || '').trim()];
+          const price = config?.prices[String(item?.weightVariant || '').trim()];
+          const qty = Number(item?.quantity);
+          return config?.active && config.purchasable && config.inStock && typeof price === 'number' && Number.isFinite(price) && price > 0 && Number.isInteger(qty) && qty >= 1 && qty <= 50;
+        });
+      if (!validReplacementInput) return pendingResponse('Complete your updated cart and delivery details before retrying payment.');
+      // Cashfree may return TERMINATION_REQUESTED rather than TERMINATED. A successful PATCH alone is not evidence of closure.
+      const termination = await terminateCashfreeOrder(targetOrderId);
+      if (!matchesOriginal(termination)) return pendingResponse('Cashfree returned an unexpected order reference. Check payment status before retrying.');
+      if (termination.order_status === 'TERMINATION_REQUESTED') return pendingResponse(closingMessage, true);
+      if (!CLOSED_GATEWAY_STATES.includes(termination.order_status)) return pendingResponse('The previous payment session is not closed. Please check its status before paying again.');
+      // Fetch the provider state afresh. A concurrent payment must never be replaced.
+      cfOrder = await getCashfreeOrder(targetOrderId);
+    }
+    if (matchesOriginal(cfOrder) && cfOrder.order_status === 'TERMINATION_REQUESTED') return pendingResponse(closingMessage, true);
+    if (!matchesOriginal(cfOrder) || !CLOSED_GATEWAY_STATES.includes(cfOrder.order_status)) {
+      return pendingResponse('Your previous payment session is not confirmed closed. Please check its status or contact support before another payment.');
+    }
+    // Check attempts AFTER the final closed order status. Missing/unknown/pending/successful attempts are unsafe.
+    const finalAttempts = await getCashfreeOrderPayments(targetOrderId);
+    if (!Array.isArray(finalAttempts) || finalAttempts.some(p => !['FAILED', 'USER_DROPPED', 'CANCELLED'].includes(p.payment_status))) {
+      return pendingResponse('The previous payment has not been confirmed unpaid. Please check the status before paying again.');
     }
     const cancelled = await prisma.order.updateMany({
         where: {
