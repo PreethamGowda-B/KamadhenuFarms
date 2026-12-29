@@ -10,7 +10,9 @@ import {
   verifyOrderAccessToken,
 } from '@/lib/customerAuth';
 import { verifyCashfreeOrderStatus } from '@/lib/cashfreeVerify';
-import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
+import { PRODUCTS } from '@/lib/products';
+import { readRetailPriceCatalog } from '@/lib/live-retail-pricing';
+import { priceAcknowledged } from '@/lib/retail-pricing';
 import { calculateShippingCharge } from '@/lib/shipping';
 import { verifyShippingQuote } from '@/lib/shippingQuote';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
@@ -128,6 +130,11 @@ export async function POST(req: NextRequest) {
       normalize(body?.landmark) === normalize(order.shippingAddress?.landmark);
 
     const items = Array.isArray(body?.items) ? body.items : [];
+    const catalog = await readRetailPriceCatalog();
+    if (items.some((item: any) => {
+      const id = String(item?.productId || '').trim(), size = String(item?.weightVariant || '').trim();
+      return Object.prototype.hasOwnProperty.call(PRODUCTS, id) && Object.prototype.hasOwnProperty.call(PRODUCTS[id].prices, size) && !priceAcknowledged(catalog, id, size, item?.expectedUnitPrice);
+    })) return NextResponse.json({ success: false, priceChanged: true, message: 'Product prices changed. Review your updated cart before paying.' }, { status: 409 });
     const paymentMethodRaw = String(body?.paymentMethod || 'cashfree').toLowerCase();
     const isCod = paymentMethodRaw === 'cod';
     const expectedOrderPaymentMethod = isCod ? 'COD' : 'CASHFREE';
@@ -164,7 +171,7 @@ export async function POST(req: NextRequest) {
         const productId = String(item?.productId || '').trim();
         const weightVariant = String(item?.weightVariant || '').trim();
         const parsedQty = Number(item?.quantity);
-        const product = AUTHORITATIVE_PRICES[productId];
+        const product = catalog[productId];
         const productConfig = PRODUCTS[productId];
         const unitPrice = product?.prices[weightVariant];
 
@@ -198,9 +205,9 @@ export async function POST(req: NextRequest) {
       }
 
       // A different basket cannot reuse the old amount. Skip shipping/coupon work for it.
-      if (canReuse && buildItemSignature(order.items || []) !== buildItemSignature(validatedItems)) canReuse = false;
+      if (canReuse && (buildItemSignature(order.items || []) !== buildItemSignature(validatedItems) || validatedItems.some(item => !order.items.some(old => old.productId === item.productId && old.weightVariant === item.weightVariant && old.unitPrice === item.unitPrice)))) canReuse = false;
       if (canReuse) {
-        const shippingResult = verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal)
+        const shippingResult = verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal, undefined, catalog)
           ?? await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
         let discount = 0;
         let validatedCode: string | null = null;
@@ -210,7 +217,8 @@ export async function POST(req: NextRequest) {
             subtotal,
             validatedItems,
             cleanMobile,
-            cleanEmail
+            cleanEmail,
+            catalog
           );
           if (validation.valid) {
             discount = Math.max(0, Math.min(subtotal, Math.round(validation.calculatedDiscount)));
@@ -294,7 +302,7 @@ export async function POST(req: NextRequest) {
         ['cashfree', 'cod'].includes(paymentMethodRaw) && (!isCod || isBangaloreDelivery(cleanPincode, body.city)) &&
         items.length > 0 && items.length <= 20 && items.every((item: any) => {
           const config = PRODUCTS[String(item?.productId || '').trim()];
-          const price = config?.prices[String(item?.weightVariant || '').trim()];
+          const price = catalog[String(item?.productId || '').trim()]?.prices[String(item?.weightVariant || '').trim()];
           const qty = Number(item?.quantity);
           return config?.active && config.purchasable && config.inStock && typeof price === 'number' && Number.isFinite(price) && price > 0 && Number.isInteger(qty) && qty >= 1 && qty <= 50;
         });
