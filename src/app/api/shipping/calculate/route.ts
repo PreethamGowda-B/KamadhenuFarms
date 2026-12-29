@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calculateShippingCharge } from '@/lib/shipping';
+import { readRetailPriceCatalog } from '@/lib/live-retail-pricing';
+import { liveCartSubtotal } from '@/lib/retail-pricing';
 import { issueShippingQuote } from '@/lib/shippingQuote';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { pincode, items, subtotal } = body;
+    const { pincode, items } = body;
 
     if (!pincode || typeof pincode !== 'string') {
       return NextResponse.json(
@@ -18,7 +20,9 @@ export async function POST(req: NextRequest) {
       ? items
       : [{ productId: 'p1', weightVariant: '500g', quantity: 1 }];
 
-    const numericSubtotal = typeof subtotal === 'number' ? subtotal : undefined;
+    const catalog = await readRetailPriceCatalog();
+    const numericSubtotal = liveCartSubtotal(catalog, itemsList);
+    if (numericSubtotal === null) return NextResponse.json({ success: false, message: 'Invalid cart for shipping.' }, { status: 400 });
     const result = await calculateShippingCharge(pincode, itemsList, numericSubtotal);
 
     if (!result.serviceable) {
@@ -37,7 +41,7 @@ export async function POST(req: NextRequest) {
       success: true,
       serviceable: true,
       shippingFee: result.shippingFee,
-      shippingQuote: issueShippingQuote(pincode.trim(), itemsList, numericSubtotal, result),
+      shippingQuote: issueShippingQuote(pincode.trim(), itemsList, numericSubtotal, result, undefined, catalog),
       isFreeDelivery: isFree,
       isKarnataka: isKarnataka,
       courierName: result.courierName,
