@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { currentAdminItem } from './adminNavigation';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Bell,
@@ -146,18 +147,7 @@ export default function AdminHeader({
   }, [dropdownOpen]);
 
   // Determine current admin module title for breadcrumb
-  const getModuleTitle = () => {
-    if (!pathname) return 'Dashboard';
-    if (pathname.includes('/orders')) return 'Online Orders';
-    if (pathname.includes('/products')) return 'Products & Stock';
-    if (pathname.includes('/customers')) return 'Customer Directory';
-    if (pathname.includes('/referrals')) return 'Referrals & Rewards';
-    if (pathname.includes('/shops')) return 'Shop CRM';
-    if (pathname.includes('/recruitment/analytics')) return 'Hiring Analytics';
-    if (pathname.includes('/recruitment')) return 'Recruitment Hub';
-    if (pathname.includes('/settings')) return 'Admin Settings';
-    return 'Executive Portal';
-  };
+  const getModuleTitle = () => currentAdminItem(pathname)?.label || 'Admin workspace';
 
   const handleNotificationClick = (n: AdminNotificationItem) => {
     if (!n.isRead) {
@@ -458,3 +448,4 @@ export default function AdminHeader({
     </>
   );
 }
+

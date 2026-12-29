@@ -5,7 +5,7 @@
 1. Apply only [the sales portal migration](../prisma/migrations/20261228000000_sales_portal/migration.sql) once to the target PostgreSQL database before deploying the app. It creates four new tables and their indexes and references. Existing agent sessions will need a new sign-in. The ordinary build does not run this SQL. Do not reset the database.
 2. Confirm the environment has the shared application JWT secret, SMTP credentials and the existing wholesale catalog setup. Email codes are sent only to the address on the approved application. Verify email delivery in a staging account before handing out access.
 3. Deploy the application. Use the main site at `/sales` or point the optional sales subdomain at the same deployment. The separate subdomain requires Vercel domain setup and DNS. The owner manages accounts at `/admin/sales-team`.
-4. In Recruitment, select or hire the correct applicant. Verify their email, territory and authorization dates. In Sales Team choose the agent, enter agreed rates and targets, check Enable sales access and save. Zero leaves that rate or goal off. Share only the sales ID and the portal URL with the agent. Never forward a sign-in code.
+4. In Recruitment, select or hire the correct applicant. Verify their email, territory and authorization dates. In Sales Team choose the agent, enter agreed rates and targets, check Enable sales access and save. Zero leaves that rate or goal off. Copy the private sign-in link in Sales Agents and send it to the verified agent. The public ID verification page (`/verify/<sales ID>`) is for customers and shops, not for logging in. A selected agent becomes publicly authorized only after access is enabled; existing hired representatives retain their separate field authorization until revoked or expired. Onboarding documents require a matching signed-in agent or administrator session and an approved or sent document. Never forward a sign-in code.
 5. Verify access with a test agent before rollout. Check order requests in Retail Partners, and check an online order using the test agent’s personal link in the same browser. Test orders and payments only in a non-production environment. To suspend access uncheck Enable sales access and save.
 
 ## How sales are recorded
@@ -18,3 +18,4 @@
 ## Validation
 
 Run `npm test` and `npx next build`. Then set `CHROME_PATH` to a Chromium browser and run `node tests/sales-browser.mjs`. The browser test serves compiled pages locally using sample account, order and reporting data. It does not send email or connect to real accounts.
+

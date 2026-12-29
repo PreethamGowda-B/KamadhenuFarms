@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { getAdminSessionFromRequestAsync } from '@/lib/auth';
 import { sameOrigin } from '@/lib/retailer-auth';
 import { accessFields, readSales } from '@/lib/agentSales';
-import { eligible } from '@/lib/agentPolicy';
+import { eligible, fieldAuthorizationStatus, authorizationStatus } from '@/lib/agentPolicy';
 
 const reply = (data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 const deny = ()=>reply({message:'Administrator access required.'},403);
@@ -31,6 +31,8 @@ export async function GET(req:NextRequest){
           rates:{orderBy:{startsAt:'desc'},take:1,select:{fieldPaise:true,onlinePaise:true}}}}}});
     return reply({agents:list.map(a=>({id:a.id,name:a.fullName,number:a.applicationNo,email:a.email,
       territory:a.workingTerritory||a.preferredSalesArea,eligible:eligible(a) && z.email().safeParse(a.email).success,
+      hiringStatus:a.status, authorization:fieldAuthorizationStatus(a), accessBlocker:authorizationStatus(a),
+      emailValid:z.email().safeParse(a.email).success, validFrom:a.authValidFrom, validUntil:a.authValidUntil,
       enabled:a.salesPortal?.enabled??false, dailyKg:a.salesPortal?.dailyKg??0, monthlyKg:a.salesPortal?.monthlyKg??0,
       fieldPaise:a.salesPortal?.rates[0]?.fieldPaise??0, onlinePaise:a.salesPortal?.rates[0]?.onlinePaise??0}))});
   } catch { return reply({message:'Sales accounts are unavailable. Check the portal database setup.'},503); }
@@ -71,3 +73,4 @@ export async function POST(req:NextRequest){
     },{isolationLevel:'Serializable'});
   } catch {return reply({message:'Could not save. Refresh to check for other updates.'},409);}
 }
+

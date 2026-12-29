@@ -1,235 +1,57 @@
+import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
-import { getApplicationsStore } from '@/lib/store';
-import { ShieldCheck, ShieldAlert, Award, Calendar, MapPin, CheckCircle2, XCircle } from 'lucide-react';
+import { authorizationLabels, fieldAuthorizationStatus } from '@/lib/agentPolicy';
+import { ShieldCheck, ShieldAlert, ArrowRight, MapPin, CalendarDays, Fingerprint } from 'lucide-react';
 
-interface Props {
-  params: Promise<{
-    salesId: string;
-  }>;
-}
-
+interface Props { params: Promise<{ salesId: string }> }
 export const revalidate = 0;
+export const metadata = { title:'Verify sales representative | Kamadhenu Honey Farms', robots:{index:false,follow:false} };
 
-export default async function VerificationPage({ params }: Props) {
-  const { salesId } = await params;
-  const normalizedId = salesId.toUpperCase().trim();
-
-  let candidate: any = null;
-
-  if (process.env.DATABASE_URL) {
-    try {
-      candidate = await prisma.application.findFirst({
-        where: {
-          OR: [
-            { applicationNo: { equals: normalizedId, mode: 'insensitive' } },
-            { id: normalizedId },
-          ],
-        },
-      });
-    } catch (e) {
-      console.error('Prisma verify query error:', e);
-    }
-  }
-
-  if (!candidate) {
-    const storeApps = getApplicationsStore();
-    candidate = storeApps.find(
-      (a) =>
-        a.applicationNo.toUpperCase() === normalizedId ||
-        a.id.toUpperCase() === normalizedId ||
-        a.applicationNo.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === normalizedId.replace(/[^a-zA-Z0-9]/g, '')
-    );
-  }
-
-  const isValid = candidate && candidate.isAuthActive !== false && candidate.status === 'HIRED';
-
-  return (
-    <div className="min-h-screen bg-amber-50/40 py-12 px-4 sm:px-6 lg:px-8 flex flex-col justify-center items-center font-sans">
-      <div className="max-w-xl w-full bg-white rounded-3xl shadow-2xl border-2 border-amber-300 overflow-hidden">
-        
-        {/* Company Header Banner */}
-        <div className="bg-gradient-to-r from-amber-700 via-yellow-600 to-amber-800 p-6 text-white text-center">
-          <div className="w-16 h-16 rounded-full bg-white text-amber-800 font-serif font-bold text-2xl mx-auto flex items-center justify-center shadow-lg mb-3">
-            KHF
-          </div>
-          <h1 className="text-2xl font-serif font-bold tracking-wide">KAMADHENU HONEY FARMS</h1>
-          <p className="text-xs uppercase tracking-widest text-amber-200 mt-1 font-semibold">
-            Official Sales Executive Field Verification System
-          </p>
+export default async function VerificationPage({params}:Props) {
+  const {salesId}=await params;
+  const normalizedId=salesId.trim().toUpperCase();
+  let unavailable=false;
+  // Only the real database can establish public authorization. Never fall back to demo data.
+  const candidate=await prisma.application.findFirst({
+    where:{OR:[{applicationNo:{equals:normalizedId,mode:'insensitive'}},{id:salesId}]},
+    select:{id:true,applicationNo:true,fullName:true,workingTerritory:true,preferredSalesArea:true,
+      city:true,engagementType:true,status:true,isAuthActive:true,authValidFrom:true,authValidUntil:true,
+      salesPortal:{select:{enabled:true}}},
+  }).catch(()=>{unavailable=true;return null;});
+  const state=candidate?fieldAuthorizationStatus(candidate):null;
+  const active=state==='active';
+  const title=unavailable?'Verification temporarily unavailable':!candidate?'Sales ID not found':active?'Authorized representative':state==='revoked'?'Authorization revoked':'Authorization not active';
+  const detail=unavailable?'We could not check the latest record. Please try again before placing an order.':
+    !candidate?'Check the sales ID or contact the farm.':
+    active?'This representative is authorized to represent Kamadhenu Honey Farms.':
+    state==='revoked'?'This authorization has been revoked.':
+    'This representative is not currently authorized. Contact the farm before placing an order.';
+  const login='/sales/login?id='+encodeURIComponent(normalizedId);
+  return <main className="min-h-dvh bg-[#f6f4ed] grid place-items-center px-4 py-10" style={{fontFamily:'var(--font-inter, system-ui), sans-serif'}}>
+    <section className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl shadow-stone-900/10 border border-stone-200">
+      <header className="bg-[#153c30] p-6 sm:p-8 text-white">
+        <div className="flex items-center gap-3"><div className="w-12 h-12 bg-white/10 rounded-xl grid place-items-center"><ShieldCheck className="text-[#e5bd69] w-7 h-7"/></div>
+          <div><p className="text-sm font-semibold">Kamadhenu Honey Farms</p><p className="text-xs text-emerald-100/80 mt-1">Official field verification</p></div></div>
+        <h1 className="mt-6 text-2xl sm:text-3xl font-semibold tracking-tight">Verify a sales representative</h1>
+        <p className="text-sm mt-2 text-emerald-50/80">For shops and customers checking a representative’s credentials.</p>
+      </header>
+      <div className="p-5 sm:p-8 space-y-5">
+        <div role="status" className={'flex items-start gap-3 p-4 rounded-2xl border '+(active?'bg-emerald-50 text-emerald-900 border-emerald-200':'bg-amber-50 text-amber-950 border-amber-200')}>
+          {active?<ShieldCheck className="w-7 h-7 shrink-0"/>:<ShieldAlert className="w-7 h-7 shrink-0"/>}
+          <div><h2 className="font-bold text-lg">{title}</h2><p className="text-sm mt-1">{detail}</p>{!active&&state&&<p className="text-xs font-semibold mt-2">{authorizationLabels[state]}</p>}</div>
         </div>
-
-        {/* Verification Status Card */}
-        <div className="p-8 space-y-6">
-          {candidate ? (
-            <>
-              {/* Status Badge */}
-              <div
-                className={`p-4 rounded-2xl border flex items-center justify-center gap-3 text-center ${
-                  isValid
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                    : 'bg-rose-50 border-rose-300 text-rose-900'
-                }`}
-              >
-                {isValid ? (
-                  <>
-                    <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
-                    <div>
-                      <h2 className="text-lg font-bold">VERIFIED AUTHORIZED REPRESENTATIVE</h2>
-                      <p className="text-xs text-emerald-700 font-medium">
-                        This individual is actively authorized to represent Kamadhenu Honey Farms.
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <XCircle className="w-7 h-7 text-rose-600 shrink-0" />
-                    <div>
-                      <h2 className="text-lg font-bold">AUTHORIZATION REVOKED / INVALID</h2>
-                      <p className="text-xs text-rose-700 font-medium">
-                        This sales authorization is no longer valid. Do not execute transactions under this ID.
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Public Details Box (Strict Privacy Protection) */}
-              <div className="bg-amber-50/50 rounded-2xl p-6 border border-amber-200 space-y-4">
-                <div className="flex justify-between items-center border-b border-amber-200 pb-3">
-                  <span className="text-xs font-semibold text-gray-500">Sales Executive Name</span>
-                  <span className="text-base font-bold text-gray-900">{candidate.fullName}</span>
-                </div>
-
-                <div className="flex justify-between items-center border-b border-amber-200 pb-3">
-                  <span className="text-xs font-semibold text-gray-500">Sales ID Number</span>
-                  <span className="text-sm font-mono font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
-                    {candidate.applicationNo}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center border-b border-amber-200 pb-3">
-                  <span className="text-xs font-semibold text-gray-500">Designated Territory</span>
-                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-1">
-                    <MapPin className="w-4 h-4 text-amber-600" />
-                    {candidate.workingTerritory || candidate.preferredSalesArea || candidate.city}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center border-b border-amber-200 pb-3">
-                  <span className="text-xs font-semibold text-gray-500">Designated Position</span>
-                  <span className="text-sm font-semibold text-gray-800">
-                    {candidate.engagementType || 'Sales Executive (Field Sales)'}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-semibold text-gray-500">Authorization Valid Until</span>
-                  <span className="text-sm font-semibold text-gray-900 flex items-center gap-1">
-                    <Calendar className="w-4 h-4 text-amber-600" />
-                    {candidate.authValidUntil || 'Valid for 6 Months'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Approved Documents Suite */}
-              <div className="bg-amber-100/60 rounded-2xl p-5 border border-amber-300 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-amber-700" /> Official Onboarding & Authorization Documents
-                  </h3>
-                  <span className="text-[10px] font-bold bg-amber-800 text-white px-2 py-0.5 rounded-full">
-                    Approved
-                  </span>
-                </div>
-                <p className="text-xs text-amber-950 leading-relaxed">
-                  View or print high-resolution official PDF documents for candidate appointment and field authorization:
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/COMPLETE_ONBOARDING_PACK?print=true`}
-                    target="_blank"
-                    className="col-span-1 sm:col-span-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white p-3 rounded-xl text-xs font-bold text-center shadow flex items-center justify-center gap-2 transition-all"
-                  >
-                    <span>📦</span> Complete Master Onboarding Pack (PDF / Print View)
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/OFFER_LETTER?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>📜</span> Offer & Sales Engagement Letter
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/AUTHORIZATION_LETTER?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>🛡️</span> Official Sales Authorization Letter
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/COMMISSION_POLICY?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>💵</span> Sales Commission Policy (₹100-₹150/kg)
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/PRICE_CATALOGUE?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>🍯</span> Product & Price Catalogue
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/SALES_GUIDELINES?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>📊</span> Sales Reporting & Field Guidelines
-                  </a>
-
-                  <a
-                    href={`/verify/${candidate.applicationNo}/document/CODE_OF_CONDUCT?print=true`}
-                    target="_blank"
-                    className="bg-white hover:bg-amber-50 text-gray-800 border border-amber-300 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                  >
-                    <span>⚖️</span> Sales Executive Code of Conduct
-                  </a>
-                </div>
-              </div>
-
-              {/* Security Warning Notice */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 text-[11px] text-gray-600 space-y-1">
-                <p className="font-bold text-gray-700">Official Notice to Retailers & Distributors:</p>
-                <p>
-                  Payments for products must strictly be deposited directly to official Kamadhenu Honey Farms bank/UPI accounts. Sales executives are not authorized to collect funds into personal bank accounts.
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="text-center py-10 space-y-4">
-              <ShieldAlert className="w-16 h-16 text-rose-500 mx-auto" />
-              <h2 className="text-xl font-bold text-gray-900">Sales ID Not Found</h2>
-              <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                No active sales executive authorization found for ID: <span className="font-mono font-bold">{salesId}</span>. Please verify the ID code or contact Kamadhenu Honey Farms support.
-              </p>
-            </div>
-          )}
+        {active&&candidate&&<dl className="divide-y divide-stone-100 rounded-2xl border border-stone-200">
+          <div className="p-4"><dt className="text-xs text-stone-500">Representative</dt><dd className="font-bold text-lg mt-1">{candidate.fullName}</dd></div>
+          <div className="flex items-center gap-3 p-4"><Fingerprint className="w-5 h-5 text-amber-700 shrink-0"/><div><dt className="text-xs text-stone-500">Sales ID</dt><dd className="font-mono font-semibold">{candidate.applicationNo}</dd></div></div>
+          <div className="flex items-center gap-3 p-4"><MapPin className="w-5 h-5 text-amber-700 shrink-0"/><div><dt className="text-xs text-stone-500">Territory</dt><dd className="font-semibold">{candidate.workingTerritory||candidate.preferredSalesArea||candidate.city}</dd></div></div>
+          <div className="flex items-center gap-3 p-4"><CalendarDays className="w-5 h-5 text-amber-700 shrink-0"/><div><dt className="text-xs text-stone-500">Valid until</dt><dd className="font-semibold">{candidate.authValidUntil||'No expiry date recorded'}</dd></div></div>
+        </dl>}
+        <div className="rounded-2xl bg-stone-50 p-4 text-sm text-stone-700"><strong className="block mb-1">Are you the sales agent?</strong>This page only verifies your ID. To manage orders, shops and commissions, sign in to the private sales portal.
+          <Link href={login} className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#153c30] py-3 font-semibold text-white">Sales partner sign-in <ArrowRight className="w-4 h-4"/></Link>
+          {active&&candidate&&<Link href={'/verify/'+encodeURIComponent(candidate.applicationNo)+'/document/COMPLETE_ONBOARDING_PACK'} className="mt-3 block text-center font-semibold text-emerald-900 underline">View private onboarding documents</Link>}
         </div>
-
-        <div className="bg-gray-100 px-6 py-4 border-t border-gray-200 text-center text-xs text-gray-500 space-y-0.5">
-          <p className="font-semibold text-gray-700">Kamadhenu Honey Farms — Official Apiary Products & Retail Distribution</p>
-          <p>Farm Addr: Cholanayakanahalli, Magadi Main Road, Thavarekere, Bangalore Urban - 562130</p>
-          <p>Email: kamadhenuhoneyfarms@gmail.com | Phone: +91 9980114675 / +91 9535134351</p>
-        </div>
-
+        <p className="text-xs leading-relaxed text-stone-500">Only pay official Kamadhenu Honey Farms accounts. Do not pay a representative’s personal bank or UPI account. For help: <a className="underline" href="tel:+919980114675">+91 99801 14675</a>.</p>
       </div>
-    </div>
-  );
+    </section>
+  </main>;
 }

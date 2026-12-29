@@ -25,7 +25,7 @@ export default function RecruitmentCharts({ monthlyData, cityData, colors }: Rec
       {/* Monthly Applications Chart */}
       <div className="glass-panel p-6 rounded-3xl border border-gold-300">
         <h3 className="text-lg font-serif font-bold text-charcoal mb-4 flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-gold-600" /> Monthly Application Growth
+          <TrendingUp className="w-5 h-5 text-gold-600" /> Applications by month
         </h3>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -48,7 +48,7 @@ export default function RecruitmentCharts({ monthlyData, cityData, colors }: Rec
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
-                data={cityData.length > 0 ? cityData : [{ name: 'Bangalore', applications: 1 }]}
+                data={cityData}
                 dataKey="applications"
                 nameKey="name"
                 cx="50%"
@@ -68,3 +68,4 @@ export default function RecruitmentCharts({ monthlyData, cityData, colors }: Rec
     </div>
   );
 }
+
