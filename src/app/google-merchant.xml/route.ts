@@ -10,7 +10,7 @@ export async function GET() {
     return new Response(merchantFeed(offers), {
       headers: {
         'Content-Type': 'application/rss+xml; charset=utf-8',
-        'Cache-Control': 'public, s-maxage=60, must-revalidate',
+        'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },
     });
