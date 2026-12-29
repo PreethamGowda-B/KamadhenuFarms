@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import type { RetailPriceCatalog } from '@/lib/retail-pricing';
 import { AUTHORITATIVE_PRICES } from '@/lib/products';
 import { FESTIVE_SEASON, isFestiveSeasonActive } from '@/lib/festive-season';
 
@@ -45,7 +46,8 @@ export interface ReferralValidationResult {
  */
 export function calculateEligibleSubtotal(
   items: CartItemInput[] = [],
-  eligibleProductIds: readonly string[]
+  eligibleProductIds: readonly string[],
+  catalog: RetailPriceCatalog = AUTHORITATIVE_PRICES
 ): number {
   const allowed = new Set(eligibleProductIds);
   let eligibleSubtotal = 0;
@@ -57,11 +59,7 @@ export function calculateEligibleSubtotal(
     const variant = String(it.weightVariant ?? it.size ?? '').trim();
     const qty = Math.max(1, parseInt(String(it.quantity ?? it.qty ?? 1), 10) || 1);
 
-    const authoritativePrice = AUTHORITATIVE_PRICES[pid]?.prices?.[variant];
-    const unitPrice =
-      typeof authoritativePrice === 'number' && Number.isFinite(authoritativePrice)
-        ? authoritativePrice
-        : Number(it.unitPrice) || 0;
+    const unitPrice = catalog[pid]?.prices?.[variant] ?? 0;
 
     if (unitPrice > 0) {
       eligibleSubtotal += unitPrice * qty;
@@ -112,7 +110,8 @@ export async function validateDiscountOrReferralCode(
   subtotal: number,
   items: CartItemInput[] = [],
   customerMobile?: string | null,
-  customerEmail?: string | null
+  customerEmail?: string | null,
+  catalog: RetailPriceCatalog = AUTHORITATIVE_PRICES
 ): Promise<ReferralValidationResult> {
   if (!rawCode || typeof rawCode !== 'string' || !rawCode.trim()) {
     return {
@@ -150,7 +149,7 @@ export async function validateDiscountOrReferralCode(
     const coupon = STATIC_VALID_COUPONS[code];
 
     if (coupon.eligibleProductIds && coupon.eligibleProductIds.length > 0) {
-      const eligibleSubtotal = calculateEligibleSubtotal(items, coupon.eligibleProductIds);
+      const eligibleSubtotal = calculateEligibleSubtotal(items, coupon.eligibleProductIds, catalog);
       const eligibleWeightKg = calculateEligibleWeightKg(items, coupon.eligibleProductIds);
 
       if (items.length > 0 && eligibleSubtotal <= 0) {
