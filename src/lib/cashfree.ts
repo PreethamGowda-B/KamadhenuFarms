@@ -23,7 +23,7 @@ export interface CashfreeOrderResponse {
   entity: string;
   order_currency: string;
   order_amount: number;
-  order_status: string; // 'ACTIVE', 'PAID', 'EXPIRED'
+  order_status: string; // 'ACTIVE', 'PAID', 'EXPIRED', 'TERMINATED', 'TERMINATION_REQUESTED'
   payment_session_id: string;
   order_expiry_time?: string;
   message?: string;
@@ -168,6 +168,7 @@ export async function getCashfreeOrder(orderId: string): Promise<CashfreeOrderRe
   const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(sanitizedOrderId)}`, {
     method: 'GET',
     headers,
+    cache: 'no-store',
     signal: AbortSignal.timeout(10000),
   });
 
@@ -182,6 +183,32 @@ export async function getCashfreeOrder(orderId: string): Promise<CashfreeOrderRe
   return data as CashfreeOrderResponse;
 }
 
+/** Request closure of an unpaid payment session. The caller must verify its terminal state. */
+export async function terminateCashfreeOrder(orderId: string): Promise<CashfreeOrderResponse> {
+  const { baseUrl } = getCashfreeConfig();
+  if (!/^[a-zA-Z0-9_-]{3,45}$/.test(orderId)) throw new Error('Invalid Cashfree order reference');
+  // The same order always has the same UUID, including after a timeout or redeployment.
+  const h = crypto.createHash('sha256').update(`khf-cashfree-terminate-v1:${orderId}`).digest('hex');
+  const idempotencyKey = `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+    method: 'PATCH',
+    headers: { ...getCashfreeHeaders(), 'x-idempotency-key': idempotencyKey },
+    body: JSON.stringify({ order_status: 'TERMINATED' }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`Cashfree terminate order HTTP ${response.status}`);
+  return await response.json() as CashfreeOrderResponse;
+}
+
+export function matchesCashfreeOrder(
+  order: CashfreeOrderResponse | null | undefined, orderId: string, amount: number, currency: string,
+): boolean {
+  return Boolean(order && order.order_id === orderId && order.order_currency === currency &&
+    Number.isFinite(amount) && amount > 0 && typeof order.order_amount === 'number' &&
+    Number.isFinite(order.order_amount) && Math.round(order.order_amount * 100) === Math.round(amount * 100));
+}
+
 /**
  * Fetches all payment attempts and their statuses for a Cashfree order
  */
@@ -194,6 +221,7 @@ export async function getCashfreeOrderPayments(orderId: string): Promise<Cashfre
   const response = await fetch(`${baseUrl}/orders/${encodeURIComponent(sanitizedOrderId)}/payments`, {
     method: 'GET',
     headers,
+    cache: 'no-store',
     signal: AbortSignal.timeout(10000),
   });
 
