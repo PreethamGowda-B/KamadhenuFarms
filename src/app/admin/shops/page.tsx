@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import WholesaleOrderModal from '@/components/admin/WholesaleOrderModal';
 import {
   Store,
   Users,
@@ -81,17 +82,6 @@ export default function AdminShopsPage() {
   const [showReminderModal, setShowReminderModal] = useState<any | null>(null);
 
   // Form states
-  const [orderForm, setOrderForm] = useState({
-    productName: 'Pure Honey – 500g',
-    quantity: 10,
-    unitPrice: 190,
-    paymentMethod: 'CASH',
-    paymentStatus: 'PAID',
-    dueDate: '',
-    notes: '',
-  });
-  const [submittingOrder, setSubmittingOrder] = useState(false);
-
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
     orderId: '',
@@ -213,43 +203,6 @@ export default function AdminShopsPage() {
       alert('Failed to update reminder');
     } finally {
       setReminderActionLoading(null);
-    }
-  };
-
-  // Submit Order Modal
-  const handleSubmitOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!showOrderModal) return;
-    try {
-      setSubmittingOrder(true);
-      const res = await fetch(`/api/shops/${showOrderModal.id}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: [{
-            productName: orderForm.productName,
-            quantity: orderForm.quantity,
-            unitPrice: orderForm.unitPrice,
-            kgPerUnit: orderForm.productName.includes('1kg') ? 1.0 : 0.5,
-          }],
-          paymentMethod: orderForm.paymentMethod,
-          paymentStatus: orderForm.paymentStatus,
-          dueDate: orderForm.dueDate || undefined,
-          notes: orderForm.notes,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setShowOrderModal(null);
-        fetchShops();
-        fetchReordersDue();
-      } else {
-        alert(data.message || 'Failed to create order');
-      }
-    } catch (e) {
-      alert('Error creating order');
-    } finally {
-      setSubmittingOrder(false);
     }
   };
 
@@ -679,7 +632,7 @@ export default function AdminShopsPage() {
                             <button
                               onClick={() => setShowOrderModal(shop)}
                               className="p-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg"
-                              title="Add Order"
+                              title="Request Wholesale Order"
                             >
                               <ShoppingBag className="w-3.5 h-3.5" />
                             </button>
@@ -830,106 +783,7 @@ export default function AdminShopsPage() {
 
       </main>
 
-      {/* MODAL: ADD ORDER */}
-      {showOrderModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-amber-300 space-y-4 animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center border-b border-stone-200 pb-3">
-              <div>
-                <h3 className="font-serif font-bold text-base text-stone-900">Record Shop Order</h3>
-                <p className="text-xs text-stone-500">{showOrderModal.shopName} ({showOrderModal.shopCode})</p>
-              </div>
-              <button onClick={() => setShowOrderModal(null)} className="text-stone-400 hover:text-stone-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitOrder} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-stone-700 mb-1">Product</label>
-                <select
-                  value={orderForm.productName}
-                  onChange={(e) => setOrderForm({ ...orderForm, productName: e.target.value })}
-                  className="w-full p-2.5 rounded-xl border border-stone-300 font-bold bg-white"
-                >
-                  <option value="Pure Honey – 500g">Pure Honey – 500g</option>
-                  <option value="Pure Honey – 1kg">Pure Honey – 1kg</option>
-                  <option value="Dry Fruits Honey – 500g">Dry Fruits Honey – 500g</option>
-                  <option value="Dry Fruits Honey – 1kg">Dry Fruits Honey – 1kg</option>
-                  <option value="Comb Honey in Glass Jar – 500g">Comb Honey – 500g</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Quantity (Jars)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={orderForm.quantity}
-                    onChange={(e) => setOrderForm({ ...orderForm, quantity: parseInt(e.target.value || '1', 10) })}
-                    className="w-full p-2.5 rounded-xl border border-stone-300 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Unit Price (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={orderForm.unitPrice}
-                    onChange={(e) => setOrderForm({ ...orderForm, unitPrice: parseFloat(e.target.value || '0') })}
-                    className="w-full p-2.5 rounded-xl border border-stone-300 font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Payment Method</label>
-                  <select
-                    value={orderForm.paymentMethod}
-                    onChange={(e) => setOrderForm({ ...orderForm, paymentMethod: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-stone-300 font-bold bg-white"
-                  >
-                    <option value="CASH">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="CREDIT">Credit</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Payment Status</label>
-                  <select
-                    value={orderForm.paymentStatus}
-                    onChange={(e) => setOrderForm({ ...orderForm, paymentStatus: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-stone-300 font-bold bg-white"
-                  >
-                    <option value="PAID">Paid</option>
-                    <option value="PENDING">Pending</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="bg-emerald-50 border border-emerald-300 p-3 rounded-xl flex justify-between items-center">
-                <span className="font-bold text-emerald-900">Total Order Amount</span>
-                <span className="text-base font-serif font-bold text-emerald-950">
-                  ₹{(orderForm.quantity * orderForm.unitPrice).toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submittingOrder}
-                className="w-full py-3 bg-amber-800 hover:bg-amber-900 text-white font-bold rounded-xl shadow transition"
-              >
-                {submittingOrder ? 'Recording Order…' : 'Confirm & Schedule Reorder'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      {showOrderModal && <WholesaleOrderModal shop={showOrderModal} onClose={()=>setShowOrderModal(null)} onCreated={()=>{fetchShops(true); fetchReordersDue();}} />}
 
       {/* MODAL: RECORD PAYMENT */}
       {showPaymentModal && (
