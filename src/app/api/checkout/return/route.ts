@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
       return response;
     }
 
-    if (verification.outcome === 'PENDING' || verification.outcome === 'TAMPER_MISMATCH') {
+    if ((verification.outcome === 'PENDING' && !verification.resumableSession) || verification.outcome === 'TAMPER_MISMATCH') {
       const targetUrl = buildRedirectUrl(req, '/order-confirmation', {
         orderNumber: order.orderNumber,
         status: 'pending',
@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
     const checkoutStatus =
       verification.outcome === 'FAILED'
         ? 'failed'
-        : 'cancelled';
+        : verification.outcome === 'PENDING' ? 'not_started' : 'cancelled';
 
     const targetUrl = buildRedirectUrl(req, '/', {
       checkoutStatus,
