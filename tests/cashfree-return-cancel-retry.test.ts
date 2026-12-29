@@ -5,6 +5,7 @@ const {
   prismaMock,
   getCashfreeOrderPaymentsMock,
   getCashfreeOrderMock,
+  terminateCashfreeOrderMock,
   notifyAdminNewOrderMock,
   notifyCustomerOrderConfirmedMock,
   notifyCustomerPaymentFailedMock,
@@ -50,6 +51,7 @@ const {
   },
   getCashfreeOrderPaymentsMock: vi.fn(),
   getCashfreeOrderMock: vi.fn(),
+  terminateCashfreeOrderMock: vi.fn(),
   notifyAdminNewOrderMock: vi.fn(async () => {}),
   notifyCustomerOrderConfirmedMock: vi.fn(async () => {}),
   notifyCustomerPaymentFailedMock: vi.fn(async () => {}),
@@ -77,6 +79,7 @@ vi.mock('@/lib/cashfree', async () => {
     }),
     getCashfreeOrderPayments: getCashfreeOrderPaymentsMock,
     getCashfreeOrder: getCashfreeOrderMock,
+    terminateCashfreeOrder: terminateCashfreeOrderMock,
   };
 });
 
@@ -123,6 +126,7 @@ function makePendingOrder(overrides: Record<string, any> = {}) {
       },
     ],
     shippingAddress: {
+      recipientName: 'Meera', mobileNumber: '9876543210',
       addressLine1: '12 MG Road',
       city: 'Bengaluru',
       state: 'Karnataka',
@@ -137,6 +141,7 @@ function makePendingOrder(overrides: Record<string, any> = {}) {
 describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    terminateCashfreeOrderMock.mockReset().mockRejectedValue(new Error("Unexpected termination"));
     prismaMock.$transaction.mockImplementation(async (cb: any) => cb(prismaMock));
   });
 
@@ -315,7 +320,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     }
   });
 
-  it('reuses only the matching unstarted cart, never creates a replacement for an ACTIVE order', async () => {
+  it('reuses a matching cart and waits for closure of an ACTIVE order after cart/address changes', async () => {
     const order = makePendingOrder({
       total: 1698, items: [{ productId: 'p1', weightVariant: '1kg', quantity: 2, unitPrice: 849, totalPrice: 1698 }],
       shippingAddress: { recipientName: 'Meera', mobileNumber: '9876543210', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', pincode: '560038' },
@@ -334,16 +339,118 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
     const match = await retry(2);
     expect(match.status).toBe(200);
     expect(await match.json()).toMatchObject({ reused: true, paymentSessionId: 'original' });
+    expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+    terminateCashfreeOrderMock.mockResolvedValue({ order_id: order.orderNumber, order_status: 'TERMINATION_REQUESTED', order_amount: 1698, order_currency: 'INR' });
     const changed = await retry(1);
     expect(changed.status).toBe(202);
     const changedJson = await changed.json();
     expect(changedJson.pending).toBe(true);
+    expect(changedJson.closingPreviousSession).toBe(true);
+    expect(terminateCashfreeOrderMock).toHaveBeenCalledWith(order.orderNumber);
     expect(changedJson.safeToCreateNewOrder).toBeUndefined();
     expect(changedJson.paymentSessionId).toBeUndefined();
     const moved = await retry(2, 'Different address');
     expect(moved.status).toBe(202);
     expect(await moved.json()).not.toHaveProperty('paymentSessionId');
     expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  describe('Changed-cart payment recovery', () => {
+    const order = makePendingOrder({ total: 1698, items: [{ productId: 'p1', weightVariant: '1kg', quantity: 2, unitPrice: 849, totalPrice: 1698 }] });
+    const gateway = { order_id: order.orderNumber, order_amount: 1698, order_currency: 'INR', payment_session_id: 'old-session' };
+    const active = { ...gateway, order_status: 'ACTIVE' };
+    const closed = { ...gateway, order_status: 'TERMINATED' };
+    const retry = (overrides = {}) => retryOrderPost(new NextRequest('https://www.kamadhenuhoneyfarms.in/api/checkout/retry-order', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ orderNumber: order.orderNumber, token: signOrderAccessToken(order.orderNumber, order.customerId), pincode: '560038', mobile: '9876543210', name: 'Meera', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', paymentMethod: 'cashfree', items: [{ productId: 'p2', weightVariant: '500g', quantity: 1 }], ...overrides }),
+    }));
+
+    beforeEach(() => {
+      getCashfreeOrderMock.mockReset().mockResolvedValue(active);
+      getCashfreeOrderPaymentsMock.mockReset().mockResolvedValue([]);
+      prismaMock.order.findFirst.mockResolvedValue(order);
+      prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+      terminateCashfreeOrderMock.mockResolvedValue(closed);
+    });
+
+    it('authorizes a fresh session only after termination, fresh order and attempt checks, and a successful database claim', async () => {
+      getCashfreeOrderMock.mockResolvedValueOnce(active).mockResolvedValueOnce(closed);
+      const response = await retry();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ requiresNewOrder: true, safeToCreateNewOrder: true });
+      expect(terminateCashfreeOrderMock).toHaveBeenCalledWith(order.orderNumber);
+      expect(getCashfreeOrderPaymentsMock).toHaveBeenCalledTimes(2);
+      expect(prismaMock.order.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ id: order.id, orderStatus: 'NEW' }),
+        data: { orderStatus: 'CANCELLED', paymentStatus: 'FAILED' },
+      }));
+    });
+
+    it('allows a new basket after the provider confirms an earlier termination', async () => {
+      getCashfreeOrderMock.mockResolvedValueOnce({ ...gateway, order_status: 'TERMINATION_REQUESTED' }).mockResolvedValueOnce(closed);
+      const first = await retry();
+      expect(first.status).toBe(202);
+      expect(await first.json()).toMatchObject({ closingPreviousSession: true });
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+      const next = await retry();
+      expect(next.status).toBe(200);
+      expect(await next.json()).toMatchObject({ safeToCreateNewOrder: true });
+      expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+    });
+
+    it('never closes an order with a pending bank attempt', async () => {
+      getCashfreeOrderPaymentsMock.mockResolvedValue([{ payment_status: 'PENDING' }]);
+      const response = await retry();
+      expect(response.status).toBe(202);
+      expect(await response.json()).not.toHaveProperty('safeToCreateNewOrder');
+      expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each(['PENDING', 'SUCCESS', 'UNKNOWN'])('blocks replacement if a %s attempt appears during termination', async (status) => {
+      getCashfreeOrderMock.mockResolvedValueOnce(active).mockResolvedValueOnce(closed);
+      getCashfreeOrderPaymentsMock.mockResolvedValueOnce([]).mockResolvedValueOnce([{ payment_status: status }]);
+      const response = await retry();
+      expect(response.status).toBe(202);
+      expect(await response.json()).not.toHaveProperty('safeToCreateNewOrder');
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([{ order_status: 'PAID' }, { order_id: 'other-order' }, { order_currency: 'USD' }, { order_amount: 1 }])('blocks unsafe termination response %j', async (overrides) => {
+      terminateCashfreeOrderMock.mockResolvedValue({ ...closed, ...overrides });
+      const response = await retry();
+      expect(response.status).toBe(202);
+      expect(await response.json()).not.toHaveProperty('safeToCreateNewOrder');
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('blocks replacement if termination fails or the database claim is lost', async () => {
+      terminateCashfreeOrderMock.mockRejectedValueOnce(new Error('Timeout'));
+      const first = await retry();
+      expect(first.status).toBe(202);
+      expect(await first.json()).not.toHaveProperty('safeToCreateNewOrder');
+      getCashfreeOrderMock.mockResolvedValueOnce(active).mockResolvedValueOnce(closed);
+      prismaMock.order.updateMany.mockResolvedValueOnce({ count: 0 });
+      const second = await retry();
+      expect(second.status).toBe(202);
+      expect(await second.json()).not.toHaveProperty('safeToCreateNewOrder');
+    });
+
+    it('does not terminate on invalid replacement input', async () => {
+      const response = await retry({ items: [] });
+      expect(response.status).toBe(202);
+      expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+    });
+
+    it('returns an unstarted mobile payment to editable checkout instead of verification', async () => {
+      const token = signOrderAccessToken(order.orderNumber, order.customerId);
+      const res = await cashfreeReturnGet(new NextRequest(`https://www.kamadhenuhoneyfarms.in/api/checkout/return?orderNumber=${order.orderNumber}&token=${encodeURIComponent(token)}`));
+      const location = new URL(res.headers.get('location')!);
+      expect(location.pathname).toBe('/');
+      expect(location.searchParams.get('checkoutStatus')).toBe('not_started');
+      expect(location.searchParams.get('orderNumber')).toBe(order.orderNumber);
+      expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+    });
   });
 
   it('returns pending on a gateway timeout and refuses a replacement order on retry', async () => {
@@ -453,6 +560,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
       order_id: 'KHF-ORD-CF1',
       order_status: 'ACTIVE',
       payment_session_id: 'session_reused_123',
+      order_amount: 1698, order_currency: 'INR',
     });
 
     const token = signOrderAccessToken('KHF-ORD-CF1', 'cust_cf_1');
@@ -464,6 +572,7 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
         token,
         pincode: '560038',
         mobile: '9876543210',
+        name: 'Meera', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka',
         paymentMethod: 'cashfree',
         items: [{ productId: 'p1', weightVariant: '1kg', quantity: 2 }],
       }),
