@@ -2,20 +2,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { PRODUCTS } from '@/lib/products';
+import { retailPriceCatalog } from '@/lib/retail-pricing';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 60;
+export const revalidate = 0;
 
 export async function GET() {
   try {
-    let dbInventory: any[] = [];
-    try {
-      dbInventory = await prisma.productInventory.findMany({
-        orderBy: { id: 'asc' },
-      });
-    } catch (dbErr) {
-      console.warn('Could not query ProductInventory table directly, falling back:', dbErr);
-    }
+    const dbInventory = await prisma.productInventory.findMany({ orderBy: { id: 'asc' } });
+    const catalog = retailPriceCatalog(dbInventory);
 
     // Map into keyed lookup
     const inventoryMap: Record<string, any> = {};
@@ -31,7 +26,7 @@ export async function GET() {
         restockNote: 'Stock will be restocked within 3 days',
         badgeText: p.category === 'raw' ? 'Farm Harvest' : (p.category === 'honeycomb' ? (p.id === 'p3' ? 'Most Innovative' : 'Pure Comb') : 'Deluxe'),
         canPreorder: false,
-        prices: p.prices,
+        prices: catalog[id].prices,
         image: p.image,
       };
     });
@@ -59,7 +54,7 @@ export async function GET() {
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+          'Cache-Control': 'no-store',
         },
       }
     );
@@ -67,7 +62,7 @@ export async function GET() {
     console.error('Error fetching product inventory:', error);
     return NextResponse.json(
       { success: false, message: 'Failed to fetch product inventory' },
-      { status: 500 }
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }
