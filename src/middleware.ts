@@ -228,6 +228,7 @@ export async function middleware(req: NextRequest) {
   // Admin tools using shared public APIs: do not redirect authenticated API calls to HTML.
   // The route handlers still enforce admin authentication and record visibility.
   if (isAdminSubdomain && (
+    (pathname === '/api/analytics/purchase' && req.method === 'GET') ||
     pathname === '/api/premium' ||
     pathname === '/api/shops' ||
     pathname === '/api/shops/wholesale-catalog' ||
