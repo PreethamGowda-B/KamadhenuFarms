@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ANALYTICS_CHOICE_KEY, PREVIOUS_ANALYTICS_CHOICE_KEY, analyticsPage, MEASUREMENT_ID, safeReferrer, merchantAttributionLocation } from '../lib/store-analytics';
 
-import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
+import { ANALYTICS_CONTEXT_KEY, ANALYTICS_CONSENT_COOKIE, ANALYTICS_CHECKOUT_CONTEXT_COOKIE, ANALYTICS_CHECKOUT_CONTEXT_PATH, CONTEXT_MAX_AGE_MS, encodeAnalyticsCheckoutContext, publicEvent, productView, isBusinessWhatsApp, parseAnalyticsContext } from '../lib/ecommerce-analytics';
 
 import ConsentChoice from './ConsentChoice';
 import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
@@ -33,6 +33,7 @@ function persistConsent(choice: 'allow' | 'deny') {
       : ANALYTICS_CONSENT_COOKIE + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
   } catch { /* Browser blocks cookie storage; server-side tracking stays off. */ }
   if (choice === 'deny') {
+    try { document.cookie = ANALYTICS_CHECKOUT_CONTEXT_COOKIE + '=; Max-Age=0; Path=' + ANALYTICS_CHECKOUT_CONTEXT_PATH + '; Secure; SameSite=Lax'; } catch {}
     try { localStorage.removeItem(ANALYTICS_CONTEXT_KEY); } catch {}
   }
 }
@@ -45,7 +46,15 @@ function rememberAnalyticsContext(w: AnalyticsWindow) {
       try {
         if (localStorage.getItem(ANALYTICS_CHOICE_KEY) !== 'allow') return;
         const context = parseAnalyticsContext({ clientId, sessionId: Number(sessionId), capturedAt: Date.now() });
-        if (context) localStorage.setItem(ANALYTICS_CONTEXT_KEY, JSON.stringify(context));
+        if (context) {
+          localStorage.setItem(ANALYTICS_CONTEXT_KEY, JSON.stringify(context));
+          // Send only consented, recent GA session identifiers on the existing checkout
+          // requests, so server reporting can survive the redirect or a closed receipt.
+          const remaining = Math.floor((CONTEXT_MAX_AGE_MS - (Date.now() - context.sessionId * 1000)) / 1000);
+          if (remaining > 0) document.cookie = ANALYTICS_CHECKOUT_CONTEXT_COOKIE + '=' +
+            encodeAnalyticsCheckoutContext(context) + '; Max-Age=' + Math.min(86400, remaining) +
+            '; Path=' + ANALYTICS_CHECKOUT_CONTEXT_PATH + '; Secure; SameSite=Lax';
+        }
       } catch { /* Optional analytics context is unavailable. */ }
     });
   });

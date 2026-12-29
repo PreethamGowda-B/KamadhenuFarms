@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicEvent, productView, parseAnalyticsContext, purchaseEvent, isBusinessWhatsApp } from '@/lib/ecommerce-analytics';
+import { publicEvent, productView, parseAnalyticsContext, purchaseEvent, isBusinessWhatsApp, encodeAnalyticsCheckoutContext, parseAnalyticsCheckoutContext } from '@/lib/ecommerce-analytics';
 
 const hash = 'a'.repeat(64);
 const order = {
@@ -38,6 +38,14 @@ describe('consent-safe ecommerce payloads', () => {
     expect(parseAnalyticsContext({ ...context, clientId: 'someone@example.com' }, now)).toBeNull();
     expect(parseAnalyticsContext({ ...context, capturedAt: now - 86400001 }, now)).toBeNull();
     expect(parseAnalyticsContext({ ...context, sessionId: 1 }, now)).toBeNull();
+  });
+  it('validates the short-lived checkout cookie without storing customer or order data', () => {
+    const now = 1798190000000;
+    const context = { clientId: '123456.1798189900', sessionId: 1798189900, capturedAt: now - 1000 };
+    expect(parseAnalyticsCheckoutContext(encodeAnalyticsCheckoutContext(context), now)).toEqual(context);
+    expect(parseAnalyticsCheckoutContext(encodeAnalyticsCheckoutContext(context), now+86400001)).toBeNull();
+    expect(parseAnalyticsCheckoutContext('someone@example.com:123:456', now)).toBeNull();
+    expect(parseAnalyticsCheckoutContext('123.456:1:1798190000000:private', now)).toBeNull();
   });
   it('counts verified full payment using net item value, shipping separately, exact paise rounding and no PII', () => {
     const result = purchaseEvent(order, hash);

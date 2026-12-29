@@ -11,6 +11,7 @@ import {
   verifyOrderAccessToken,
 } from '@/lib/customerAuth';
 import { verifyCashfreeOrderStatus } from '@/lib/cashfreeVerify';
+import { scheduleGAPurchaseFromVerifiedCheckout } from '@/lib/ga4-purchase-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,11 @@ export async function GET(req: NextRequest) {
     const verification = await verifyCashfreeOrderStatus(order);
 
     if (verification.outcome === 'PAID') {
+      if ((isOwnerBySession || isOwnerByOrderToken) &&
+          ['PAID', 'FULLY_PAID'].includes(verification.order.paymentStatus)) {
+        // Do not wait for analytics to complete before redirecting to the receipt.
+        scheduleGAPurchaseFromVerifiedCheckout(req, order.orderNumber, queryToken);
+      }
       const targetUrl = buildRedirectUrl(req, '/order-confirmation', {
         orderNumber: order.orderNumber,
         token: freshToken,
