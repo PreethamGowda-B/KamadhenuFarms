@@ -136,7 +136,7 @@ function initKamadhenuApp() {
 
       const urlParams = new URLSearchParams(window.location.search);
       const checkoutStatusParam = (urlParams.get('checkoutStatus') || '').toLowerCase();
-      if (checkoutStatusParam === 'cancelled' || checkoutStatusParam === 'failed') {
+      if (['cancelled', 'failed', 'not_started'].includes(checkoutStatusParam)) {
         return;
       }
 
@@ -156,6 +156,8 @@ function initKamadhenuApp() {
       }, 8000);
 
       const data = await verifyRes.json();
+      // A background check must not redirect or clear a newer checkout attempt.
+      if (isCheckoutSubmitting || readPendingPayment()?.orderNumber !== pendingOrder) return;
       if (verifyRes.ok && data.success && data.order && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus)) {
         localStorage.removeItem('kamadhenu_pending_order');
         localStorage.removeItem('kamadhenu_pending_order_time');
@@ -174,10 +176,8 @@ function initKamadhenuApp() {
         window.location.href = `/order-confirmation?orderNumber=${encodeURIComponent(pendingOrder)}${pending?.orderAccessToken ? '&token=' + encodeURIComponent(pending.orderAccessToken) : ''}`;
         return;
       }
-      if (verifyRes.status === 200 && ((data.cancelled === true && data.status === 'CANCELLED') || (data.failed === true && data.status === 'FAILED'))) {
-        localStorage.removeItem('kamadhenu_pending_order');
-        localStorage.removeItem('kamadhenu_pending_order_time');
-      }
+      // A dropped or failed attempt can leave the provider order ACTIVE.
+      // Retain the reference until explicit retry establishes safe closure.
     } catch (e) {
       // Background reconciliation error - ignore silently
     } finally {
@@ -3685,6 +3685,16 @@ ${points}
               return;
             }
 
+            if (retryRes.status === 202 && retryData.closingPreviousSession === true) {
+              // Closure may be asynchronous. Keep the updated basket and previous reference,
+              // and allow a fresh status check without redirecting to a stale receipt.
+              isCheckoutSubmitting = false;
+              if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = false;
+              if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = false;
+              renderCheckoutSummary();
+              showCheckoutError(retryData.message || 'Closing your previous payment session. Please wait and retry only if you have not been debited.');
+              return;
+            }
             if (retryData.pending) {
               closeCheckout();
               redirectToPendingPayment(retryData.orderNumber || activeRetryOrder.orderNumber, retryData.orderAccessToken || activeRetryOrder.orderAccessToken);
@@ -3703,7 +3713,18 @@ ${points}
                 localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
               } catch {}
               activeRetryOrder = null;
-            } else if (!(retryRes.ok && retryData.requiresNewOrder === true && retryData.safeToCreateNewOrder === true)) {
+            } else if (retryRes.ok && retryData.requiresNewOrder === true && retryData.safeToCreateNewOrder === true) {
+              // Only the server's explicit terminal-proof response permits a fresh payment.
+              // Keep the cart/form, but remove the closed reference before creating another order.
+              try {
+                if (localStorage.getItem('kamadhenu_pending_order') === activeRetryOrder.orderNumber) {
+                  localStorage.removeItem('kamadhenu_pending_order');
+                  localStorage.removeItem('kamadhenu_pending_order_time');
+                }
+              } catch {}
+              saveCheckoutDraft(null);
+              isPaymentRetryMode = false;
+            } else {
               closeCheckout();
               redirectToPendingPayment(activeRetryOrder.orderNumber, activeRetryOrder.orderAccessToken);
               return;
@@ -3815,8 +3836,9 @@ ${points}
                 const explicitTerminal = verifyRes.status === 200 &&
                   ((data.cancelled === true && data.status === 'CANCELLED') ||
                    (data.failed === true && data.status === 'FAILED'));
-                if (paid || explicitTerminal) { verifyData = data; break; }
-                // Any timeout, non-200, missing/invalid status or pending response is unconfirmed.
+                const notStarted = verifyRes.status === 202 && data.status === 'NOT_STARTED' && data.canResume === true;
+                if (paid || explicitTerminal || notStarted) { verifyData = data; break; }
+                // Any timeout, missing/invalid status or actual pending response is unconfirmed.
                 verifyData = null;
                 if (attempt < maxAttempts) await new Promise(r => setTimeout(r, 700));
               } catch (retryErr) {
@@ -3855,6 +3877,9 @@ ${points}
             if (verifyData && verifyData.cancelled === true && verifyData.status === 'CANCELLED') {
               return { status: 'CANCELLED', message: verifyData.message };
             }
+            if (verifyData && verifyData.status === 'NOT_STARTED' && verifyData.canResume === true) {
+              return { status: 'NOT_STARTED', message: 'Cashfree has not recorded a payment attempt. You can retry or update your cart. If your account was debited, check payment status before paying again.' };
+            }
 
             closeCheckout();
             redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
@@ -3866,8 +3891,8 @@ ${points}
         };
 
         const handleNonCompletedPayment = (outcome) => {
-          localStorage.removeItem('kamadhenu_pending_order');
-          localStorage.removeItem('kamadhenu_pending_order_time');
+          // Keep the reference even if an attempt failed/dropped: the order may still be ACTIVE.
+          // Only the server-authorized replacement or successful settlement releases it.
           isPaymentRetryMode = true;
           isCheckoutSubmitting = false;
           checkoutSubmitBtn.disabled = false;
@@ -3898,7 +3923,7 @@ ${points}
           // If modal reported an error (or user switched/closed modal), do one fast server check
           if (result && result.error) {
             const outcome = await verifyPaymentWithBackend(true);
-            if (outcome.status === 'CANCELLED' || outcome.status === 'FAILED') {
+            if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
               handleNonCompletedPayment(outcome);
             }
             return;
@@ -3914,7 +3939,7 @@ ${points}
               document.removeEventListener('visibilitychange', handleMobileReturn);
               window.__kamadhenuOnBfcacheReturn = null;
               const outcome = await verifyPaymentWithBackend(true);
-              if (outcome.status === 'CANCELLED' || outcome.status === 'FAILED') {
+              if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
                 handleNonCompletedPayment(outcome);
               }
             };
@@ -3927,21 +3952,21 @@ ${points}
           window.__kamadhenuOnBfcacheReturn = async () => {
             window.__kamadhenuOnBfcacheReturn = null;
             const outcome = await verifyPaymentWithBackend(true);
-            if (outcome.status === 'CANCELLED' || outcome.status === 'FAILED') {
+            if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
               handleNonCompletedPayment(outcome);
             }
           };
 
           // Modal completed or closed
           const outcome = await verifyPaymentWithBackend(false);
-          if (outcome.status === 'CANCELLED' || outcome.status === 'FAILED') {
+          if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
             handleNonCompletedPayment(outcome);
           }
         }).catch(async (cfErr) => {
           console.error('Cashfree checkout exception, checking payment status:', cfErr);
           try {
             const outcome = await verifyPaymentWithBackend(true);
-            if (outcome.status === 'CANCELLED' || outcome.status === 'FAILED') {
+            if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
               handleNonCompletedPayment(outcome);
             }
           } catch (_) {
@@ -3969,22 +3994,26 @@ ${points}
     try {
       const params = new URLSearchParams(window.location.search);
       const checkoutStatus = (params.get('checkoutStatus') || '').toLowerCase();
-      if (checkoutStatus !== 'cancelled' && checkoutStatus !== 'failed') return;
+      if (!['cancelled', 'failed', 'not_started'].includes(checkoutStatus)) return;
 
       const returnedOrderNumber = (params.get('orderNumber') || '').trim();
       const returnedToken = (params.get('token') || '').trim();
 
-      localStorage.removeItem('kamadhenu_pending_order');
-      localStorage.removeItem('kamadhenu_pending_order_time');
-
       restoreCheckoutDraft(returnedOrderNumber, returnedToken);
+      if (returnedOrderNumber) {
+        localStorage.setItem('kamadhenu_pending_order', returnedOrderNumber);
+        localStorage.setItem('kamadhenu_pending_order_time', String(Date.now()));
+        saveCheckoutDraft();
+      }
       isPaymentRetryMode = true;
       openCheckout();
       renderCheckoutSummary();
 
       const statusMsg = checkoutStatus === 'failed'
         ? 'Cashfree reported this attempt failed. If money was debited, do not pay again; check payment status or contact support.'
-        : 'Cashfree reported this attempt cancelled. If money was debited, do not pay again; check payment status or contact support.';
+        : checkoutStatus === 'not_started'
+          ? 'No payment attempt was recorded by Cashfree. You can retry or update your cart. If money was debited, check payment status before paying again.'
+          : 'Cashfree reported this attempt cancelled. If money was debited, do not pay again; check payment status or contact support.';
       showCheckoutError(statusMsg);
 
       // Ensure error banner stays visible on mobile after openCheckout()'s 50ms top-scroll reset
