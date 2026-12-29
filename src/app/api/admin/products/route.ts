@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/auth';
 import { PRODUCTS } from '@/lib/products';
+import { retailPriceCatalog, sameRetailPrices, validateRetailPrices } from '@/lib/retail-pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
       orderBy: { id: 'asc' },
     });
 
+    const catalog = retailPriceCatalog(dbItems);
     const dbMap = new Map(dbItems.map((item) => [item.id, item]));
 
     // Combine static product details with live database inventory records
@@ -32,7 +34,7 @@ export async function GET(req: NextRequest) {
         subtitle: p.subtitle || '',
         category: p.category,
         baseDesc: p.baseDesc,
-        prices: p.prices,
+        prices: catalog[id].prices,
         image: p.image,
         images: p.images,
         stockStatus: dbRecord?.stockStatus || 'IN_STOCK',
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest) {
       canPreorder?: boolean;
     }> = Array.isArray(body.products) ? body.products : [body];
 
-    if (!itemsToUpdate.length || !itemsToUpdate[0]?.id) {
+    if (!itemsToUpdate.length || itemsToUpdate.length > Object.keys(PRODUCTS).length || itemsToUpdate.some(item => !item || !Object.prototype.hasOwnProperty.call(PRODUCTS, item.id))) {
       return NextResponse.json(
         { success: false, message: 'Invalid payload: product id is required' },
         { status: 400 }
@@ -131,5 +133,35 @@ export async function POST(req: NextRequest) {
       { success: false, message: 'Failed to update product stock' },
       { status: 500 }
     );
+  }
+}
+
+/** Prices are a separate explicit admin action; stock edits never replace them. */
+export async function PATCH(req: NextRequest) {
+  const admin = getAdminSessionFromRequest(req);
+  if (!admin) return NextResponse.json({ success: false, message: 'Administrator access required.' }, { status: 403 });
+  try {
+    const body = await req.json();
+    const id = typeof body?.id === 'string' ? body.id : '';
+    const prices = validateRetailPrices(id, body?.prices);
+    const expected = validateRetailPrices(id, body?.expectedPrices);
+    if (!prices || !expected) return NextResponse.json({ success: false, message: 'Enter valid whole-rupee prices (₹1–₹100,000) for every existing size.' }, { status: 400 });
+    const result = await prisma.$transaction(async tx => {
+      const row = await tx.productInventory.findUnique({ where: { id } });
+      const current = retailPriceCatalog(row ? [row] : [])[id].prices;
+      if (!sameRetailPrices(current, expected)) return { conflict: true as const, prices: current };
+      if (!sameRetailPrices(current, prices)) {
+        await tx.productInventory.upsert({
+          where: { id }, update: { retailPrices: prices }, create: { id, name: PRODUCTS[id].name, retailPrices: prices },
+        });
+        await tx.auditLog.create({ data: { adminEmail: admin.email, action: 'RETAIL_PRICE_UPDATED', details: JSON.stringify({ productId: id, previous: current, prices }) } });
+      }
+      return { conflict: false as const, prices };
+    }, { isolationLevel: 'Serializable' });
+    return NextResponse.json({ success: !result.conflict, prices: result.prices, message: result.conflict ? 'Prices changed in another session. Review the latest prices before saving.' : 'Retail prices published.' }, { status: result.conflict ? 409 : 200, headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if ((error as {code?: string})?.code === 'P2034') return NextResponse.json({ success: false, message: 'Another update is in progress. Refresh before saving again.' }, { status: 409 });
+    console.error('Retail pricing update failed:', error);
+    return NextResponse.json({ success: false, message: 'Could not save prices. No changes were published.' }, { status: 500 });
   }
 }

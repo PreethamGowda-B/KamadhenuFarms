@@ -2006,30 +2006,69 @@ function initKamadhenuApp() {
   };
 
   let lastStockSyncTime = 0;
+  let stockSyncPromise = null;
   const syncRealtimeStock = async (force = false) => {
-    const now = Date.now();
-    if (!force && now - lastStockSyncTime < 45000) return;
-    lastStockSyncTime = now;
-    try {
-      const res = await fetch('/api/products/inventory');
-      const data = await res.json();
-      if (data.success && data.inventory) {
-        Object.keys(data.inventory).forEach(id => {
-          if (productDatabase[id]) {
-            const remote = data.inventory[id];
-            productDatabase[id].stockStatus = remote.stockStatus;
-            productDatabase[id].restockDays = remote.restockDays;
-            productDatabase[id].restockNote = remote.restockNote;
-            productDatabase[id].badgeText = remote.badgeText;
-            productDatabase[id].canPreorder = remote.canPreorder;
-            updateCardStockBadgeInPlace(id);
+    if (isCheckoutSubmitting && !force) return false;
+    if (stockSyncPromise) return stockSyncPromise;
+    if (!force && Date.now() - lastStockSyncTime < 12000) return true;
+    stockSyncPromise = (async () => {
+      try {
+        const res = await fetchWithTimeout('/api/products/inventory', { cache: 'no-store' }, 8000);
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.inventory || isCheckoutSubmitting) return false;
+        let cartPriceChanged = false;
+        for (const [id, product] of Object.entries(productDatabase)) {
+          const remote = data.inventory[id];
+          if (!remote) continue;
+          const sizes = Object.keys(product.prices);
+          if (sizes.every(size => Number.isSafeInteger(remote.prices?.[size]) && remote.prices[size] > 0 && remote.prices[size] <= 100000)) {
+            for (const size of sizes) {
+              if (product.prices[size] !== remote.prices[size] && cart.some(item => item.id === id && item.size === size)) cartPriceChanged = true;
+              product.prices[size] = remote.prices[size];
+            }
+            const card = document.getElementById('product-' + id);
+            const selected = card?.querySelector('.weight-pill.active')?.dataset.size;
+            const priceText = card?.querySelector('.card-price-text');
+            if (priceText && selected && product.prices[selected]) priceText.innerHTML = jarPrice(product.prices[selected]);
           }
+          for (const field of ['stockStatus','restockDays','restockNote','badgeText','canPreorder']) product[field] = remote[field];
+          updateCardStockBadgeInPlace(id);
+        }
+        document.querySelectorAll('.upcoming-price-display, [data-live-price]').forEach(el => {
+          const prices = productDatabase[el.dataset.livePrice || el.dataset.productId]?.prices;
+          if (!prices) return;
+          const amount = el.dataset.priceMode === 'from' ? Math.min(...Object.values(prices)) : prices[el.dataset.priceSize || '500g'];
+          if (Number.isSafeInteger(amount)) el.textContent = (el.dataset.priceMode === 'from' ? 'From ₹' : '₹') + amount.toLocaleString('en-IN');
         });
         updateHoneycombStockDisplay();
-      }
-    } catch (err) {
-      console.warn('Realtime stock sync error:', err);
-    }
+        if (cartPriceChanged || cart.some(item => item.price !== productDatabase[item.id]?.prices[item.size])) {
+          shippingRequestVersion++;
+          shippingRequestKey = '';
+          shippingRequestPending = false;
+          currentShippingDetails = null;
+          isShippingCalculated = false;
+          saveCart();
+          if (checkoutModalOverlay?.classList.contains('active')) {
+            showCheckoutError('Some product prices changed. Please review your updated total before paying.');
+          } else if (cartDrawer?.classList.contains('active')) {
+            showToast('Cart prices updated', 'Please review the current prices.');
+          }
+        }
+        lastStockSyncTime = Date.now();
+        return true;
+      } catch (err) {
+        console.warn('Realtime catalogue sync unavailable:', err);
+        return false;
+      } finally { stockSyncPromise = null; }
+    })();
+    return stockSyncPromise;
+  };
+
+  const reviewUpdatedPrices = async () => {
+    isCheckoutSubmitting = false;
+    const refreshed = await syncRealtimeStock(true);
+    renderCheckoutSummary();
+    showCheckoutError(refreshed ? 'Product prices changed. Review your updated total and click Pay Securely again.' : 'Could not refresh the latest prices. Refresh this page before paying.');
   };
 
   /* ==========================================================================
@@ -2069,7 +2108,7 @@ function initKamadhenuApp() {
       productCard.dataset.productId = product.id;
 
       // Select ₹449 variant as default active size if available (Pure Honey 500g, Dry Fruits 250g)
-      const defaultSize = Object.entries(product.prices).find(([_, pr]) => pr === 449)?.[0] || Object.keys(product.prices)[0] || '500g';
+      const defaultSize = (product.id === 'p1' ? '500g' : product.id === 'p2' ? '250g' : '500g');
       const sizePrice = product.prices[defaultSize];
 
       const hasGallery = product.images && product.images.length > 0;
@@ -3665,7 +3704,8 @@ ${points}
                 items: cart.map(i => ({
                   productId: i.id,
                   weightVariant: i.size,
-                  quantity: i.qty
+                  quantity: i.qty,
+                  expectedUnitPrice: i.price
                 })),
                 couponCode: currentCoupon || undefined,
                 shippingQuote: currentShippingDetails?.shippingQuote || undefined,
@@ -3673,6 +3713,7 @@ ${points}
               })
             }, 15000);
             const retryData = await retryRes.json();
+            if (retryRes.status === 409 && retryData.priceChanged === true) { await reviewUpdatedPrices(); return; }
 
             if (retryData.alreadyPaid) {
               localStorage.removeItem('kamadhenu_pending_order');
@@ -3761,7 +3802,8 @@ ${points}
               items: cart.map(i => ({
                 productId: i.id,
                 weightVariant: i.size,
-                quantity: i.qty
+                quantity: i.qty,
+                expectedUnitPrice: i.price
               })),
               couponCode: currentCoupon || undefined,
               shippingQuote: currentShippingDetails?.shippingQuote || undefined,
@@ -3770,6 +3812,7 @@ ${points}
           }, 15000);
 
           createData = await createRes.json();
+          if (createRes.status === 409 && createData.priceChanged === true) { await reviewUpdatedPrices(); return; }
           if (!createData.success) {
             throw new Error(createData.message || 'Failed to create payment session');
           }
@@ -5407,16 +5450,16 @@ ${points}
     handleDeepLinkHash();
     window.addEventListener('hashchange', handleDeepLinkHash);
 
-    // Live inventory polling every 30 seconds
+    // Refresh visible catalogue prices and stock every 15 seconds
     setInterval(() => {
       if (document.visibilityState === 'visible') {
         syncRealtimeStock();
       }
-    }, 30000);
+    }, 15000);
 
     // Sync immediately when customer refocuses the browser
     window.addEventListener('focus', () => {
-      syncRealtimeStock();
+      syncRealtimeStock(true);
     });
 
     // Disable heavy 3D tilt and continuous particle loops on mobile for 60fps smooth scrolling

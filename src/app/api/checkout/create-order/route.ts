@@ -8,7 +8,11 @@ import { checkoutCoupon, FESTIVE_SEASON, isFestiveSeasonActive } from '@/lib/fes
 import { isBangaloreDelivery } from '@/lib/location';
 import { referringAgent, trackingCookie } from '@/lib/agentSales';
 import { allocateNextOrderNumber } from '@/lib/orderNumber';
-import { AUTHORITATIVE_PRICES, PRODUCTS } from '@/lib/products';
+import { PRODUCTS } from '@/lib/products';
+import { readRetailPriceCatalog } from '@/lib/live-retail-pricing';
+import { priceAcknowledged, retailPriceCatalog } from '@/lib/retail-pricing';
+
+class RetailPriceChangedError extends Error {}
 import { checkRateLimitDistributed, getClientIp } from '@/lib/auth';
 import {
   claimCheckoutIdempotencyKey,
@@ -152,6 +156,7 @@ export async function POST(req: NextRequest) {
       new Set(items.map((it: any) => String(it?.productId || '').trim()).filter(Boolean))
     );
 
+    const catalog = await readRetailPriceCatalog();
     let subtotal = 0;
     const validatedItems: {
       productId: string;
@@ -166,7 +171,7 @@ export async function POST(req: NextRequest) {
     for (const item of items) {
       const productId = String(item?.productId || '').trim();
       const weightVariant = String(item?.weightVariant || '').trim();
-      const product = AUTHORITATIVE_PRICES[productId];
+      const product = catalog[productId];
       const productConfig = PRODUCTS[productId];
 
       if (!product || (productConfig && (!productConfig.active || !productConfig.purchasable))) {
@@ -184,6 +189,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (!priceAcknowledged(catalog, productId, weightVariant, item?.expectedUnitPrice)) throw new RetailPriceChangedError();
       const parsedQty = Number(item?.quantity);
       if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > 50) {
         return NextResponse.json(
@@ -214,12 +220,12 @@ export async function POST(req: NextRequest) {
     // 2. Reuse a recent, server-signed quote for the exact validated cart, or
     // recalculate server-side. Parallelize independent read-only validation.
     const preparationStartedAt = performance.now();
-    const verifiedShippingQuote = verifyShippingQuote(shippingQuote, cleanPincode, validatedItems, subtotal);
+    const verifiedShippingQuote = verifyShippingQuote(shippingQuote, cleanPincode, validatedItems, subtotal, undefined, catalog);
     const offer = checkoutCoupon(couponCode);
     const [shippingResult, validation, existingSession] = await Promise.all([
       verifiedShippingQuote ?? calculateShippingCharge(cleanPincode, validatedItems, subtotal),
       offer
-        ? validateDiscountOrReferralCode(offer, subtotal, validatedItems, cleanMobile, cleanEmail)
+        ? validateDiscountOrReferralCode(offer, subtotal, validatedItems, cleanMobile, cleanEmail, catalog)
         : Promise.resolve(null),
       getCustomerSessionFromRequest(req),
     ]);
@@ -268,8 +274,10 @@ export async function POST(req: NextRequest) {
       const dbInventoryRows = await tx.productInventory.findMany({
         where: { id: { in: requestedProductIds } },
       });
+      const latestCatalog = retailPriceCatalog(dbInventoryRows);
       const inventoryMap = new Map(dbInventoryRows.map((row) => [row.id, row]));
       for (const vItem of validatedItems) {
+        if (latestCatalog[vItem.productId].prices[vItem.weightVariant] !== vItem.unitPrice) throw new RetailPriceChangedError();
         const dbStock = inventoryMap.get(vItem.productId);
         if (dbStock) {
           if (dbStock.stockStatus === 'OUT_OF_STOCK') {
@@ -471,6 +479,7 @@ export async function POST(req: NextRequest) {
     if (claimedIdempotencyKey) {
       await releaseCheckoutIdempotencyKey(claimedIdempotencyKey);
     }
+    if (error instanceof RetailPriceChangedError) return NextResponse.json({ success: false, priceChanged: true, message: 'Product prices changed. Review your updated cart before paying.' }, { status: 409 });
     if (error instanceof StockUnavailableError) {
       return NextResponse.json({ success: false, message: error.message }, { status: 400 });
     }

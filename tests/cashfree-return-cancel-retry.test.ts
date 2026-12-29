@@ -11,6 +11,7 @@ const {
   notifyCustomerPaymentFailedMock,
 } = vi.hoisted(() => ({
   prismaMock: {
+    productInventory: { findMany: vi.fn() },
     order: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
@@ -141,6 +142,7 @@ function makePendingOrder(overrides: Record<string, any> = {}) {
 describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.productInventory.findMany.mockResolvedValue([]);
     terminateCashfreeOrderMock.mockReset().mockRejectedValue(new Error("Unexpected termination"));
     prismaMock.$transaction.mockImplementation(async (cb: any) => cb(prismaMock));
   });
@@ -434,6 +436,15 @@ describe('Cashfree Return, Cancellation, Failure, Pending & Retry Flow', () => {
       const second = await retry();
       expect(second.status).toBe(202);
       expect(await second.json()).not.toHaveProperty('safeToCreateNewOrder');
+    });
+
+    it('forces price review before terminating an unpaid order when an admin changes the price', async () => {
+      prismaMock.productInventory.findMany.mockResolvedValue([{ id: 'p2', retailPrices: { '250g': 449, '500g': 799, '1kg': 1199 } }]);
+      const response = await retry({ items: [{ productId: 'p2', weightVariant: '500g', quantity: 1, expectedUnitPrice: 699 }] });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ priceChanged: true });
+      expect(terminateCashfreeOrderMock).not.toHaveBeenCalled();
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
     });
 
     it('does not terminate on invalid replacement input', async () => {

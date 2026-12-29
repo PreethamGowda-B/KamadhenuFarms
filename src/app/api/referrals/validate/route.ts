@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readRetailPriceCatalog } from '@/lib/live-retail-pricing';
+import { liveCartSubtotal } from '@/lib/retail-pricing';
 import { validateDiscountOrReferralCode } from '@/lib/referral';
 
 export const dynamic = 'force-dynamic';
@@ -6,13 +8,18 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { code, subtotal = 0, items = [], customerMobile = null } = body;
+    const { code, items = [], customerMobile = null } = body;
+    const catalog = await readRetailPriceCatalog();
+    const subtotal = Array.isArray(items) && items.length === 0 ? 0 : liveCartSubtotal(catalog, items);
+    if (subtotal === null) return NextResponse.json({ success: false, valid: false, message: 'Invalid cart.' }, { status: 400 });
 
     const result = await validateDiscountOrReferralCode(
       code,
-      Number(subtotal) || 0,
+      subtotal,
       items,
-      customerMobile
+      customerMobile,
+      null,
+      catalog
     );
 
     return NextResponse.json({

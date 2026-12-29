@@ -1,4 +1,5 @@
 import { getAllActiveProducts } from './products';
+import { retailPriceCatalog } from './retail-pricing';
 import { calculateGrossWeightKg } from './shipping';
 
 export const MERCHANT_ORIGIN = 'https://www.kamadhenuhoneyfarms.in';
@@ -14,7 +15,7 @@ const PRODUCT_SLUGS: Record<string, string> = {
   p4: 'raw-honeycomb',
 };
 
-export type StockRow = { id: string; stockStatus: string };
+export type StockRow = { id: string; stockStatus: string; retailPrices?: unknown };
 export type MerchantOffer = {
   id: string;
   productId: string;
@@ -35,6 +36,7 @@ export type MerchantOffer = {
 };
 
 export function merchantOffers(inventory: readonly StockRow[]): MerchantOffer[] {
+  const catalog = retailPriceCatalog(inventory);
   const status = new Map(inventory.map((row) => [row.id, row.stockStatus]));
   return getAllActiveProducts().flatMap((p) => {
     const slug = PRODUCT_SLUGS[p.id];
@@ -42,7 +44,7 @@ export function merchantOffers(inventory: readonly StockRow[]): MerchantOffer[] 
     const stock = status.get(p.id);
     const inStock = p.purchasable && (stock === undefined ? p.inStock : stock === 'IN_STOCK');
     const imagePath = '/' + p.image.replace(/^\/+/, '');
-    const variants = Object.entries(p.prices).filter(([, price]) => Number.isFinite(price) && price > 0);
+    const variants = Object.entries(catalog[p.id].prices).filter(([, price]) => Number.isFinite(price) && price > 0);
     return variants.map(([size, price]): MerchantOffer => {
       const path = '/products/' + slug + '/' + encodeURIComponent(size);
       return {
