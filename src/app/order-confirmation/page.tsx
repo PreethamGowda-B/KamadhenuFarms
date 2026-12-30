@@ -89,6 +89,7 @@ function ConfirmationContent() {
     searchParams.get('order_id') ||
     '';
   const orderToken = searchParams.get('token') || '';
+  const completedAttemptHint = searchParams.get('attempted') === '1';
   const tokenQuery = orderToken ? `&token=${encodeURIComponent(orderToken)}` : '';
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -97,10 +98,17 @@ function ConfirmationContent() {
   const [resumablePayment, setResumablePayment] = useState<{ amount: number; currency: string } | null>(null);
   const [resuming, setResuming] = useState(false);
   const [resumeError, setResumeError] = useState('');
+  const [resumeStatusCheckReady, setResumeStatusCheckReady] = useState(false);
+  const resumeLaunchRef = useRef<object | null>(null);
+  const resumeCleanupRef = useRef<(() => void) | null>(null);
+  const resumeCheckRef = useRef<(() => Promise<void>) | null>(null);
   const isResumingRef = useRef(false);
   const invoiceRef = useRef<HTMLDivElement>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isVerifyingRef = useRef<boolean>(false);
+  // UX-only grace period: the SDK may report completion before Cashfree's
+  // order/payments API reflects the attempt. Never use this as proof of payment.
+  const settlementGraceRef = useRef(0);
 
   const redirectBackToCheckout = (status: 'cancelled' | 'failed') => {
     if (typeof window === 'undefined') return;
@@ -205,6 +213,13 @@ function ConfirmationContent() {
 
       if (verifyRes.status === 202 && verifyData.status === 'NOT_STARTED' && verifyData.canResume === true &&
           typeof verifyData.amount === 'number' && verifyData.amount > 0 && verifyData.currency === 'INR') {
+        if (Date.now() < settlementGraceRef.current) {
+          // The provider just returned a completion event. Keep reconciling
+          // instead of immediately inviting the customer to pay again.
+          setIsPendingVerification(true);
+          setLoading(false);
+          return;
+        }
         setResumablePayment({ amount: verifyData.amount, currency: verifyData.currency });
         setIsPendingVerification(false);
         setLoading(false);
@@ -229,9 +244,25 @@ function ConfirmationContent() {
 
   const resumeExistingPayment = async () => {
     if (!resumablePayment || isResumingRef.current || isVerifyingRef.current) return;
+    const launch = {};
+    resumeLaunchRef.current = launch;
     isResumingRef.current = true;
     setResuming(true);
+    setResumeStatusCheckReady(false);
     setResumeError('');
+    const isCurrentResume = () => resumeLaunchRef.current === launch && isResumingRef.current;
+    const finishResume = async () => {
+      if (!isCurrentResume()) return;
+      resumeCleanupRef.current?.();
+      resumeCleanupRef.current = null;
+      resumeCheckRef.current = null;
+      resumeLaunchRef.current = null;
+      isResumingRef.current = false;
+      setResuming(false);
+      setResumeStatusCheckReady(false);
+      setPendingPollCount(0);
+      await verifyAndLoadInvoice();
+    };
     try {
       const response = await fetch('/api/checkout/verify', {
         method: 'POST',
@@ -240,19 +271,17 @@ function ConfirmationContent() {
         signal: AbortSignal.timeout(25000),
       });
       const data = await response.json();
+      if (!isCurrentResume()) return;
       if (response.status !== 200 || data.status !== 'NOT_STARTED' || data.canResume !== true ||
           typeof data.paymentSessionId !== 'string' || !data.paymentSessionId ||
           data.orderNumber !== orderNumber || data.amount !== resumablePayment.amount ||
           data.currency !== resumablePayment.currency) {
         // Payment may have been made after the last check. Do not reopen checkout;
         // fetch current authoritative status instead.
-        isResumingRef.current = false;
-        setResuming(false);
-        setPendingPollCount(0);
-        await verifyAndLoadInvoice();
+        await finishResume();
         return;
       }
-      type CashfreeCheckout = { checkout: (options: { paymentSessionId: string; redirectTarget: string }) => Promise<{ error?: unknown } | undefined> };
+      type CashfreeCheckout = { checkout: (options: { paymentSessionId: string; redirectTarget: '_modal' }) => Promise<{ error?: unknown; redirect?: boolean; paymentDetails?: unknown } | undefined> };
       const paymentWindow = window as Window & { Cashfree?: (options: { mode: string }) => CashfreeCheckout };
       if (!paymentWindow.Cashfree) {
         await new Promise<void>((resolve, reject) => {
@@ -265,29 +294,91 @@ function ConfirmationContent() {
           document.head.appendChild(script);
         });
       }
+      if (!isCurrentResume()) return;
       if (!paymentWindow.Cashfree || !['production', 'sandbox'].includes(data.environment)) throw new Error('Payment gateway unavailable');
+
+      // Keep the original payment session and merchant confirmation page alive.
+      // Watch committed settlement before invoking the SDK: a lost callback or
+      // a UPI app return must not require a manual page refresh.
+      let stopped = false;
+      let running = false;
+      let remaining = 36;
+      let timer: number | null = null;
+      const clearTimer = () => {
+        if (timer !== null) window.clearTimeout(timer);
+        timer = null;
+      };
+      const schedule = (delay = 6000) => {
+        if (stopped || running || timer !== null || !isCurrentResume() || remaining <= 0 ||
+            document.visibilityState === 'hidden') return;
+        timer = window.setTimeout(checkConfirmed, delay);
+      };
+      const checkConfirmed = async () => {
+        timer = null;
+        if (stopped || running || !isCurrentResume() || remaining <= 0 ||
+            document.visibilityState === 'hidden') return;
+        remaining--;
+        running = true;
+        try {
+          const invoice = await fetch(`/api/orders/invoice?orderNumber=${encodeURIComponent(orderNumber)}${tokenQuery}`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(10000),
+          });
+          if (invoice.ok) {
+            const result = await invoice.json();
+            if (!stopped && isCurrentResume() && result.success &&
+                result.order?.orderNumber === orderNumber &&
+                ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(result.order.paymentStatus)) {
+              await finishResume();
+              return;
+            }
+          }
+        } catch {
+          // Read-only observer: a network failure/unsettled order is not failure.
+        } finally {
+          running = false;
+          schedule();
+        }
+      };
+      const visibility = () => {
+        clearTimer();
+        if (document.visibilityState === 'visible') schedule(0);
+      };
+      const pageshow = (event: PageTransitionEvent) => {
+        if (event.persisted && isCurrentResume()) void finishResume();
+      };
+      document.addEventListener('visibilitychange', visibility);
+      window.addEventListener('pageshow', pageshow);
+      const readyTimer = window.setTimeout(() => {
+        if (isCurrentResume()) setResumeStatusCheckReady(true);
+      }, 15000);
+      resumeCleanupRef.current = () => {
+        stopped = true;
+        clearTimer();
+        window.clearTimeout(readyTimer);
+        document.removeEventListener('visibilitychange', visibility);
+        window.removeEventListener('pageshow', pageshow);
+      };
+      resumeCheckRef.current = finishResume;
+      schedule();
       const result = await paymentWindow.Cashfree({ mode: data.environment }).checkout({
         paymentSessionId: data.paymentSessionId,
-        redirectTarget: '_self',
+        redirectTarget: '_modal',
       });
-      if (result?.error) throw new Error('Cashfree could not open');
-      // A successful redirect navigates away. If still on the page, recheck
-      // rather than inviting an additional charge from a stale status.
-      window.setTimeout(() => {
-        if (document.visibilityState !== 'visible') return;
-        isResumingRef.current = false;
-        setResuming(false);
-        setPendingPollCount(0);
-        void verifyAndLoadInvoice();
-      }, 12000);
-      return;
+      if (!isCurrentResume()) return;
+      if (result?.redirect || (!result?.paymentDetails && !result?.error)) {
+        // Redirect/ambiguous callback: do not unlock repayment or interrupt UPI.
+        // The registered return URL and the settlement observer remain armed.
+        return;
+      }
+      // Explicit completion/close: verify, regardless of the reported result.
+      if (result?.paymentDetails) settlementGraceRef.current = Date.now() + 30000;
+      await finishResume();
     } catch {
+      if (!isCurrentResume()) return;
       setResumeError('Cashfree could not open right now. Check your payment status before trying again.');
-      setResumablePayment(null);
-      setIsPendingVerification(true);
+      await finishResume();
     }
-    isResumingRef.current = false;
-    setResuming(false);
   };
 
   useEffect(() => {
@@ -295,9 +386,17 @@ function ConfirmationContent() {
       setLoading(false);
       return;
     }
+    settlementGraceRef.current = completedAttemptHint ? Date.now() + 30000 : 0;
+    setResuming(false);
+    setResumeStatusCheckReady(false);
     verifyAndLoadInvoice(false);
 
     return () => {
+      resumeCleanupRef.current?.();
+      resumeCleanupRef.current = null;
+      resumeLaunchRef.current = null;
+      resumeCheckRef.current = null;
+      isResumingRef.current = false;
       if (pollTimerRef.current) {
         clearTimeout(pollTimerRef.current);
         pollTimerRef.current = null;
@@ -484,8 +583,15 @@ function ConfirmationContent() {
               </button>
             )}
             <button
-              disabled={resuming}
-              onClick={() => { setPendingPollCount(0); verifyAndLoadInvoice(); }}
+              disabled={resuming && !resumeStatusCheckReady}
+              onClick={() => {
+                if (isResumingRef.current) {
+                  void resumeCheckRef.current?.();
+                  return;
+                }
+                setPendingPollCount(0);
+                void verifyAndLoadInvoice();
+              }}
               className="w-full py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm rounded-xl transition shadow-md shadow-amber-600/20 cursor-pointer"
             >
               Check Payment Status Again
