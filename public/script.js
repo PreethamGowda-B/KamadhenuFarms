@@ -88,6 +88,59 @@ function watchCashfreeReturn(browser, doc, { isCurrent, onForeground, onRestore 
   return dispose;
 }
 
+// Cashfree modal callbacks can be delayed or missed after an external UPI
+// handoff. Observe committed payment state while the merchant page is visible.
+// Polling never interprets a pending/error response as a cancelled payment.
+function watchCashfreeSettlement(browser, doc, { isCurrent, checkConfirmed }) {
+  let stopped = false;
+  let running = false;
+  let remaining = 36;
+  let timer = null;
+  const clearTimer = () => {
+    if (timer !== null) browser.clearTimeout(timer);
+    timer = null;
+  };
+  const stop = () => {
+    stopped = true;
+    clearTimer();
+    doc.removeEventListener('visibilitychange', visibility);
+  };
+  const schedule = (delay = 6000) => {
+    if (stopped || running || timer !== null) return;
+    if (!isCurrent() || remaining <= 0) { stop(); return; }
+    if (doc.visibilityState === 'hidden') return;
+    timer = browser.setTimeout(check, delay);
+  };
+  const check = async () => {
+    timer = null;
+    if (stopped || !isCurrent() || remaining <= 0) { stop(); return; }
+    if (doc.visibilityState === 'hidden' || running) return;
+    running = true;
+    remaining--;
+    let paid = false;
+    try { paid = await checkConfirmed(); } catch (_) {}
+    running = false;
+    if (paid || !isCurrent()) stop();
+    else schedule();
+  };
+  const visibility = () => {
+    if (doc.visibilityState === 'hidden') clearTimer();
+    else { clearTimer(); schedule(0); }
+  };
+  doc.addEventListener('visibilitychange', visibility);
+  schedule();
+  return stop;
+}
+
+// The SDK's promise may resolve before a UPI/in-app browser redirect. Only
+// documented completion/close signals justify starting normal verification.
+function classifyCashfreeModalResult(result) {
+  if (result?.redirect) return 'REDIRECT';
+  if (result?.paymentDetails) return 'COMPLETED';
+  if (result?.error) return 'CLOSED';
+  return 'UNKNOWN';
+}
+
 function initKamadhenuApp() {
   const escapeHtml = (val) => {
     if (val === null || val === undefined) return '';
@@ -158,6 +211,7 @@ function initKamadhenuApp() {
   };
   let isCheckoutSubmitting = false;
   let activeCashfreeLaunch = null;
+  let activeCashfreeStatusCheck = null;
 
   // Request timeout wrapper to protect against network drops and freezing
   const fetchWithTimeout = async (url, options = {}, timeoutMs = 12000) => {
@@ -189,7 +243,7 @@ function initKamadhenuApp() {
       return { orderNumber, orderAccessToken: retryOrder?.orderNumber === orderNumber ? retryOrder.orderAccessToken : '' };
     } catch { return null; }
   };
-  const redirectToPendingPayment = (orderNumber, token = '') => {
+  const redirectToPendingPayment = (orderNumber, token = '', completedCallback = false) => {
     if (!orderNumber) return;
     try {
       localStorage.setItem('kamadhenu_pending_order', orderNumber);
@@ -197,12 +251,13 @@ function initKamadhenuApp() {
       localStorage.setItem('kamadhenu_last_order', orderNumber);
     } catch {}
     const params = new URLSearchParams({ orderNumber, status: 'pending' });
+    if (completedCallback) params.set('attempted', '1');
     if (token) params.set('token', token);
     window.location.href = '/order-confirmation?' + params.toString();
   };
 
   // Automatic reconciliation for mobile payments (e.g. after customer returns from PhonePe/GPay app)
-  const checkPendingOrderReconciliation = async (activeOrderNumber = '') => {
+  const checkPendingOrderReconciliation = async (activeOrderNumber = '', readOnly = false) => {
     // Only the watcher for the exact order being opened may reconcile that
     // order while checkout is submitting. Ordinary background checks cannot.
     if (isCheckoutSubmitting && !activeOrderNumber) return false;
@@ -215,15 +270,23 @@ function initKamadhenuApp() {
     if (window._isReconcilingPendingOrder) return false;
     window._isReconcilingPendingOrder = true;
     try {
-      const verifyRes = await fetchWithTimeout('/api/checkout/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderNumber: pendingOrder, token: pending?.orderAccessToken || undefined })
-      }, 8000);
+      // While Cashfree still owns the interaction, check only the settled DB
+      // invoice (webhook-confirmed). Never mark an active modal attempt failed.
+      const invoiceParams = new URLSearchParams({ orderNumber: pendingOrder });
+      if (pending.orderAccessToken) invoiceParams.set('token', pending.orderAccessToken);
+      const verifyRes = readOnly
+        ? await fetchWithTimeout('/api/orders/invoice?' + invoiceParams.toString(), {
+            cache: 'no-store', headers: { 'Cache-Control': 'no-cache' }
+          }, 8000)
+        : await fetchWithTimeout('/api/checkout/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderNumber: pendingOrder, token: pending?.orderAccessToken || undefined })
+          }, 8000);
       const data = await verifyRes.json();
       // Do not redirect/clear a different or newer order.
       if ((isCheckoutSubmitting && !activeOrderNumber) || readPendingPayment()?.orderNumber !== pendingOrder) return false;
-      if (verifyRes.ok && data.success && data.order && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus)) {
+      if (verifyRes.ok && data.success && data.order?.orderNumber === pendingOrder && ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus)) {
         localStorage.removeItem('kamadhenu_pending_order');
         localStorage.removeItem('kamadhenu_pending_order_time');
         localStorage.removeItem('kamadhenu_checkout_draft');
@@ -3421,9 +3484,9 @@ ${points}
       return;
     }
 
-    if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = isCheckoutSubmitting;
+    if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = isCheckoutSubmitting && !activeCashfreeStatusCheck;
     const mobileStickyPayBtn = document.getElementById('mobileStickyPayBtn');
-    if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = isCheckoutSubmitting;
+    if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = isCheckoutSubmitting && !activeCashfreeStatusCheck;
 
     cart.forEach((item, index) => {
       const summaryRow = document.createElement('div');
@@ -3626,7 +3689,11 @@ ${points}
   if (checkoutForm) {
     checkoutForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (isCheckoutSubmitting) return;
+      if (isCheckoutSubmitting) {
+        if (activeCashfreeStatusCheck) activeCashfreeStatusCheck();
+        return;
+      }
+      activeCashfreeStatusCheck = null;
       const previousPending = readPendingPayment();
       // Ask the server about the original session instead of trapping unpaid mobile
       // customers on the verification screen. Never blindly create another order.
@@ -3902,27 +3969,30 @@ ${points}
         const mode = createData.environment === 'production' ? 'production' : 'sandbox';
         const cashfree = getCashfreeSDK(mode) || window.Cashfree({ mode });
 
-        // Full-page Cashfree is more reliable on mobile and supports UPI app return.
-        const useRedirectCheckout = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+        // Keep the merchant page alive on mobile as well as desktop. Cashfree
+        // can still choose its documented in-app-browser redirect fallback.
         const checkoutOptions = {
           paymentSessionId: createData.paymentSessionId,
-          redirectTarget: useRedirectCheckout ? '_self' : '_modal'
+          redirectTarget: '_modal'
         };
 
         const launchIdentity = {};
         activeCashfreeLaunch = launchIdentity;
         let stopReturnWatcher = () => {};
+        let stopSettlementWatcher = () => {};
         let fallbackTimer = null;
         const isCurrentAttempt = () => activeCashfreeLaunch === launchIdentity && isCheckoutSubmitting &&
           readPendingPayment()?.orderNumber === createData.orderNumber &&
           activeRetryOrder?.orderNumber === createData.orderNumber;
         const stopRecovery = () => {
           stopReturnWatcher();
+          stopSettlementWatcher();
+          if (activeCashfreeLaunch === launchIdentity) activeCashfreeStatusCheck = null;
           if (fallbackTimer !== null) clearTimeout(fallbackTimer);
           fallbackTimer = null;
         };
         let activeVerifyPromise = null;
-        const verifyPaymentWithBackend = (fastSingleCheck = false) => {
+        const verifyPaymentWithBackend = (fastSingleCheck = false, completedCallback = false) => {
           if (!isCurrentAttempt()) return Promise.resolve({ status: 'STALE' });
           if (activeVerifyPromise) return activeVerifyPromise;
           stopRecovery();
@@ -3951,13 +4021,15 @@ ${points}
                 }, 10000);
 
                 const data = await verifyRes.json();
-                const paid = verifyRes.status === 200 && data.success && data.order &&
+                const paid = verifyRes.status === 200 && data.success && data.order?.orderNumber === createData.orderNumber &&
                   ['PAID', 'COD_ADVANCE_PAID', 'COD_BALANCE_PENDING', 'FULLY_PAID'].includes(data.order.paymentStatus);
                 const explicitTerminal = verifyRes.status === 200 &&
                   ((data.cancelled === true && data.status === 'CANCELLED') ||
                    (data.failed === true && data.status === 'FAILED'));
                 const notStarted = verifyRes.status === 202 && data.status === 'NOT_STARTED' && data.canResume === true;
-                if (paid || explicitTerminal || notStarted) { verifyData = data; break; }
+                if (paid || explicitTerminal || (notStarted && !completedCallback)) { verifyData = data; break; }
+                // After Cashfree reports completion, a not-yet-visible attempt
+                // is not grounds to unlock another payment. Allow bank sync.
                 // Any timeout, missing/invalid status or actual pending response is unconfirmed.
                 verifyData = null;
                 if (attempt < maxAttempts) await new Promise(r => setTimeout(r, 700));
@@ -4001,7 +4073,7 @@ ${points}
             }
 
             closeCheckout();
-            redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
+            redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken, completedCallback);
             return { status: 'PENDING' };
           })().finally(() => {
             activeVerifyPromise = null;
@@ -4024,8 +4096,8 @@ ${points}
           showCheckoutError(msg);
         };
 
-        const handleVerifiedReturn = async (fastSingleCheck = true) => {
-          const outcome = await verifyPaymentWithBackend(fastSingleCheck);
+        const handleVerifiedReturn = async (fastSingleCheck = true, completedCallback = false) => {
+          const outcome = await verifyPaymentWithBackend(fastSingleCheck, completedCallback);
           if (['CANCELLED', 'FAILED', 'NOT_STARTED'].includes(outcome.status)) {
             handleNonCompletedPayment(outcome);
           }
@@ -4038,32 +4110,42 @@ ${points}
           onForeground: () => checkPendingOrderReconciliation(createData.orderNumber),
           onRestore: () => { void handleVerifiedReturn(); }
         });
-        const checkIfNavigationBlocked = () => {
-          if (!isCurrentAttempt() || document.visibilityState !== 'visible' ||
-              (document.hasFocus && !document.hasFocus())) return;
-          // A blocked/failed navigation must not strand the customer. Recover
-          // the original order on the existing status page, not a new checkout.
-          stopRecovery();
-          closeCheckout();
-          redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
+        stopSettlementWatcher = watchCashfreeSettlement(window, document, {
+          isCurrent: isCurrentAttempt,
+          checkConfirmed: () => checkPendingOrderReconciliation(createData.orderNumber, true)
+        });
+        const offerStatusCheck = () => {
+          if (!isCurrentAttempt()) return;
+          // If a browser loses the SDK callback, leave a safe check-status
+          // action behind the payment modal. Never close live Cashfree on a
+          // timer, or send the customer to verification before it opens.
+          activeCashfreeStatusCheck = () => {
+            if (!isCurrentAttempt()) return;
+            stopRecovery();
+            closeCheckout();
+            redirectToPendingPayment(createData.orderNumber, createData.orderAccessToken);
+          };
+          if (checkoutSubmitBtn) checkoutSubmitBtn.disabled = false;
+          if (mobileStickyPayBtn) mobileStickyPayBtn.disabled = false;
+          if (checkoutSubmitBtnText) checkoutSubmitBtnText.textContent = 'Check payment status';
+          if (mobileStickyPayBtnText) mobileStickyPayBtnText.textContent = 'Check payment status';
         };
 
-        // Schedule even if Cashfree never resolves its promise.
-        if (useRedirectCheckout) fallbackTimer = setTimeout(checkIfNavigationBlocked, 12000);
+        fallbackTimer = setTimeout(offerStatusCheck, 15000);
         (async () => cashfree.checkout(checkoutOptions))().then(async (result) => {
           if (!isCurrentAttempt() || !isCheckoutSubmitting) { stopRecovery(); return; }
-          if (result?.error) {
-            await handleVerifiedReturn();
+          const outcome = classifyCashfreeModalResult(result);
+          if (outcome === 'REDIRECT' || outcome === 'UNKNOWN') {
+            // Await the provider return URL / active watchers. An empty SDK
+            // resolution is NOT completion and must not bypass payment.
             return;
           }
-          // In-app-browser redirects can resolve before navigation. The server
-          // return URL and the already-armed watcher handle these cases.
-          if (useRedirectCheckout || result?.redirect) {
-            if (!useRedirectCheckout && fallbackTimer === null) fallbackTimer = setTimeout(checkIfNavigationBlocked, 12000);
+          if (outcome === 'COMPLETED') {
+            await handleVerifiedReturn(false, true);
             return;
           }
-          // Modal payment completion/closure: verify the actual server status.
-          await handleVerifiedReturn(false);
+          // Explicit close/error: ask Cashfree, never assume it went unpaid.
+          await handleVerifiedReturn();
         }).catch(async (cfErr) => {
           console.error('Cashfree checkout exception, checking payment status:', cfErr);
           try {
