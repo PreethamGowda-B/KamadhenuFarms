@@ -83,6 +83,8 @@ describe('Cashfree mobile browser return', () => {
     expect(launch).toContain('checkPendingOrderReconciliation(createData.orderNumber)');
     expect(source).toContain("if (isCheckoutSubmitting && !activeOrderNumber) return false;");
     expect(source).not.toContain('window.__kamadhenuOnBfcacheReturn');
+    expect(launch.indexOf('watchCashfreeSettlement(window, document')).toBeLessThan(launch.indexOf('cashfree.checkout(checkoutOptions)'));
+    expect(launch).toContain('checkPendingOrderReconciliation(createData.orderNumber, true)');
   });
 });
 
@@ -95,9 +97,9 @@ describe('foreground verification safety', () => {
       ['kamadhenu_cart', JSON.stringify([{ id: 'p2', size: '500g', qty: 1 }])],
     ]);
     const replace = vi.fn();
-    const fetchWithTimeout = vi.fn(async () => ({
+    const fetchWithTimeout = vi.fn(async (_url: string, _options?: unknown, _timeout?: number) => ({
       ok: true,
-      json: async () => ({ success: true, order: { paymentStatus, items: [{ productId: 'p1', weightVariant: '1kg', quantity: 1 }] } }),
+      json: async () => ({ success: true, order: { orderNumber: 'KHF-ORDER1', paymentStatus, items: [{ productId: 'p1', weightVariant: '1kg', quantity: 1 }] } }),
     }));
     const ctx = {
       isCheckoutSubmitting: true, URLSearchParams, encodeURIComponent,
@@ -106,7 +108,7 @@ describe('foreground verification safety', () => {
       localStorage: { getItem: (k: string) => values.get(k), removeItem: (k: string) => values.delete(k), setItem: (k: string, v: string) => values.set(k,v) },
       fetchWithTimeout,
     };
-    const reconcile = runInNewContext(reconciliation + '\ncheckPendingOrderReconciliation', ctx) as (id?: string) => Promise<boolean>;
+    const reconcile = runInNewContext(reconciliation + '\ncheckPendingOrderReconciliation', ctx) as (id?: string, readOnly?: boolean) => Promise<boolean>;
     return { values, replace, fetchWithTimeout, reconcile, ctx };
   }
   it('skips background or mismatched order checks during checkout but accepts its exact active attempt', async () => {
@@ -125,11 +127,100 @@ describe('foreground verification safety', () => {
     expect(replace).not.toHaveBeenCalled();
     expect(values.has('kamadhenu_pending_order')).toBe(true);
   });
+  it('observes only database-confirmed state while the modal is open (no mutating verify call)', async () => {
+    const { reconcile, fetchWithTimeout, replace, values } = setupReconciliation('PAYMENT_PENDING');
+    expect(await reconcile('KHF-ORDER1', true)).toBe(false);
+    expect(fetchWithTimeout).toHaveBeenCalledWith(
+      '/api/orders/invoice?orderNumber=KHF-ORDER1&token=token',
+      expect.objectContaining({ cache: 'no-store' }),
+      8000
+    );
+    expect(replace).not.toHaveBeenCalled();
+    expect(values.has('kamadhenu_pending_order')).toBe(true);
+  });
+  it('automatically confirms the same paid invoice even if Cashfree never resolves its modal promise', async () => {
+    const { reconcile, fetchWithTimeout, replace } = setupReconciliation('COD_ADVANCE_PAID');
+    expect(await reconcile('KHF-ORDER1', true)).toBe(true);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/order-confirmation?orderNumber=KHF-ORDER1&token=token');
+  });
+  it('ignores a settled response from an older order if a newer order has replaced it', async () => {
+    const { reconcile, values, replace } = setupReconciliation('PAID');
+    const result = reconcile('KHF-ORDER1', true);
+    values.set('kamadhenu_pending_order', 'KHF-NEW');
+    expect(await result).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+    expect(values.get('kamadhenu_pending_order')).toBe('KHF-NEW');
+  });
   it('does not release another in-flight reconciliation lock', async () => {
     const { reconcile, ctx, fetchWithTimeout } = setupReconciliation('PAID');
     ctx.window._isReconcilingPendingOrder = true;
     expect(await reconcile('KHF-ORDER1')).toBe(false);
     expect(ctx.window._isReconcilingPendingOrder).toBe(true);
     expect(fetchWithTimeout).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('mobile modal and lost callback recovery', () => {
+  const classify = runInNewContext(helper + '\nclassifyCashfreeModalResult') as (result?: unknown) => string;
+  const watchSettlement = runInNewContext(helper + '\nwatchCashfreeSettlement') as (
+    browser: EventTarget & { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout },
+    doc: EventTarget & { visibilityState: string },
+    handlers: { isCurrent: () => boolean; checkConfirmed: () => Promise<boolean> },
+  ) => () => void;
+  const setupSettlement = () => {
+    vi.useFakeTimers();
+    const browser = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const handlers = { isCurrent: vi.fn(() => true), checkConfirmed: vi.fn(async () => false) };
+    const stop = watchSettlement(browser, doc, handlers);
+    const hide = () => { doc.visibilityState = 'hidden'; doc.dispatchEvent(new Event('visibilitychange')); };
+    const show = () => { doc.visibilityState = 'visible'; doc.dispatchEvent(new Event('visibilitychange')); };
+    return { browser, doc, handlers, stop, hide, show };
+  };
+  it('does not misread a redirect, missing result or empty result as payment completion', () => {
+    expect(classify(undefined)).toBe('UNKNOWN');
+    expect(classify({})).toBe('UNKNOWN');
+    expect(classify({ redirect: true, error: 'external handoff' })).toBe('REDIRECT');
+    expect(classify({ paymentDetails: { paymentMessage: 'attempt completed' } })).toBe('COMPLETED');
+    expect(classify({ error: 'closed' })).toBe('CLOSED');
+  });
+  it('observes settlement even when the SDK never calls back and the browser never changes focus', async () => {
+    const { handlers } = setupSettlement();
+    handlers.checkConfirmed.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(handlers.checkConfirmed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(handlers.checkConfirmed).toHaveBeenCalledTimes(2);
+  });
+  it('pauses polling in an external UPI app and immediately checks after returning', async () => {
+    const { handlers, hide, show } = setupSettlement();
+    hide();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(handlers.checkConfirmed).not.toHaveBeenCalled();
+    show();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(handlers.checkConfirmed).toHaveBeenCalledTimes(1);
+  });
+  it('bounds polling and disposes when the launch is replaced', async () => {
+    const { handlers } = setupSettlement();
+    await vi.advanceTimersByTimeAsync(10000);
+    handlers.isCurrent.mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(300000);
+    expect(handlers.checkConfirmed).toHaveBeenCalledTimes(1);
+  });
+  it('uses the documented in-page checkout on both initial and resumed payment and waits on ambiguous SDK results', () => {
+    const confirmation = readFileSync(new URL('../src/app/order-confirmation/page.tsx', import.meta.url), 'utf8');
+    expect(source).toContain("redirectTarget: '_modal'");
+    expect(source).not.toContain("useRedirectCheckout");
+    expect(source).toContain("outcome === 'REDIRECT' || outcome === 'UNKNOWN'");
+    expect(source).toContain("setTimeout(offerStatusCheck, 15000)");
+    expect(confirmation).toContain("redirectTarget: '_modal'");
+    expect(confirmation).not.toContain("redirectTarget: '_self'");
+    expect(confirmation).toContain("result?.redirect || (!result?.paymentDetails && !result?.error)");
+    expect(source).toContain("notStarted && !completedCallback");
+    expect(source).toContain("params.set('attempted', '1')");
+    expect(confirmation).toContain("Date.now() < settlementGraceRef.current");
   });
 });
