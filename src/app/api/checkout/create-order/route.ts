@@ -222,12 +222,13 @@ export async function POST(req: NextRequest) {
     const preparationStartedAt = performance.now();
     const verifiedShippingQuote = verifyShippingQuote(shippingQuote, cleanPincode, validatedItems, subtotal, undefined, catalog);
     const offer = checkoutCoupon(couponCode);
-    const [shippingResult, validation, existingSession] = await Promise.all([
+    const [shippingResult, validation, existingSession, agentId] = await Promise.all([
       verifiedShippingQuote ?? calculateShippingCharge(cleanPincode, validatedItems, subtotal),
       offer
         ? validateDiscountOrReferralCode(offer, subtotal, validatedItems, cleanMobile, cleanEmail, catalog)
         : Promise.resolve(null),
       getCustomerSessionFromRequest(req),
+      referringAgent(req.cookies.get(trackingCookie)?.value, cleanMobile, cleanEmail),
     ]);
     const preparationMs = performance.now() - preparationStartedAt;
     if (!shippingResult.serviceable) {
@@ -268,9 +269,7 @@ export async function POST(req: NextRequest) {
     // 6. Verify Stock Atomically, Allocate Sequential Order Number & Create Order in Transaction
     let isBrandNewCustomer = false;
     const databaseStartedAt = performance.now();
-    const agentId = await referringAgent(req.cookies.get(trackingCookie)?.value, cleanMobile, cleanEmail);
     const dbOrder = await prisma.$transaction(async (tx) => {
-      const orderNumber = await allocateNextOrderNumber(tx);
       const dbInventoryRows = await tx.productInventory.findMany({
         where: { id: { in: requestedProductIds } },
       });
@@ -291,6 +290,8 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Acquire the shared sequence lock only after checking prices and stock.
+      const orderNumber = await allocateNextOrderNumber(tx);
       let customer = null;
       if (existingSession) {
         customer = await tx.customer.findUnique({
@@ -337,6 +338,7 @@ export async function POST(req: NextRequest) {
       });
 
       return tx.order.create({
+        select: { id: true, orderNumber: true, customerId: true },
         data: {
           orderNumber,
           cashfreeOrderId: orderNumber,

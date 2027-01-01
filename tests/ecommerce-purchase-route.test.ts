@@ -18,7 +18,8 @@ const order = {
   paymentStatus: 'PAID', orderStatus: 'CONFIRMED', paymentMethod: 'CASHFREE', cashfreePaymentId: 'private-payment',
   cashfreeOrderId: 'private-gateway-id', subtotal: 449, discount: 0, shippingFee: 125, total: 574, currency: 'INR',
   items: [{ productId: 'p1', weightVariant: '500g', quantity: 1, unitPrice: 449, totalPrice: 449 }],
-  payments: [{ provider: 'CASHFREE', status: 'PAID', amount: 574, currency: 'INR', paidAt: new Date(now - 1000) }],
+  payments: [{ provider: 'CASHFREE', status: 'PAID', amount: 574, currency: 'INR', paidAt: new Date(now - 1000),
+    cashfreeOrderId: 'private-gateway-id', cashfreePaymentId: 'private-payment' }],
 };
 const context = { clientId: '123456.1798189900', sessionId: Math.floor(now / 1000) - 10, capturedAt: now - 1000 };
 const fetchMock = vi.fn();
@@ -68,6 +69,8 @@ describe('purchase analytics endpoint', () => {
     mocks.findUnique.mockResolvedValue({ ...order, paymentStatus: 'COD_ADVANCE_PAID' });
     expect(await (await POST(request())).json()).toEqual({ sent: false });
     mocks.findUnique.mockResolvedValue({ ...order, payments: [] });
+    expect(await (await POST(request())).json()).toEqual({ sent: false });
+    mocks.findUnique.mockResolvedValue({ ...order, payments: [{ ...order.payments[0], cashfreePaymentId: 'another-payment' }] });
     expect(await (await POST(request())).json()).toEqual({ sent: false });
     expect(fetchMock).not.toHaveBeenCalled();
   });

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
+    productInventory: { findMany: vi.fn().mockResolvedValue([]) },
     referralOffer: {
       findUnique: vi.fn(),
     },

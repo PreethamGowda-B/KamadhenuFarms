@@ -151,7 +151,8 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
   });
 
   it('rejects OUT_OF_STOCK and non-preorderable RESTOCKING_SOON items', async () => {
-    prismaMock.productInventory.findMany.mockResolvedValueOnce([
+    // The first read is price-only. Stock is checked again inside the transaction.
+    prismaMock.productInventory.findMany.mockResolvedValue([
       { id: 'p1', stockStatus: 'OUT_OF_STOCK', canPreorder: false },
     ]);
 
@@ -165,7 +166,7 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
     const jsonOut = await resOut.json();
     expect(jsonOut.message).toMatch(/out of stock/i);
 
-    prismaMock.productInventory.findMany.mockResolvedValueOnce([
+    prismaMock.productInventory.findMany.mockResolvedValue([
       { id: 'p1', stockStatus: 'RESTOCKING_SOON', canPreorder: false },
     ]);
     const reqRestock = new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
@@ -250,7 +251,7 @@ describe('Checkout Pricing, Stock, Shipping & Referral Integrity', () => {
     expect(prismaMock.productInventory.findMany).toHaveBeenCalled();
     expect(createCashfreeOrderMock).toHaveBeenCalledWith(expect.objectContaining({ orderAmount: 596 }));
 
-    prismaMock.productInventory.findMany.mockResolvedValueOnce([{ id: 'p1', stockStatus: 'OUT_OF_STOCK', canPreorder: false }]);
+    prismaMock.productInventory.findMany.mockResolvedValue([{ id: 'p1', stockStatus: 'OUT_OF_STOCK', canPreorder: false }]);
     createCashfreeOrderMock.mockClear();
     const blocked = await createOrderPost(new NextRequest('https://kamadhenuhoneyfarms.in/api/checkout/create-order', {
       method: 'POST',

@@ -1530,6 +1530,7 @@ function initKamadhenuApp() {
      ========================================================================== */
   function openCart(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (cart.length) prepareCashfree();
     if (cart.length && cartDrawer && !cartDrawer.classList.contains('active')) measureStore('view_cart', cart);
     if (cartOverlay) cartOverlay.classList.add('active');
     if (cartDrawer) cartDrawer.classList.add('active');
@@ -2140,7 +2141,11 @@ function initKamadhenuApp() {
     if (!force && Date.now() - lastStockSyncTime < 12000) return true;
     stockSyncPromise = (async () => {
       try {
-        const res = await fetchWithTimeout('/api/products/inventory', { cache: 'no-store' }, 8000);
+        const initial = window.khfInitialStock;
+        delete window.khfInitialStock;
+        const early = !force && initial && performance.now() - initial.started < 8000
+          ? await initial.response : null;
+        const res = early?.ok ? early : await fetchWithTimeout('/api/products/inventory', { cache: 'no-store' }, 8000);
         const data = await res.json();
         if (!res.ok || !data.success || !data.inventory || isCheckoutSubmitting) return false;
         let cartPriceChanged = false;
@@ -3372,6 +3377,22 @@ ${points}
     return cachedCashfree;
   };
 
+  // Establish the gateway connection on shopping intent, without creating an order.
+  function prepareCashfree() {
+    if (!document.getElementById('cashfree-connection')) {
+      const link = document.createElement('link');
+      link.id = 'cashfree-connection';
+      link.rel = 'preconnect';
+      link.href = 'https://payments.cashfree.com';
+      document.head.appendChild(link);
+    }
+    if (typeof window.Cashfree === 'function') warmCashfree();
+    else document.getElementById('cashfree-sdk')?.addEventListener('load', warmCashfree, { once: true });
+  }
+  function warmCashfree() {
+    getCashfreeSDK('production');
+  }
+
   const openCheckout = () => {
     cart = sanitizeCart(cart);
     if (cart.length && !checkoutModalOverlay.classList.contains('active') && !isPaymentRetryMode) measureStore('begin_checkout', cart);
@@ -3393,7 +3414,7 @@ ${points}
     if (checkoutModalOverlay) checkoutModalOverlay.scrollTop = 0;
 
     showCheckoutError(null);
-    getCashfreeSDK('production'); // Warm up Cashfree SDK in advance
+    prepareCashfree();
 
     if (currentCustomer && currentCustomer.savedAddresses) {
       renderSavedAddresses(currentCustomer.savedAddresses);

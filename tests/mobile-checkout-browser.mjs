@@ -18,10 +18,11 @@ if (scenario==='resume') {
   localStorage.setItem('kamadhenu_pending_order','KHF-ORD-FIXTURE');
   localStorage.setItem('kamadhenu_checkout_draft',JSON.stringify({activeRetryOrder:{orderNumber:'KHF-ORD-FIXTURE',orderAccessToken:'fixture-token'},savedAt:Date.now()}));
 }
-let created=0, retried=0, verified=0;
+let created=0, retried=0, verified=0, stockReads=0, sdkStarts=0;
 const reply=(data,status=200)=>Promise.resolve(new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}}));
 window.fetch=(url,options={})=>{
   const path=new URL(String(url),location.origin).pathname;
+  if(path==='/api/products/inventory'){stockReads++;return reply({success:true,inventory:{}});}
   if(path==='/api/checkout/create-order'){created++;return reply({success:true,orderNumber:'KHF-ORD-NEW',paymentSessionId:'new-session',orderAccessToken:'fixture-token',environment:'sandbox'});}
   if(path==='/api/checkout/retry-order'){retried++;const body=JSON.parse(options.body);if(body.orderNumber!=='KHF-ORD-FIXTURE')return reply({pending:true},202);return reply({success:true,reused:true,orderNumber:'KHF-ORD-FIXTURE',paymentSessionId:'original-session',orderAccessToken:'fixture-token',environment:'sandbox'});}
   if(path==='/api/checkout/verify'){verified++;return reply({success:false,pending:true,status:'NOT_STARTED',canResume:true,amount:1698,currency:'INR'},202);}
@@ -29,12 +30,24 @@ window.fetch=(url,options={})=>{
   return reply({success:false},401);
 };
 window.Cashfree=()=>({checkout(options){document.body.dataset.checkoutResult=JSON.stringify({target:options.redirectTarget,session:options.paymentSessionId,created,retried,verified,active:document.getElementById('checkoutModalOverlay')?.classList.contains('active')??true});return new Promise(()=>{});}});
+const gateway=window.Cashfree;
+window.Cashfree=options=>{sdkStarts++;return gateway(options);};
+if(scenario==='fresh'){
+  window.khfInitialStock={started:performance.now(),response:fetch('/api/products/inventory')};
+}
 window.addEventListener('error',e=>{document.body.dataset.fixtureError=String(e.message).slice(0,200)});
 </script>`;
 const drive = `<script>
 window.addEventListener('load',()=>setTimeout(()=>{
   const cartButton=document.getElementById('checkoutBtn');
   if(!cartButton || cartButton.disabled){document.body.dataset.fixtureError='Cart checkout disabled';return;}
+  if(scenario==='fresh'){
+    window.openCart();
+    if(created || retried || sdkStarts!==1 || stockReads!==1 || window.khfInitialStock){
+      document.body.dataset.fixtureError='Unexpected cart warmup '+JSON.stringify({created,retried,sdkStarts,stockReads});
+      return;
+    }
+  }
   cartButton.click();
   const fields={chkName:'Fixture Customer',chkPhone:'9000000000',chkEmail:'fixture@example.test',chkAddress:'12 Fixture Road',chkArea:'Fixture Area',chkCity:'Bengaluru',chkState:'Karnataka',chkPincode:'560038'};
   for(const [key,value] of Object.entries(fields))document.getElementById(key).value=value;
@@ -87,7 +100,8 @@ try {
        try {const data=JSON.parse(evalResult.result.value);error=data.error||error;if(data.result){result=JSON.parse(data.result);break;}}catch{}
      }
      if(!result)throw Error(scenario+' no checkout: '+(error??'no error'));
-   assert.equal(result.target,scenario==='desktop'?'_modal':'_self');
+   // The store requests the modal on both devices. Cashfree controls redirect fallback.
+   assert.equal(result.target,'_modal');
    assert.equal(result.session,scenario==='resume'?'original-session':'new-session');
    assert.equal(result.created,scenario==='resume'?0:1);
    assert.equal(result.retried,scenario==='resume'?1:0);

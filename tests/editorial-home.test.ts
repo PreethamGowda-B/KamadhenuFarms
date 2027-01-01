@@ -26,7 +26,10 @@ describe('editorial premium homepage', () => {
     }
     expect(html).toContain('href="#products"');
     expect(html).toContain('aria-controls="treasureCardBack"');
-    expect(page).toContain('/script.js?v=festive-season-5');
+    const script = html.match(/src="(script\.js\?v=[^"]+)"/)?.[1];
+    expect(script).toBeTruthy();
+    expect(page).toContain(`src="/${script}" defer`);
+    expect(page).toContain(`rel="preload" as="script" href="/${script}"`);
     expect(page).toContain('/farm-reel-dock.css?v=1');
     expect(page).toContain('/premium-editorial-v3.css?v=1');
   });

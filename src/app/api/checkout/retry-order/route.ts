@@ -52,8 +52,6 @@ export async function POST(req: NextRequest) {
         customer: true,
         shippingAddress: true,
         items: true,
-        payments: true,
-        shipments: true,
       },
     });
 
@@ -207,23 +205,18 @@ export async function POST(req: NextRequest) {
       // A different basket cannot reuse the old amount. Skip shipping/coupon work for it.
       if (canReuse && (buildItemSignature(order.items || []) !== buildItemSignature(validatedItems) || validatedItems.some(item => !order.items.some(old => old.productId === item.productId && old.weightVariant === item.weightVariant && old.unitPrice === item.unitPrice)))) canReuse = false;
       if (canReuse) {
-        const shippingResult = verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal, undefined, catalog)
-          ?? await calculateShippingCharge(cleanPincode, validatedItems, subtotal);
+        const [shippingResult, validation] = await Promise.all([
+          verifyShippingQuote(body?.shippingQuote, cleanPincode, validatedItems, subtotal, undefined, catalog)
+            ?? calculateShippingCharge(cleanPincode, validatedItems, subtotal),
+          couponCode
+            ? validateDiscountOrReferralCode(couponCode, subtotal, validatedItems, cleanMobile, cleanEmail, catalog)
+            : null,
+        ]);
         let discount = 0;
         let validatedCode: string | null = null;
-        if (couponCode) {
-          const validation = await validateDiscountOrReferralCode(
-            couponCode,
-            subtotal,
-            validatedItems,
-            cleanMobile,
-            cleanEmail,
-            catalog
-          );
-          if (validation.valid) {
-            discount = Math.max(0, Math.min(subtotal, Math.round(validation.calculatedDiscount)));
-            validatedCode = validation.code;
-          }
+        if (validation?.valid) {
+          discount = Math.max(0, Math.min(subtotal, Math.round(validation.calculatedDiscount)));
+          validatedCode = validation.code;
         }
 
         const finalTotal = Math.max(1, subtotal - discount + shippingResult.shippingFee);

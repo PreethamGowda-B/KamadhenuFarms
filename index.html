@@ -784,7 +784,7 @@
     <div class="container">
       <div class="editorial-farm-grid">
         <div class="editorial-farm-image">
-          <img src="/assets/farm_purity.jpg" alt="Kamadhenu Honey Farms apiary in Thavarekere" loading="lazy" decoding="async">
+          <img src="/assets/farm_purity.jpg" alt="Kamadhenu Honey Farms apiary in Thavarekere" loading="lazy" fetchpriority="low" decoding="async">
         </div>
         <div class="editorial-farm-story">
           <p class="editorial-kicker">OUR FARM · THAVAREKERE</p>
@@ -816,7 +816,8 @@
             class="decade-scenic-bg"
             width="1376"
             height="768"
-            loading="eager"
+            loading="lazy"
+            fetchpriority="low"
             decoding="async"
           />
           <span class="decade-scenic-mist" aria-hidden="true"></span>
@@ -2546,6 +2547,6 @@
   <div id="socialProofToast" class="social-proof-toast" aria-live="polite" style="display: none;"></div>
 
   <!-- Application Script -->
-  <script src="script.js?v=mobile-payment-modal-2" defer></script>
+  <script src="script.js?v=storefront-speed-1" defer></script>
 </body>
 </html>

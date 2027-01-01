@@ -71,6 +71,18 @@ export default function RootHomePage() {
 
   return (
     <>
+      <link rel="preload" as="script" href="/script.js?v=storefront-speed-1" />
+      {/* Start the public stock read while the browser parses the storefront. */}
+      <script id="storefront-stock" dangerouslySetInnerHTML={{ __html: `
+        if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+          window.khfInitialStock = {
+            started: performance.now(),
+            response: fetch('/api/products/inventory', {
+              cache: 'no-store', priority: 'low', signal: AbortSignal.timeout(8000)
+            }).catch(() => null)
+          };
+        }
+      ` }} />
       <link rel="stylesheet" href="/styles.css?v=mobile-shop-3" />
       <link rel="stylesheet" href="/farm-reel-dock.css?v=1" />
       <link rel="stylesheet" href="/premium-storefront-phase1.css?v=2" />
@@ -83,8 +95,8 @@ export default function RootHomePage() {
       {afterGalleryHtml && <div dangerouslySetInnerHTML={{ __html: afterGalleryHtml }} />}
       <FloatingFarmReel />
       <link rel="preconnect" href="https://sdk.cashfree.com" />
-      <script src="https://sdk.cashfree.com/js/v3/cashfree.js" async />
-      <script src="/script.js?v=mobile-payment-modal-2" defer />
+      <script id="cashfree-sdk" src="https://sdk.cashfree.com/js/v3/cashfree.js" async fetchPriority="low" />
+      <script src="/script.js?v=storefront-speed-1" defer />
       <script src="/merchant-shop-link.js?v=1" defer />
       <script src="/product-review-links.js?v=1" defer />
     </>
