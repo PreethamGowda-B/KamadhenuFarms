@@ -47,16 +47,21 @@ export function merchantOffers(inventory: readonly StockRow[]): MerchantOffer[] 
     const variants = Object.entries(catalog[p.id].prices).filter(([, price]) => Number.isFinite(price) && price > 0);
     return variants.map(([size, price]): MerchantOffer => {
       const path = '/products/' + slug + '/' + encodeURIComponent(size);
+      const title = p.id === 'p1'
+        ? `Pure Raw Honey - ${size} - Multifloral`
+        : p.id === 'p2'
+          ? `Dry Fruits Honey - ${size} - Almonds, Cashews, Pistachios & Walnuts`
+          : p.name + ' - ' + size;
       return {
         id: p.id + '-' + size,
         productId: p.id,
         slug,
         size,
-        title: p.name + ' - ' + size,
+        title,
         description: p.id === 'p1'
-          ? `Pure raw multi-floral honey collected from our own bee colonies in Thavarekere, near Bengaluru. Unheated, with no added sugar. ${size} jar.`
+          ? `${size} jar of pure raw multifloral honey from Kamadhenu Honey Farms. Collected from our own bee colonies in Thavarekere, near Bengaluru. Unheated and made without added sugar. Enjoy with toast, yogurt, tea or other foods.`
           : p.id === 'p2'
-            ? `Raw honey blended with almonds, cashews, pistachios and walnuts from Kamadhenu Honey Farms. Contains tree nuts. ${size} jar.`
+            ? `${size} jar of dry fruits honey from Kamadhenu Honey Farms, made with raw honey blended with almonds, cashews, pistachios and walnuts. Enjoy with toast, yogurt or as a topping. Contains tree nuts.`
             : p.baseDesc,
         price,
         brand: MERCHANT_BRAND,
@@ -92,8 +97,6 @@ export function merchantFeed(offers: readonly MerchantOffer[]): string {
     if (offer.pendingPhotoReview) continue;
     const attrs: Record<string, string> = {
       id: offer.id,
-      title: offer.title,
-      description: offer.description,
       link: offer.link,
       image_link: offer.imageLink,
       price: offer.price.toFixed(2) + ' INR',
@@ -102,10 +105,20 @@ export function merchantFeed(offers: readonly MerchantOffer[]): string {
       brand: offer.brand,
       size: offer.size,
       shipping_weight: offer.shippingWeightKg.toFixed(2) + ' kg',
-      product_type: 'Food > Honey',
+      google_product_category: '4947',
+      product_type: offer.productId === 'p1' ? 'Food > Honey > Raw Honey'
+        : offer.productId === 'p2' ? 'Food > Honey > Dry Fruits Honey' : 'Food > Honey',
     };
     if (offer.groupId) attrs.item_group_id = offer.groupId;
     lines.push('<item>');
+    // Google requires structured attributes to identify generative-AI-assisted copy.
+    for (const [key, value] of Object.entries({
+      structured_title: `${offer.title} - ${offer.brand}`,
+      structured_description: offer.description,
+    })) {
+      lines.push('<g:' + key + '><g:digital_source_type>trained_algorithmic_media</g:digital_source_type><g:content>'
+        + xml(value) + '</g:content></g:' + key + '>');
+    }
     for (const [key, value] of Object.entries(attrs)) lines.push('<g:' + key + '>' + xml(value) + '</g:' + key + '>');
     lines.push('</item>');
   }
