@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CustomerNotificationBanner from '@/components/CustomerNotificationBanner';
+import GoogleCustomerReviewOptIn from '@/components/GoogleCustomerReviewOptIn';
 import { reportConfirmedPurchase } from '@/lib/purchase-analytics-client';
 import {
   CheckCircle2,
@@ -617,6 +618,7 @@ function ConfirmationContent() {
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#2C2416] py-8 sm:py-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden print:p-0 print:bg-white">
+      {order && <GoogleCustomerReviewOptIn orderNumber={order.orderNumber} />}
       {/* Print Specific CSS to isolate the Tax Invoice on clean A4 page */}
       <style jsx global>{`
         @keyframes confettiFall {

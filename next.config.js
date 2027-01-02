@@ -47,6 +47,18 @@ const nextConfig = {
         source: '/(.*)',
         headers: securityHeaders,
       },
+      // Google Customer Reviews runs only on a confirmed receipt. Do not expand
+      // the site's global script policy or send receipt URLs as referrers.
+      {
+        source: '/order-confirmation/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: cspDirectives
+            .replace("script-src 'self'", "script-src 'self' https://apis.google.com")
+            .replace("connect-src 'self'", "connect-src 'self' https://apis.google.com")
+            .replace("frame-src 'self'", "frame-src 'self' https://apis.google.com") },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       {
         source: '/assets/:path*',
         headers: [
@@ -79,3 +91,4 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
+

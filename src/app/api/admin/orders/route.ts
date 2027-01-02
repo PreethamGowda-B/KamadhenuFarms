@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminSessionFromRequest } from '@/lib/auth';
+import { FOLLOW_UP_MIN_AGE_MS, FOLLOW_UP_MAX_AGE_MS, FOLLOW_UP_PAYMENT_STATUSES } from '@/lib/checkout-follow-up';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,12 @@ export async function GET(req: NextRequest) {
     const where: any = {};
 
     if (status !== 'ALL') {
-      if (['NEW', 'CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED'].includes(status)) {
+      if (status === 'PAYMENT_FOLLOW_UP') {
+        const now = Date.now();
+        where.orderStatus = 'NEW';
+        where.paymentStatus = { in: [...FOLLOW_UP_PAYMENT_STATUSES] };
+        where.createdAt = { gte: new Date(now - FOLLOW_UP_MAX_AGE_MS), lte: new Date(now - FOLLOW_UP_MIN_AGE_MS) };
+      } else if (['NEW', 'CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED'].includes(status)) {
         where.orderStatus = status;
       } else if (status === 'COD') {
         where.paymentMethod = 'COD';
@@ -197,3 +203,4 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
