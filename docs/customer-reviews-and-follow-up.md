@@ -1,0 +1,11 @@
+# Google Customer Reviews and payment follow-up
+
+## Customer Reviews
+
+Merchant ID 5944084670. The official Google survey opt-in is loaded on the production order-confirmation page only, after the customer's verified recent Cashfree payment (including confirmed COD advance) and cookie-based receipt access are independently checked. The checkout email comes from the matching Cashfree order, not an older customer profile. The checkout keeps email optional; phone-number placeholder email addresses and invalid emails are never sent. The original order access token is removed from the browser URL before loading the Google script, and the receipt has a no-referrer policy. The integration deliberately excludes pending, cancelled, returned, refunded, test and old orders. No fake surveys or ratings are created. Google controls survey consent and delivery; no badge is shown before actual ratings exist.
+
+The estimated delivery date uses the published regional delivery timelines plus one dispatch business day and one additional business day as a buffer (Sundays excluded). It is an estimate for survey timing, not a change to checkout delivery promises. The site discloses the program at checkout and in its privacy policy. Maintain the agreement and verify the live Google opt-in with a real authorized customer checkout with a real email. On Merchant Center > Products & store > Reviews > Google Customer Reviews, verify survey opt-ins separately from purchase counts. If the browser or network blocks Google, the receipt and checkout remain functional. Do not use a synthetic email or test purchase to generate reviews.
+
+## Payment follow-up
+
+In Admin > Online orders, choose Payment follow-up. The filter is limited to NEW orders with initial payment pending, COD advance pending or unsuccessful payment, created between 30 minutes and seven days ago. Refresh, check the provider/payment status, and open the WhatsApp draft only if the customer has not paid and support is appropriate. The draft is editable, contains only the order reference and support language, and warns against duplicate payment. No messages are sent automatically; don't repeatedly contact anyone who declines. No payment link, discount or payment status changes are made by the feature.

@@ -27,6 +27,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import ShippingLabelModal from '@/components/admin/ShippingLabelModal';
+import { checkoutFollowUpUrl } from '@/lib/checkout-follow-up';
 
 export default function AdminOrderDetailPage() {
   const router = useRouter();
@@ -589,6 +590,16 @@ export default function AdminOrderDetailPage() {
                 <span className="text-stone-500 block">Email Address</span>
                 <span className="font-mono text-stone-800">{order.customer?.email}</span>
               </div>
+              {checkoutFollowUpUrl(order) && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+                  <p className="font-semibold text-emerald-950">Incomplete checkout assistance</p>
+                  <p className="text-emerald-900">Verify payment status first. This opens an editable message, not an automatic payment reminder.</p>
+                  <a href={checkoutFollowUpUrl(order)!} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 font-bold text-white hover:bg-emerald-800">
+                    <Send className="w-3.5 h-3.5" /> Open WhatsApp draft
+                  </a>
+                </div>
+              )}
             </div>
           </div>
 
@@ -848,3 +859,4 @@ export default function AdminOrderDetailPage() {
     </div>
   );
 }
+

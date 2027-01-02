@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import ShippingLabelModal from '@/components/admin/ShippingLabelModal';
 import AdminQrScannerModal from '@/components/admin/AdminQrScannerModal';
+import { checkoutFollowUpUrl } from '@/lib/checkout-follow-up';
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -435,6 +436,7 @@ export default function AdminOrdersPage() {
               {[
                 { key: 'ALL', label: 'All' },
                 { key: 'NEW', label: 'New' },
+                { key: 'PAYMENT_FOLLOW_UP', label: 'Payment follow-up' },
                 { key: 'PAID', label: 'Paid' },
                 { key: 'COD', label: '50% + 50% Orders' },
                 { key: 'BALANCE_PENDING', label: '50% UPI Due' },
@@ -464,6 +466,11 @@ export default function AdminOrdersPage() {
               ))}
             </div>
           </div>
+          {statusFilter === 'PAYMENT_FOLLOW_UP' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              Recent incomplete checkouts (30 minutes–7 days old). Refresh and check payment status before contacting a customer. WhatsApp opens a draft only; no automatic messages or payment requests are sent.
+            </div>
+          )}
         </div>
 
         {/* Orders Table */}
@@ -502,6 +509,7 @@ export default function AdminOrdersPage() {
                 ) : (
                   orders.map((ord) => {
                     const shipment = ord.shipments?.[0] || null;
+                    const followUp = checkoutFollowUpUrl(ord);
                     return (
                       <tr key={ord.id} className="hover:bg-amber-50/40 transition">
                         <td className="py-3 px-4 font-mono font-bold text-amber-900">
@@ -561,9 +569,12 @@ export default function AdminOrdersPage() {
                               href={`/admin/orders/${ord.id}`}
                               className="inline-flex items-center gap-1 bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-900 px-2.5 py-1.5 rounded-lg font-bold text-xs transition"
                             >
-                              <span>Fulfill</span>
+                              <span>{followUp ? 'Review' : 'Fulfill'}</span>
                               <ChevronRight className="w-3.5 h-3.5" />
                             </Link>
+                            {followUp && <a href={followUp} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                              title="Open a payment-support draft; verify the payment before sending">WhatsApp draft</a>}
                             <button
                               type="button"
                               onClick={() => setLabelOrder({ id: ord.id, orderNumber: ord.orderNumber })}
@@ -660,3 +671,4 @@ export default function AdminOrdersPage() {
     </div>
   );
 }
+
